@@ -1,0 +1,24 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Cambia el correo por el tuyo (puedes poner varios separados por comas).
+    // Deben ser los mismos que pusiste en "admins" dentro de config.js
+    function esAdmin() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() in ['tucorreo@gmail.com'];
+    }
+
+    // Una ficha por marca: todos pueden ver, solo los administradores cambian.
+    match /marcas/{marca} {
+      allow read: if true;
+      allow write: if esAdmin();
+    }
+
+    // Todo lo demás queda cerrado.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

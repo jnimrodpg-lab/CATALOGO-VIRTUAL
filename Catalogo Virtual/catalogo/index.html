@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Catálogo multimarca 2026</title>
+<link rel="preconnect" href="https://res.cloudinary.com">
+<meta name="description" content="Catálogo multimarca de lencería y ropa interior 2026: busca por marca, línea, color y talla, y arma tu pedido.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f8efec,#1b1114);--card:light-dark(#fffaf8,#26181c);--ink:light-dark(#2b151b,#f6e9eb);--mute:light-dark(#7a5d64,#c3a8ae);--line:light-dark(#ead7d3,#3d2a2f);--wine:light-dark(#7b1d3a,#e48aa6);--gold:light-dark(#9c7228,#dcb56c);--blush:light-dark(#f1dcd8,#33222a);--on:light-dark(#fff,#1b1114);--ok:light-dark(#2f7a4f,#7fd1a0);--bad:light-dark(#b3261e,#ff9a8f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Jost,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Cormorant Garamond",Georgia,serif;font-weight:600;line-height:1.05;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+.btn{min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--wine);background:var(--wine);color:var(--on);font-weight:500;display:inline-flex;align-items:center;gap:8px;justify-content:center;text-decoration:none}
+.btn.ghost{background:transparent;color:var(--wine)}
+.btn:disabled{opacity:.5;cursor:default}
+.ico{width:18px;height:18px;flex:none}
+.lbl{font-size:13px;color:var(--mute);margin:0 0 6px;font-weight:500}
+.dot{width:16px;height:16px;border-radius:50%;border:1px solid rgba(0,0,0,.18);flex:none;display:inline-block}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;gap:12px;height:68px}
+.logo{font-family:"Cormorant Garamond",serif;font-size:28px;font-weight:600;color:var(--wine);text-decoration:none;white-space:nowrap;line-height:1}
+.logo small{display:block;font:500 11px Jost,sans-serif;color:var(--mute);margin-top:3px}
+.search{flex:1;display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:0 14px;height:44px;max-width:440px;margin-left:auto}
+.search input{border:0;background:none;outline:0;width:100%;font-size:16px}
+.cartb{position:relative}
+.cartb b{position:absolute;top:-6px;right:-6px;background:var(--gold);color:#fff;border-radius:999px;font-size:12px;min-width:20px;height:20px;display:grid;place-items:center;padding:0 5px}
+@media(max-width:760px){header .wrap{flex-wrap:wrap;height:auto;padding-block:10px}.search{order:3;max-width:none;flex-basis:100%}.hidesm{display:none}.cartb{margin-left:auto}}
+</style>
+<header>
+ <div class="wrap">
+  <a class="logo" href="#">Catálogo 2026<small>Multimarca · lencería y ropa interior</small></a>
+  <label class="search"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Buscar marca, modelo o código" aria-label="Buscar"></label>
+  <button class="btn ghost" id="login" hidden><span class="hidesm">Ingresar</span><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></button>
+  <button class="btn ghost" id="openAdmin" hidden><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="hidesm">Administrar</span></button>
+  <button class="btn cartb" id="openCart" aria-label="Mi selección"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 7h12l-1 13H7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg><span class="hidesm">Mi selección</span><b id="cartN">0</b></button>
+ </div>
+</header>
+
+<style>
+.hero{background:var(--wine);color:#fff;overflow:hidden}
+.hero .wrap{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:32px;min-height:min(500px,60vh);padding-block:36px}
+.hero h1{font-size:clamp(44px,6.5vw,80px);font-weight:500}
+.hero h1 i{color:#f1cf8c}
+.hero p{max-width:44ch;color:#f6dce3;font-size:17px;margin:18px 0 24px}
+.hero .btn{background:#fff;color:#7b1d3a;border-color:#fff}
+.hero .btn.ghost{background:transparent;color:#fff}
+.stats{display:flex;gap:30px;margin-top:30px;flex-wrap:wrap}
+.stats b{display:block;font:600 40px/1 "Cormorant Garamond",serif;color:#f1cf8c}
+.stats span{font-size:14px;color:#f0cdd6}
+.brandtiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.bt{position:relative;border:0;padding:0;border-radius:16px;overflow:hidden;aspect-ratio:4/5;background:#5c1129;color:#fff;text-align:left}
+.bt img{width:100%;height:100%;object-fit:cover;object-position:center 15%;display:block}
+.bt span{position:absolute;inset:auto 0 0 0;padding:28px 14px 12px;background:linear-gradient(transparent,rgba(30,6,14,.85));font:600 22px/1.1 "Cormorant Garamond",serif}
+.bt span small{display:block;font:500 13px Jost,sans-serif;color:#f0cdd6}
+.brandtiles.one{grid-template-columns:1fr}.brandtiles.one .bt{aspect-ratio:5/4}
+@media(max-width:760px){.hero .wrap{grid-template-columns:1fr}}
+</style>
+<p id="demo" hidden style="margin:0;padding:10px 20px;background:var(--gold);color:#fff;font-size:14px;text-align:center">Modo demostración: completa <b>config.js</b> (ver README) para activar marcas y administración.</p>
+<section class="hero">
+ <div class="wrap">
+  <div>
+   <h1>Catálogo <i>2026</i></h1>
+   <p>Todas nuestras marcas en un solo lugar. Elige una marca, explora cada modelo con sus tallas y colores, y arma tu selección para el pedido.</p>
+   <div style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn" href="#modelos">Ver modelos</a><button class="btn ghost" id="openBook" hidden>Hojear catálogo Jacky Form</button></div>
+   <div class="stats"><div><b id="sB">–</b><span>marcas</span></div><div><b id="sN">–</b><span>modelos</span></div><div><b id="sL">–</b><span>líneas</span></div></div>
+  </div>
+  <div class="brandtiles" id="tiles"></div>
+ </div>
+</section>
+
+<style>
+.filters{padding:26px 0 6px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;scrollbar-width:thin}
+.chips.wrapd{flex-wrap:wrap}
+.chip{flex:none;min-height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--card);display:inline-flex;align-items:center;gap:8px;font-size:15px}
+.chip[aria-pressed=true]{background:var(--wine);border-color:var(--wine);color:var(--on)}
+.chip em{font-style:normal;font-size:12px;opacity:.7}
+.chip.sm{min-height:36px;padding:0 12px;font-size:14px}
+.chip.brand{font-weight:600}
+.frow{display:flex;gap:18px;align-items:flex-start;margin-top:12px;flex-wrap:wrap}
+.frow>div{flex:1 1 300px}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:16px 0 14px;flex-wrap:wrap}
+.bar h2{font-size:34px}
+.bar select{height:44px;border-radius:999px;border:1px solid var(--line);background:var(--card);padding:0 14px;font-size:15px}
+.clear{border:0;background:none;color:var(--wine);text-decoration:underline;min-height:44px}
+.note{font-size:14px;color:var(--mute)}
+</style>
+<section class="wrap filters" id="modelos">
+ <p class="lbl">Marcas</p>
+ <div class="chips" id="brands"></div>
+ <p class="lbl" style="margin-top:12px">Líneas</p>
+ <div class="chips" id="cats"></div>
+ <div class="frow">
+  <div><p class="lbl">Color</p><div class="chips wrapd" id="cols"></div></div>
+  <div><p class="lbl">Talla</p><div class="chips wrapd" id="sizes"></div></div>
+ </div>
+ <div class="bar">
+  <div><h2 id="count">Modelos</h2><span class="note" id="dbnote"></span></div>
+  <div style="display:flex;gap:8px;align-items:center"><button class="clear" id="reset" hidden>Quitar filtros</button>
+  <select id="sort" aria-label="Ordenar"><option value="cat">Orden del catálogo</option><option value="name">Nombre A–Z</option><option value="code">Código</option></select></div>
+ </div>
+</section>
+
+<style>
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:18px;padding-bottom:20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;text-align:left;padding:0;transition:transform .2s,box-shadow .2s;content-visibility:auto;contain-intrinsic-size:auto 420px}
+.card:hover{transform:translateY(-3px);box-shadow:0 12px 30px -16px rgba(91,17,41,.45)}
+.ph{aspect-ratio:4/5;background:var(--blush);overflow:hidden;position:relative}
+.ph img{width:100%;height:100%;object-fit:cover;object-position:center 15%;display:block;opacity:0;transition:opacity .35s}
+.ph img.in{opacity:1}
+.ph .noimg{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:13px}
+.card .tag{position:absolute;left:10px;top:10px;background:var(--card);color:var(--wine);font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px}
+.card .bd{padding:12px 14px 14px;display:flex;flex-direction:column;gap:6px;flex:1}
+.cd{font-size:13px;color:var(--gold);font-weight:600}
+.card h3{font-size:22px}
+.card .sw{display:flex;gap:4px;flex-wrap:wrap;margin-top:auto}
+.card .sw .dot{width:14px;height:14px}
+.card .sz{font-size:13px;color:var(--mute)}
+.empty{grid-column:1/-1;text-align:center;padding:60px 0;color:var(--mute)}
+#more{height:1px}
+@media(max-width:520px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.card h3{font-size:18px}.card .bd{padding:10px}}
+</style>
+<section class="wrap"><div class="grid" id="grid"><p class="empty">Cargando catálogo…</p></div><div id="more"></div></section>
+
+<style>
+footer{background:var(--wine);color:#f6dce3;padding:30px 0;margin-top:40px}
+footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;align-items:center;font-size:15px}
+footer b{font:600 24px "Cormorant Garamond",serif;color:#f1cf8c}
+</style>
+<footer><div class="wrap"><b>Catálogo multimarca 2026</b><span id="fbrands"></span></div></footer>
+
+<style>
+dialog{border:0;padding:0;background:var(--card);color:var(--ink);border-radius:20px;max-width:min(1040px,96vw);width:100%;max-height:94vh;overflow:auto}
+dialog::backdrop{background:rgba(30,8,15,.6)}
+.x{position:sticky;top:10px;float:right;margin:10px 10px -54px 0;z-index:3;width:44px;height:44px;border-radius:50%;border:0;background:var(--card);box-shadow:0 2px 10px rgba(0,0,0,.2);font-size:24px;line-height:1}
+.pd{display:grid;grid-template-columns:1fr 1fr}
+.pd .media{background:var(--blush);position:sticky;top:0;align-self:start}
+.pd .main{aspect-ratio:4/5;position:relative;overflow:hidden}
+.pd .main img{width:100%;height:100%;object-fit:contain;display:block}
+.pd .main.page{aspect-ratio:auto}.pd .main.page img{height:auto}
+.thumbs{display:flex;gap:6px;padding:8px;overflow-x:auto}
+.thumbs button{flex:none;width:56px;height:70px;border-radius:8px;border:2px solid transparent;padding:0;overflow:hidden;background:var(--card)}
+.thumbs button[aria-pressed=true]{border-color:var(--wine)}
+.thumbs img{width:100%;height:100%;object-fit:cover}
+.pd .info{padding:28px;display:flex;flex-direction:column;gap:14px}
+.it2{display:flex;flex-direction:column;gap:12px}
+.it2 h2{font-size:clamp(28px,3.4vw,38px)}
+.pd ul{margin:0;padding-left:18px;color:var(--mute)}
+.pd li{margin:3px 0}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opt{min-height:40px;border-radius:999px;border:1px solid var(--line);background:var(--card);padding:0 12px;display:inline-flex;align-items:center;gap:7px;font-size:14px}
+.opt[aria-pressed=true]{border-color:var(--wine);box-shadow:0 0 0 1px var(--wine);color:var(--wine);font-weight:600}
+.qty{display:flex;align-items:center;border:1px solid var(--line);border-radius:999px;height:44px;width:max-content}
+.qty button{width:44px;height:44px;border:0;background:none;font-size:20px}
+.qty span{min-width:28px;text-align:center}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.msg{font-size:14px;color:var(--wine);min-height:20px;margin:0}
+.rel{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px}
+.rel button{flex:none;width:96px;border:0;background:none;padding:0;text-align:left;font-size:12px;color:var(--mute)}
+.rel img,.rel .ph0{width:96px;height:120px;object-fit:cover;border-radius:10px;display:block;margin-bottom:4px;background:var(--blush)}
+@media(max-width:760px){.pd{grid-template-columns:1fr}.pd .media{position:relative}.pd .info{padding:20px}}
+</style>
+<dialog id="dlg" aria-label="Ficha del producto"><button class="x" data-close aria-label="Cerrar">×</button><div id="pd"></div></dialog>
+
+<style>
+#book{max-width:100vw;width:100vw;max-height:100vh;height:100vh;border-radius:0;background:#160c10;color:#f6e9eb;display:none;flex-direction:column}
+#book[open]{display:flex}
+.bk-top{display:flex;align-items:center;gap:12px;padding:10px 16px;flex-wrap:wrap}
+.bk-top .x{position:static;float:none;margin:0 0 0 auto;background:#2b1a20;color:#fff}
+.bk-top input{flex:1;accent-color:#dcb56c;min-width:120px}
+.bk-top span{font-size:14px;color:#d9bcc4;white-space:nowrap}
+.strip{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.strip::-webkit-scrollbar{display:none}
+.pg{flex:0 0 100%;scroll-snap-align:center;display:grid;place-items:center;padding:6px 60px 16px}
+.pg .fr{position:relative;max-width:100%}
+.pg img{display:block;width:100%;height:100%;object-fit:contain;border-radius:4px;box-shadow:0 20px 50px rgba(0,0,0,.5)}
+.hs{position:absolute;transform:translate(-8%,-30%);border:2px solid #dcb56c;background:rgba(220,181,108,.18);color:#fff;border-radius:999px;font:600 13px Jost,sans-serif;padding:4px 10px;min-height:30px;animation:pulse 2.4s infinite}
+.hs:hover{background:#dcb56c;color:#2b151b}
+@keyframes pulse{50%{box-shadow:0 0 0 6px rgba(220,181,108,.25)}}
+.nav{position:fixed;top:50%;width:48px;height:48px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:#fff;font-size:26px;z-index:2}
+.nav.p{left:8px}.nav.n{right:8px}
+.hint{font-size:13px;color:#b99aa3;text-align:center;padding-bottom:8px;margin:0}
+@media(max-width:600px){.pg{padding:6px 8px 12px}.nav{top:auto;bottom:40px}}
+</style>
+<dialog id="book" aria-label="Catálogo Jacky Form">
+ <div class="bk-top"><b style="font:600 22px 'Cormorant Garamond',serif;color:#dcb56c">Jacky Form 2026</b><input type="range" id="pgR" min="1" max="79" value="1" aria-label="Ir a página"><span id="pgL">1 / 79</span><button class="x" data-close aria-label="Cerrar">×</button></div>
+ <div class="strip" id="strip"></div>
+ <p class="hint">Toca un código dorado para ver la ficha · flechas del teclado para pasar página</p>
+ <button class="nav p" id="bkP" aria-label="Página anterior">‹</button><button class="nav n" id="bkN" aria-label="Página siguiente">›</button>
+</dialog>
+
+<style>
+.side{margin:0 0 0 auto;height:100vh;max-height:100vh;width:min(460px,100vw);border-radius:20px 0 0 20px;display:none;flex-direction:column}
+.side[open]{display:flex}
+.side .hd{display:flex;align-items:center;justify-content:space-between;padding:18px 20px;border-bottom:1px solid var(--line)}
+.side .hd h2{font-size:30px}
+.side .hd .x{position:static;float:none;margin:0}
+#items{flex:1;overflow:auto;padding:10px 20px}
+.it{display:grid;grid-template-columns:64px 1fr auto;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);align-items:center}
+.it img,.it .ph0{width:64px;height:80px;object-fit:cover;border-radius:8px;background:var(--blush)}
+.it small{display:block;color:var(--mute);font-size:13px}
+.it .rm{border:0;background:none;color:var(--wine);font-size:13px;text-decoration:underline;padding:0;min-height:30px}
+.side .ft{padding:16px 20px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
+textarea{width:100%;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:10px;font:14px/1.4 Jost,sans-serif;resize:vertical}
+</style>
+<dialog id="cart" class="side" aria-label="Mi selección">
+ <div class="hd"><h2>Mi selección</h2><button class="x" data-close aria-label="Cerrar">×</button></div>
+ <div id="items"></div>
+ <div class="ft">
+  <p class="lbl" style="margin:0">Resumen para enviar con tu pedido</p>
+  <textarea id="sum" readonly aria-label="Resumen del pedido" style="height:110px"></textarea>
+  <div class="row"><a class="btn" id="wa" hidden target="_blank" rel="noopener">Enviar por WhatsApp</a><button class="btn" id="copy">Copiar pedido</button><button class="btn ghost" id="empty">Vaciar</button></div>
+  <p class="msg" id="cmsg"></p>
+ </div>
+</dialog>
+
+<style>
+#admin{max-width:min(900px,96vw)}
+#admin .hd{display:flex;align-items:center;justify-content:space-between;padding:18px 24px 0}
+#admin .hd h2{font-size:32px}
+#admin .hd .x{position:static;float:none;margin:0}
+.tabs{display:flex;gap:6px;padding:14px 24px 0;border-bottom:1px solid var(--line);overflow-x:auto}
+.tabs button{border:0;background:none;min-height:44px;padding:0 14px;border-bottom:3px solid transparent;font-weight:500;color:var(--mute);flex:none}
+.tabs button[aria-selected=true]{color:var(--wine);border-color:var(--wine)}
+.pane{padding:20px 24px 28px;display:flex;flex-direction:column;gap:14px}
+.pane[hidden]{display:none}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;counter-reset:s}
+.steps div{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:14px;color:var(--mute)}
+.steps b{display:block;color:var(--ink);font-weight:600;margin-bottom:2px}
+.drop{border:2px dashed var(--line);border-radius:16px;padding:26px;text-align:center;color:var(--mute);background:var(--bg)}
+.drop.over{border-color:var(--wine);color:var(--wine)}
+.drop input{display:none}
+.tbl{max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:12px}
+.tbl table{border-collapse:collapse;width:100%;font-size:13px}
+.tbl th,.tbl td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.tbl th{position:sticky;top:0;background:var(--card);font-weight:600}
+.okc{color:var(--ok)}.badc{color:var(--bad)}
+.prog{height:10px;border-radius:999px;background:var(--line);overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--wine);transition:width .2s}
+.adm-sel{height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 12px;font-size:16px}
+.chk{display:flex;gap:8px;align-items:center;font-size:14px;min-height:44px}
+.chk input{width:20px;height:20px;accent-color:var(--wine)}
+.brow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.danger{border-color:var(--bad);color:var(--bad);background:transparent}
+.danger.go{background:var(--bad);color:#fff}
+</style>
+<dialog id="admin" aria-label="Administrar catálogo">
+ <div class="hd"><h2>Administrar catálogo</h2><button class="x" data-close aria-label="Cerrar">×</button></div>
+ <div class="tabs" role="tablist">
+  <button role="tab" data-tab="t1" aria-selected="true">1 · Productos desde hoja</button>
+  <button role="tab" data-tab="t2" aria-selected="false">2 · Fotos</button>
+  <button role="tab" data-tab="t3" aria-selected="false">Marcas</button>
+ </div>
+
+ <div class="pane" id="t1">
+  <div class="steps">
+   <div><b>Descarga la plantilla</b>Una fila por producto. Ábrela en Excel o Google Sheets.</div>
+   <div><b>Llena los datos</b>Marca, código y nombre son obligatorios. Para un conjunto, pon el mismo valor en «conjunto».</div>
+   <div><b>Súbela o pégala</b>Sube el .xlsx / .csv, o copia las celdas y pégalas abajo.</div>
+  </div>
+  <div class="row"><button class="btn ghost" id="tplDl">Descargar plantilla .xlsx</button><button class="btn ghost" id="expDl">Exportar productos actuales</button></div>
+  <label class="drop" id="sheetDrop"><input type="file" id="sheetFile" accept=".xlsx,.xls,.csv,.tsv,.ods"><b style="color:var(--ink)">Elige o suelta tu hoja aquí</b><br>.xlsx, .xls, .csv u .ods</label>
+  <div><p class="lbl">O pega aquí las celdas copiadas de Excel / Google Sheets (con la fila de títulos)</p><textarea id="sheetPaste" style="height:90px" placeholder="marca	codigo	nombre	linea	conjunto	descripcion	tallas	colores"></textarea></div>
+  <div id="sheetPrev"></div>
+ </div>
+
+ <div class="pane" id="t2" hidden>
+  <div class="steps">
+   <div><b>Nombra cada foto con el código</b>10370.jpg · varias fotos: 10370_2.jpg, 10370_3.jpg</div>
+   <div><b>Elige la marca</b>Así no se cruzan códigos iguales de marcas distintas.</div>
+   <div><b>Suéltalas todas juntas</b>Se reducen y convierten a WebP antes de subir a Cloudinary: cargan rápido en cualquier celular.</div>
+  </div>
+  <div class="row"><label class="lbl" for="imgBrand" style="margin:0">Marca</label><select id="imgBrand" class="adm-sel"></select>
+   <label class="chk"><input type="checkbox" id="imgReplace">Reemplazar las fotos que ya tengan</label></div>
+  <label class="drop" id="imgDrop"><input type="file" id="imgFile" accept="image/*" multiple><b style="color:var(--ink)">Elige o suelta las fotos aquí</b><br>JPG, PNG, WebP o HEIC · puedes seleccionar cientos a la vez</label>
+  <div id="imgPrev"></div>
+ </div>
+
+ <div class="pane" id="t3" hidden>
+  <p class="note" style="margin:0">Las marcas se crean solas al subir productos. Aquí puedes ver cuántos productos y fotos tiene cada una, o quitar una marca completa.</p>
+  <div id="brandList"></div>
+  <div class="row" id="seedRow" hidden><button class="btn ghost" id="seedJF">Cargar Jacky Form inicial (120 modelos)</button></div>
+  <div class="brow" style="border:0"><span class="note" id="who"></span><button class="btn ghost" id="logout">Cerrar sesión</button></div>
+ </div>
+</dialog>
+
+<script src="config.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
