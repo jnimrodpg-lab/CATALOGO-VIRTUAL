@@ -8,7 +8,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const norm = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const slug = s => norm(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const docId = (m, c) => slug(m) + '--' + slug(c);
-const imgUrl = v => !v ? '' : /^https:\/\//.test(v) || /^(fotos|paginas)\//.test(v) ? v : '';
+const imgUrl = v => !v ? '' : /^https:\/\//.test(v) || /^blob:/.test(v) || /^(fotos|paginas)\//.test(v) ? v : '';
 const filled = o => o && Object.values(o).every(v => v && !/PEGA_AQUI/.test(v));
 const CONFIG_OK = filled(C.firebase);
 const CLD_OK = C.cloudinary && filled({ a: C.cloudinary.cloudName, b: C.cloudinary.uploadPreset });
@@ -211,7 +211,7 @@ async function saveBrand(nombre, productos, extra = {}) {
 const errMsg = e => e?.code === 'permission-denied' ? 'Tu correo no está autorizado en las reglas de Firestore.' : (e?.message || 'Error');
 
 // ---------- Administración (se carga solo para administradores) ----------
-let ADM = null;
+let ADM = null, ADMp = null;
 const api = {
   get P() { return P }, get ALL() { return ALL }, get BR() { return BR }, get SEED() { return SEED }, get user() { return user },
   C, CLD_OK, esc, norm, slug, docId, colHex, safeHex, imgUrl, sizes, autoCat, autoTags, catOf, tagsOf, CATS_BASE, money, TAGS_BASE: TAG_RX.map(t => t[0]),
@@ -224,7 +224,7 @@ const api = {
 };
 async function openAdmin() {
   if (!isAdmin) return;
-  if (!ADM) { ADM = await import('./admin.js?v=3'); ADM.init(api) }
+  ADMp ??= import('./admin.js?v=4').then(m => { m.init(api); return m }); ADM = await ADMp;
   ADM.open(); if (location.hash !== '#admin') history.replaceState(null, '', '#admin');
 }
 

@@ -7,7 +7,7 @@ service cloud.firestore {
     function esAdmin() {
       return request.auth != null
         && request.auth.token.email_verified == true
-        && request.auth.token.email.lower() in ['tucorreo@gmail.com'];
+        && request.auth.token.email.lower() in ['j.nimrod.pg@gmail.com'];
     }
 
     // Una ficha por marca: todos pueden ver, solo los administradores cambian.

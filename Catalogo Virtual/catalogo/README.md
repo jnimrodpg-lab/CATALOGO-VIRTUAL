@@ -80,7 +80,11 @@ Sin esto, el botón **Ingresar** no funciona.
 ## Paso 7 · Primer uso
 
 1. Abre tu enlace, pulsa **Ingresar** y elige tu cuenta de Google.
-2. Pulsa **Administrar**: se abre el **Panel** con 5 secciones (Inicio, Hoja de Google, Fotos, Modelos y Marcas).
+2. Pulsa **Administrar**: se abre el **Panel**. A la izquierda (abajo en el celular) tienes 5 secciones: **Inicio, Modelos, Fotos, Hoja de Google y Marcas**.
+   - **Inicio** te dice qué falta: modelos sin foto, categorías por revisar o modelos sin precio. Cada aviso tiene un botón que te lleva directo.
+   - Arriba hay un **buscador**: escribe un código o nombre y abre el modelo al instante.
+   - Todo se **guarda solo**. Arriba a la derecha verás «Guardando…» y luego «✓ Guardado».
+   - Si te equivocas, el aviso de abajo tiene **Deshacer**.
 3. En **Marcas** pulsa **Cargar Jacky Form** si aún no la tienes.
 
 ## Paso 8 · Vincular tu hoja de Google Sheets
@@ -98,7 +102,7 @@ Sin esto, el botón **Ingresar** no funciona.
 Tienes tres formas:
 
 - **Una carpeta entera** (sección **Fotos**): nombra cada foto con el código (`10370.jpg`, `10370_2.jpg`) o pon las fotos de cada modelo en una carpeta con su código (`10370/`). Si dentro hay subcarpetas con el nombre de cada marca (`Jacky Form/`, `Otra Marca/`), cada foto se asigna a su marca sola. Las fotos que no coinciden aparecen en la lista con un menú para asignarlas a mano.
-- **Modelo por modelo** (sección **Modelos**): pulsa **+ Foto**, arrastra una imagen sobre el modelo, o selecciónalo y pega con **Ctrl + V**. En el celular aparece **Cámara** para tomar la foto ahí mismo. ★ hace principal una foto y ✕ la quita.
+- **Modelo por modelo** (sección **Modelos**): arrastra una foto sobre la tarjeta del modelo, o ábrelo y pulsa **+ Agregar** (también puedes pegar con **Ctrl + V**). En el celular aparece **Cámara** para tomar la foto ahí mismo. Con las flechas ‹ › cambias el orden (la primera es la principal) y ✕ la quita.
 - **Desde la hoja**: en la columna **fotos** pega enlaces públicos (Google Drive compartido «Cualquier persona con el enlace», Dropbox o cualquier web). Al sincronizar, se importan solas a Cloudinary.
 
 Todas las fotos se reducen y convierten a WebP antes de subir (de 3–5 MB a unos 50–150 KB), así que el catálogo carga rápido en cualquier celular.
@@ -134,9 +138,11 @@ Todas las fotos se reducen y convierten a WebP antes de subir (de 3–5 MB a uno
 - Cada modelo tiene una **categoría** (tipo de prenda) y **etiquetas** (encaje, sin aro, control…). Si no las pones, se detectan solas por el nombre y la descripción. En el panel aparecen marcadas como «auto».
 - En el catálogo, los clientes filtran por **Tipo de prenda** y **Características** (todas las marcas juntas). En cada ficha ven **Modelos similares**: primero los de la misma categoría con más etiquetas, colores y tallas en común.
 - Para corregirlas: en el panel, sección **Modelos**:
-  - **Editar** en un modelo: categoría, etiquetas, precio, precio por mayor, colores o tallas agotadas, y ocultar.
-  - **Varios a la vez**: marca las casillas ☐ (o «Seleccionar todos los que se ven») y usa la barra: asignar categoría, agregar o quitar una etiqueta, poner precio, agotar, marcar disponible, ocultar o mostrar.
-  - El filtro **Categoría automática** te muestra los que aún no revisaste.
+  - **Toca un modelo** y se abre su ficha a la derecha. Toca la categoría correcta o **Confirmar**, y activa o desactiva etiquetas con un toque. Con ‹ › pasas al modelo anterior o siguiente sin cerrar.
+  - En la misma ficha cambias precio, disponibilidad (toca un color o talla para marcarlo agotado), visibilidad, nombre, línea, tallas, descripción y colores. También puedes **Duplicar** o **Eliminar** el modelo.
+  - **Varios a la vez**: marca las casillas ☐ (o «Seleccionar los…») y usa la barra que aparece abajo: categoría, etiqueta, precio, agotar, disponible, ocultar, mostrar o eliminar.
+  - Los filtros **Sin foto, Por revisar, Sin precio, Agotados y Ocultos** te muestran lo pendiente.
+  - **+ Nuevo modelo** crea uno a mano (también de una marca nueva) sin usar la hoja.
 
 ## Precios y agotados
 
