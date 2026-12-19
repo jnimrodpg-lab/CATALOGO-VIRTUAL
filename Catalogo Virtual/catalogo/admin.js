@@ -689,7 +689,8 @@ function computeDiff(rows, bad, errs) {
     const quitar = [...old.keys()].filter(c => !m.has(c)).map(c => old.get(c));
     return { marca, rows: [...m.values()], nuevos, cambios, iguales, quitar, fotos };
   });
-  return { brands: brandsD, bad, errs, dup, prune: false, fotosOn: true };
+  const badSz = rows.filter(r => String(r.tallas || '').split(/[-–,;/ ]+/).some(z => z.trim() && !/^(XXS|XS|S|M|L|XL|XXL|XXXL|[2-6]XL|\d{1,3}(\.5)?[A-H]{0,2}|U|UNICA|ÚNICA|STD|ESTANDAR|ESTÁNDAR|TU|T\.U\.?|TALLA)$/i.test(z.trim())));
+  return { brands: brandsD, bad, errs, dup, badSz, prune: false, fotosOn: true };
 }
 function diffHTML(d) {
   const tot = k => d.brands.reduce((a, b) => a + b[k].length, 0);
@@ -697,6 +698,7 @@ function diffHTML(d) {
   const nothing = !tot('nuevos') && !tot('cambios') && !tot('fotos') && !(d.prune && tot('quitar'));
   const qFoto = d.brands.reduce((a, b) => a + b.quitar.filter(p => p.imgs?.length).length, 0);
   return `${d.errs.map(x => `<p class="bad">${e(x)}</p>`).join('')}
+  ${d.badSz?.length ? `<p class="warnbox"><b>Revisa la columna de tallas:</b> en ${plural(d.badSz.length, 'modelo', 'modelos')} hay valores que no parecen tallas (por ejemplo «${e(d.badSz[0].tallas)}» en ${e(d.badSz[0].codigo)}). No se mostrarán en el filtro de tallas. Suele pasar cuando los títulos de las columnas están corridos.</p>` : ''}
   ${d.inv ? `<p class="okbox">Tu hoja tiene una fila por talla y color (${d.inv.toLocaleString('es')} filas). Las agrupé en <b>${d.nModels.toLocaleString('es')} modelos</b>, cada uno con sus tallas y colores. Los nombres con «(D)» se unen a su modelo y se marcan como descontinuados.</p>` : ''}
   ${d.bad.length ? `<p class="warn">${d.bad.length} filas sin marca, código o nombre se omiten (${e(d.bad.slice(0, 5).join(', '))}${d.bad.length > 5 ? '…' : ''}).</p>` : ''}
   ${d.dup.length ? `<p class="warn">Códigos repetidos (se usa la última fila): ${e(d.dup.slice(0, 8).join(', '))}</p>` : ''}

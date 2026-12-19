@@ -18,7 +18,9 @@ const FAM = [['Blanco', /^blanco|perla|marfil|crudo/i, '#f7f5f2'], ['Negro', /^n
 const NAMED = { blanco: '#f4f2ef', negro: '#111111', arena: '#f1dcc0', beige: '#dcb99d', nude: '#e7c3a8', piel: '#e9c4a6', 'vino oscuro': '#5c1d2a', vino: '#6d1f2e', rojo: '#d32f2f', 'palo rosa': '#e6b3c3', rosado: '#f2b8cf', rosa: '#f0a6c0', 'azul marino': '#1f2f55', azul: '#2f56a6', celeste: '#9ccbe8', verde: '#2f7a5c', 'v. pino': '#1f4d45', 'verde pino': '#1f4d45', mocca: '#8a6a58', cocoa: '#6b4a3a', plomo: '#8d8d8d', gris: '#9a9a9a', melange: '#bdbcb8', perla: '#f2ece2', lila: '#b89ad8', morado: '#6b3d9a', coral: '#f07a63', 'pasión coral': '#ef6f5e', turquesa: '#33b5b0', fucsia: '#d6247a', naranja: '#f08a2b', amarillo: '#f3cf3f', dorado: '#c9a14a', melón: '#f6b48a' };
 const colHex = n => { const k = norm(n).trim(); for (const [a, b] of Object.entries(NAMED)) if (norm(a) === k) return b; for (const [a, b] of Object.entries(NAMED)) if (k.startsWith(norm(a))) return b; return '#c9bfc2' };
 const SZO = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
-const sizes = p => String(p.tallas || '').split(/[-–,;/ ]+/).map(s => s.trim().toUpperCase()).filter(Boolean);
+// Solo valores que parecen tallas (S, XL, 34, 36B, 6, ÚNICA…): así un dato mal leído de la hoja no llena los filtros de basura
+const SZ_OK = /^(XXS|XS|S|M|L|XL|XXL|XXXL|[2-6]XL|\d{1,3}(\.5)?[A-H]{0,2}|U|UNICA|ÚNICA|STD|ESTANDAR|ESTÁNDAR|TU|T\.U\.?)$/;
+const sizes = p => String(p.tallas || '').split(/[-–,;/ ]+/).map(s => s.trim().toUpperCase()).filter(s => SZ_OK.test(s));
 const fams = p => FAM.filter(f => (p.colores || []).some(c => f[1].test(c.n))).map(f => f[0]);
 // Categoría (tipo de prenda) automática según el nombre: gana la palabra que aparece primero
 const CAT_KW = [['semi hilo', 'Semi hilo'], ['strapless', 'Strapless'], ['bralette', 'Bralette'], ['bustier', 'Bustier'], ['brasier', 'Brasier'], ['sosten', 'Brasier'], ['sujetador', 'Brasier'], ['bra ', 'Brasier'], ['body', 'Body'], ['faja', 'Faja'], ['cinturilla', 'Faja'], ['short', 'Short'], ['levantacola', 'Short'], ['hilo', 'Hilo'], ['tanga', 'Tanga'], ['cachetero', 'Cachetero'], ['culotte', 'Culotte'], ['trusita', 'Trusa'], ['trusa', 'Trusa'], ['bikini', 'Bikini'], ['boxer', 'Boxer'], ['slip', 'Slip'], ['calzon', 'Calzón'], ['calzoncillo', 'Calzoncillo'], ['brief', 'Slip'], ['camiseta', 'Camiseta'], ['bividi', 'Camiseta'], ['media', 'Medias'], ['calcetin', 'Medias'], ['legging', 'Legging'], ['enterizo', 'Enterizo'], ['vestido de bano', 'Ropa de baño'], ['banador', 'Ropa de baño'], ['ropa de bano', 'Ropa de baño'], ['panty', 'Panty'], ['top', 'Top'], ['camisola', 'Camisola'], ['pijama', 'Pijama'], ['bata', 'Bata']];
@@ -264,7 +266,10 @@ async function initFirebase() {
   const base = `https://www.gstatic.com/firebasejs/${FB_VER}/`;
   const [app, fsm, au] = await Promise.all(['firebase-app.js', 'firebase-firestore.js', 'firebase-auth.js'].map(f => import(base + f)));
   const a = app.initializeApp(C.firebase);
-  FS = fsm; fb.db = fsm.getFirestore(a); fb.auth = au.getAuth(a); fb.au = au;
+  FS = fsm;
+  // caché en el dispositivo: la segunda visita muestra el catálogo al instante y solo baja lo que cambió
+  try { fb.db = fsm.initializeFirestore(a, { localCache: fsm.persistentLocalCache({ tabManager: fsm.persistentMultipleTabManager() }) }) } catch (e) { fb.db = fsm.getFirestore(a) }
+  fb.auth = au.getAuth(a); fb.au = au;
   const tm = setTimeout(() => $('#dbnote').textContent = ' · conexión lenta, mostrando lo último disponible', 10000);
   fsm.onSnapshot(fsm.collection(fb.db, 'marcas'), snap => {
     clearTimeout(tm); $('#dbnote').textContent = '';
@@ -287,8 +292,10 @@ async function login() {
   try { await fb.au.signInWithPopup(fb.auth, p) } catch (e) { if (/popup/.test(e.code || '')) await fb.au.signInWithRedirect(fb.auth, p); else alertMsg('No se pudo ingresar: ' + (e.code || e.message)) }
 }
 async function saveBrand(nombre, productos, extra = {}) {
+  const _chk = (d) => { const kb = new TextEncoder().encode(JSON.stringify(d)).length / 1024; if (kb > 980) throw new Error(`La marca «${nombre}» ocupa ${Math.round(kb)} KB y Firestore admite hasta 1 024 KB por marca. Quita modelos que ya no uses o sincroniza la hoja agrupada por modelo.`) };
   const prev = BR[slug(nombre)];
   const data = { nombre, productos: productos.map(({ marca, _id, _s, _cat, _tags, _gen, ...p }) => p), updated: Date.now(), ...(prev?.desc ? { desc: prev.desc } : {}), ...extra };
+  _chk(data);
   if (JSON.stringify(data).length > 950000) throw new Error(`La marca «${nombre}» tiene demasiados productos para una sola ficha (máx. ~1.500). Divide la marca en dos.`);
   await FS.setDoc(FS.doc(fb.db, 'marcas', slug(nombre)), data);
 }
@@ -308,7 +315,7 @@ const api = {
 };
 async function openAdmin() {
   if (!isAdmin) return;
-  ADMp ??= import('./admin.js?v=9').then(m => { m.init(api); return m }); ADM = await ADMp;
+  ADMp ??= import('./admin.js?v=10').then(m => { m.init(api); return m }); ADM = await ADMp;
   ADM.open(); if (location.hash !== '#admin') history.replaceState(null, '', '#admin');
 }
 
