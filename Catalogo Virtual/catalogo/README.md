@@ -164,6 +164,14 @@ Las fotos que subes (caminos A y modelo por modelo) se reducen a WebP antes de s
   - Los filtros **Sin foto, Por revisar, Sin precio, Agotados y Ocultos** te muestran lo pendiente.
   - **+ Nuevo modelo** crea uno a mano (también de una marca nueva) sin usar la hoja.
 
+## Ofertas, fotos por color, buscador y guía de tallas
+
+- **Ofertas:** marca un modelo «En oferta» en su ficha del panel (puedes ponerle un texto: *2x1*, *Liquidación*, *-30%*), o usa la columna **oferta** de tu hoja, o selecciona varios y elige **Poner en oferta**. Aparece la pestaña **Ofertas** arriba y una etiqueta naranja en la tarjeta.
+- **Tarjetas:** al pasar el cursor se ve la segunda foto. Si las fotos tienen color (por ejemplo `10290_vino-oscuro_1.jpg`), al tocar la bolita de ese color la tarjeta cambia a esa foto.
+- **Buscador:** mientras escribes aparecen los modelos con foto, los tipos de prenda y las marcas. Usa ↑ ↓ y Enter.
+- **Guía de tallas:** en cada ficha, junto a «Talla», hay un enlace a una tabla de medidas según el tipo de prenda y el público, con las tallas del modelo resaltadas. Si una marca tiene su propia tabla, súbela como foto en **Panel → Marcas**.
+- **Precios:** el catálogo es de uso interno y no muestra precios. Si algún día los quieres, agrega `precios: true,` en `config.js`.
+
 ## Cómo navegan tus clientes
 
 - **Menú desplegable:** al pasar el cursor por Mujer, Varón, Niñas o Niños (o tocarlo en el celular) se abre un menú con los tipos de prenda agrupados (Brasieres, Calzones, Fajas y bodies, Ropa y más), las características más comunes y las marcas. Se arma solo con tus modelos.

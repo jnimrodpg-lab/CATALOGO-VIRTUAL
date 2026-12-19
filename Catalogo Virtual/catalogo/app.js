@@ -20,6 +20,9 @@ const colHex = n => { const k = norm(n).trim(); for (const [a, b] of Object.entr
 const SZO = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
 // Solo valores que parecen tallas (S, XL, 34, 36B, 6, ÚNICA…): así un dato mal leído de la hoja no llena los filtros de basura
 const SZ_OK = /^(XXS|XS|S|M|L|XL|XXL|XXXL|[2-6]XL|\d{1,3}(\.5)?[A-H]{0,2}|U|UNICA|ÚNICA|STD|ESTANDAR|ESTÁNDAR|TU|T\.U\.?)$/;
+// Catálogo interno: los precios solo se muestran si config.js tiene precios: true
+const SHOWP = !!(window.CATALOGO_CONFIG || {}).precios;
+const ofL = p => p.oferta ? (typeof p.oferta === 'string' && p.oferta.trim() ? p.oferta.trim() : 'Oferta') : '';
 const codeL = p => p.sinCodigo ? '' : String(p.codigo);
 const sizes = p => String(p.tallas || '').split(/[-–,;/ ]+/).map(s => s.trim().toUpperCase()).filter(s => SZ_OK.test(s));
 const fams = p => FAM.filter(f => (p.colores || []).some(c => f[1].test(c.n))).map(f => f[0]);
@@ -46,7 +49,7 @@ const money = n => (n || n === 0) && !isNaN(+n) ? `${MON} ${(+n).toFixed(2)}` : 
 const outC = (p, c) => p.agotado || (p.agotadoColores || []).some(x => norm(x) === norm(c));
 const outS = (p, s) => p.agotado || (p.agotadoTallas || []).some(x => String(x).toUpperCase() === String(s).toUpperCase());
 
-let ALL = [], P = [], G = [], V = [], GV = [], SP = {}, PG = [], SEED = [], BR = {}, st = { gen: (() => { try { return localStorage.getItem('cat-gen') || '' } catch (e) { return '' } })(), q: '', sort: 'cat' }, F = newF(), shown = 36;
+let ALL = [], P = [], G = [], V = [], GV = [], SP = {}, PG = [], SEED = [], BR = {}, st = { of: false, gen: (() => { try { return localStorage.getItem('cat-gen') || '' } catch (e) { return '' } })(), q: '', sort: 'cat' }, F = newF(), shown = 36;
 function newF() { return { marca: new Set(), tipo: new Set(), talla: new Set(), color: new Set(), tag: new Set(), linea: new Set() } }
 let FS = null, user = null, isAdmin = false;
 let cart = []; try { cart = JSON.parse(localStorage.getItem('jf-cart') || '[]') } catch (e) { }
@@ -63,7 +66,7 @@ function setProducts(list) {
   const gm = new Map();
   for (const p of P) { const k = p.marca + '|' + (p.conjunto || p.codigo); if (!gm.has(k)) gm.set(k, { k, items: [], marca: p.marca, cat: p.linea || '' }); gm.get(k).items.push(p) }
   G = [...gm.values()];
-  for (const g of G) { g.title = g.items.map(p => p.nombre).join(' + '); g.img = (g.items.find(p => p.imgs.length) || {}).imgs?.[0] || null; g.id = g.items[0]._id; g.price = Math.min(...g.items.map(p => +p.precio || Infinity)); g.out = g.items.every(p => p.agotado); g.disc = g.items.every(p => p.descontinuado) }
+  for (const g of G) { g.title = g.items.map(p => p.nombre).join(' + '); g.img = (g.items.find(p => p.imgs.length) || {}).imgs?.[0] || null; g.id = g.items[0]._id; g.price = Math.min(...g.items.map(p => +p.precio || Infinity)); g.out = g.items.every(p => p.agotado); g.disc = g.items.every(p => p.descontinuado); const all = g.items.flatMap(p => p.imgs); g.img2 = all.find(i => i.t !== g.img?.t) || null; g.of = g.items.map(ofL).find(Boolean) || ''; g.cimg = {}; for (const i of all) if (i.c && !g.cimg[norm(i.c)]) g.cimg[norm(i.c)] = i }
   $('#fbrands').textContent = [...new Set(P.map(p => p.marca))].join(' · ');
   $('#openBook').hidden = !(PG.length && P.some(p => p.marca === 'Jacky Form' && p.pag));
   regen(); drawCart(); if (cur) reopen(); ADM?.refresh();
@@ -72,8 +75,9 @@ function setProducts(list) {
 function regen() {
   const have = GENS.filter(g => P.some(p => p._gen === g[0]));
   if (st.gen && !have.some(g => g[0] === st.gen)) st.gen = '';
-  $('#gbar').hidden = have.length < 2;
-  $('#gbar .wrap').innerHTML = `<button data-gen="" aria-pressed="${!st.gen}">Todo</button>` + have.map(([k, l]) => `<button data-gen="${esc(k)}" aria-pressed="${st.gen === k}">${esc(l)}</button>`).join('');
+  const nOf = P.filter(p => p.oferta).length; if (!nOf) st.of = false;
+  $('#gbar').hidden = have.length < 2 && !nOf;
+  $('#gbar .wrap').innerHTML = `<button data-gen="" aria-pressed="${!st.gen && !st.of}">Todo</button>` + have.map(([k, l]) => `<button data-gen="${esc(k)}" aria-pressed="${st.gen === k && !st.of}">${esc(l)}</button>`).join('') + (nOf ? `<button data-ofertas class="gof" aria-pressed="${st.of}">Ofertas</button>` : '');
   V = st.gen ? P.filter(p => p._gen === st.gen) : P;
   GV = st.gen ? G.filter(g => g.items.some(p => p._gen === st.gen)) : G;
   const brands = [...new Set(V.map(p => p.marca))];
@@ -107,6 +111,7 @@ const szSort = (a, b) => { const ia = SZO.indexOf(a), ib = SZO.indexOf(b), na = 
 const nF = () => Object.values(F).reduce((a, x) => a + x.size, 0);
 function okP(p, except, q = norm(st.q.trim())) {
   if (st.gen && p._gen !== st.gen) return false;
+  if (st.of && !p.oferta) return false;
   if (q && !p._s.includes(q)) return false;
   for (const [k] of GROUPS) { if (k === except || !F[k].size) continue; if (!valsOf[k](p).some(v => F[k].has(v))) return false }
   return true;
@@ -146,11 +151,12 @@ function heading(n, nb) {
   const tipos = [...F.tipo], fam = tipos.length > 1 && FAMT.find(f => tipos.every(t => f[1].includes(t)) && V.filter(p => f[1].includes(p._cat)).every(p => F.tipo.has(p._cat)))?.[0];
   const tipoL = fam || (tipos.length === 1 ? plu(tipos[0]) : tipos.length ? 'Varios tipos' : '');
   const marca = F.marca.size === 1 ? [...F.marca][0] : '';
-  const crumbs = [['Inicio', 'home']]; if (genL) crumbs.push([genL, 'gen']); if (tipoL) crumbs.push([tipoL, 'tipo']); if (marca) crumbs.push([marca, 'marca']);
+  const crumbs = [['Inicio', 'home']]; if (st.of) crumbs.push(['Ofertas', 'gen']); if (genL) crumbs.push([genL, 'gen']); if (tipoL) crumbs.push([tipoL, 'tipo']); if (marca) crumbs.push([marca, 'marca']);
   $('#crumbs').innerHTML = crumbs.map(([l, k], i) => i === crumbs.length - 1 && crumbs.length > 1 ? `<span aria-current="page">${esc(l)}</span>` : `<button data-crumb="${k}">${esc(l)}</button>`).join('<i>/</i>');
   const gWord = { Mujer: 'de mujer', Varón: 'de varón', Niñas: 'para niñas', Niños: 'para niños' }[genL] || '';
   let title = tipoL ? `${tipoL}${gWord ? ' ' + gWord : ''}` : genL ? (genL === 'Mujer' ? 'Todo para mujer' : genL === 'Varón' ? 'Todo para varón' : `Todo ${gWord}`) : 'Todos los modelos';
   if (marca) title = tipoL || genL ? `${title} · ${marca}` : marca;
+  if (st.of) title = tipoL || marca ? `Ofertas · ${[tipoL, marca].filter(Boolean).join(' · ')}` : 'Ofertas';
   if (st.q.trim()) title = `Resultados para «${st.q.trim()}»`;
   $('#ctitle').textContent = title;
   const bdoc = marca && Object.values(BR).find(b => b.nombre === marca);
@@ -172,13 +178,13 @@ function megaHTML(gen) {
 }
 function openMega(gen, el) { const m = $('#mega'); const h = megaHTML(gen); if (!h) return closeMega(); m.innerHTML = `<div class="wrap">${h}</div>`; m.hidden = false; m.dataset.gen = gen; document.querySelectorAll('#gbar [data-gen]').forEach(b => b.classList.toggle('hov', b === el)) }
 function closeMega() { $('#mega').hidden = true; document.querySelectorAll('#gbar .hov').forEach(b => b.classList.remove('hov')) }
-function goShop(gen, fn) { closeMega(); st.gen = gen; try { localStorage.setItem('cat-gen', gen) } catch (e) { } F = newF(); st.q = ''; $('#q').value = ''; fn?.(); regen(); $('#modelos').scrollIntoView({ behavior: 'smooth' }) }
+function goShop(gen, fn) { closeMega(); st.of = false; st.gen = gen; try { localStorage.setItem('cat-gen', gen) } catch (e) { } F = newF(); st.q = ''; $('#q').value = ''; fn?.(); regen(); $('#modelos').scrollIntoView({ behavior: 'smooth' }) }
 const uniqC = g => { const m = new Map(); g.items.forEach(p => p.colores.forEach(c => { if (!m.has(norm(c.n))) m.set(norm(c.n), c) })); return [...m.values()] };
 const safeHex = h => /^#[0-9a-f]{3,8}$/i.test(h || '') ? h : '';
 const imgTag = (im, alt) => im ? `<img loading="lazy" decoding="async" src="${esc(imgUrl(im.t))}" ${im.w ? `width="${+im.w}" height="${+im.h}"` : ''} alt="${esc(alt)}" onload="this.classList.add('in')">` : '';
 function card(g) {
   const multi = new Set(V.map(p => p.marca)).size > 1;
-  return `<button class="card" data-g="${esc(g.id)}"><div class="ph" style="${safeHex(g.img?.bg) ? `background:${g.img.bg}` : ''}">${g.img ? imgTag(g.img, g.title) : '<span class="noimg">Foto pendiente</span>'}<span class="tag">${g.items.length > 1 ? 'Conjunto · ' : ''}${esc(multi ? g.marca : g.cat)}</span>${g.out ? '<span class="tag out">Agotado</span>' : g.disc ? '<span class="tag out dsc">Descontinuado</span>' : ''}</div><div class="bd"><span class="cd">${[...g.items.map(codeL).filter(Boolean), multi ? g.cat : ''].filter(Boolean).map(esc).join(' · ')}</span><h3>${g.items.map(p => esc(p.nombre)).join(' <span style="color:var(--gold)">+</span> ')}</h3>${g.items.some(p => sizes(p).length) ? `<span class="sz">Tallas ${[...new Set(g.items.map(p => sizes(p).join('-')).filter(Boolean))].map(esc).join(' / ')}</span>` : ''}<div class="sw">${uniqC(g).map(c => `<span class="dot" title="${esc(c.n)}" style="background:${safeHex(c.h) || colHex(c.n)}"></span>`).join('')}</div>${isFinite(g.price) ? `<span class="price">${g.items.length > 1 ? 'desde ' : ''}${money(g.price)}</span>` : ''}</div></button>`;
+  return `<button class="card" data-g="${esc(g.id)}"><div class="ph" style="${safeHex(g.img?.bg) ? `background:${g.img.bg}` : ''}">${g.img ? imgTag(g.img, g.title) + (g.img2 ? `<img class="alt" loading="lazy" decoding="async" src="${esc(imgUrl(g.img2.t))}" alt="" aria-hidden="true">` : '') : '<span class="noimg">Foto pendiente</span>'}<span class="tag">${g.items.length > 1 ? 'Conjunto · ' : ''}${esc(multi ? g.marca : g.cat)}</span>${g.out ? '<span class="tag out">Agotado</span>' : g.disc ? '<span class="tag out dsc">Descontinuado</span>' : ''}${g.of && !g.out ? `<span class="tag of">${esc(g.of)}</span>` : ''}</div><div class="bd"><span class="cd">${[...g.items.map(codeL).filter(Boolean), multi ? g.cat : ''].filter(Boolean).map(esc).join(' · ')}</span><h3>${g.items.map(p => esc(p.nombre)).join(' <span style="color:var(--gold)">+</span> ')}</h3>${g.items.some(p => sizes(p).length) ? `<span class="sz">Tallas ${[...new Set(g.items.map(p => sizes(p).join('-')).filter(Boolean))].map(esc).join(' / ')}</span>` : ''}<div class="sw">${uniqC(g).map(c => { const im = g.cimg[norm(c.n)]; return im ? `<span class="dot pick" role="button" tabindex="0" data-gc="${esc(imgUrl(im.t))}" title="Ver ${esc(c.n)}" aria-label="Ver color ${esc(c.n)}" style="background:${safeHex(c.h) || colHex(c.n)}"></span>` : `<span class="dot" title="${esc(c.n)}" style="background:${safeHex(c.h) || colHex(c.n)}"></span>` }).join('')}</div>${SHOWP && isFinite(g.price) ? `<span class="price">${g.items.length > 1 ? 'desde ' : ''}${money(g.price)}</span>` : ''}</div></button>`;
 }
 function render(keep) {
   facets(); const r = list(), n = r.reduce((a, g) => a + g.items.length, 0);
@@ -213,10 +219,10 @@ function drawP() {
  <div class="info"><span class="cd">${esc(g.marca)}${g.cat ? ' · ' + esc(g.cat) : ''}${g.items.length > 1 ? ' · Conjunto' : ''}</span>
  <div class="tagl">${[...new Set(g.items.flatMap(p => [p._cat, ...p._tags]))].map(t => `<button class="tg" data-tipo-go="${esc(t)}">${esc(t)}</button>`).join('')}</div>
  ${g.items.map((p, i) => {
-    const S = sel[p._id], sz = sizes(p); return `<section class="it2"${i ? ' style="border-top:1px solid var(--line);padding-top:18px"' : ''}>${codeL(p) ? `<span class="cd">${esc(codeL(p))}</span>` : ''}<h2>${esc(p.nombre)}</h2>${p.precio ? `<p class="pprice">${money(p.precio)}${p.precioMay ? `<small>Por mayor: ${money(p.precioMay)}</small>` : ''}</p>` : ''}${p.agotado ? '<p class="outmsg">Agotado por ahora</p>' : p.descontinuado ? '<p class="outmsg dsc">Modelo descontinuado</p>' : ''}
+    const S = sel[p._id], sz = sizes(p); return `<section class="it2"${i ? ' style="border-top:1px solid var(--line);padding-top:18px"' : ''}>${codeL(p) ? `<span class="cd">${esc(codeL(p))}</span>` : ''}<h2>${esc(p.nombre)}</h2>${ofL(p) ? `<p class="ofmsg">🏷 ${esc(ofL(p))}</p>` : ''}${SHOWP && p.precio ? `<p class="pprice">${money(p.precio)}${p.precioMay ? `<small>Por mayor: ${money(p.precioMay)}</small>` : ''}</p>` : ''}${p.agotado ? '<p class="outmsg">Agotado por ahora</p>' : p.descontinuado ? '<p class="outmsg dsc">Modelo descontinuado</p>' : ''}
  ${p.desc.length ? `<ul>${p.desc.map(d => `<li>${esc(d)}</li>`).join('')}</ul>` : ''}
  ${p.colores.length ? `<div><p class="lbl">Color${S.c ? ': <b>' + esc(S.c) + '</b>' : ''}</p><div class="opts">${p.colores.map(c => `<button class="opt${outC(p, c.n) ? ' off' : ''}" data-k="${esc(p._id)}" data-c="${esc(c.n)}" aria-pressed="${S.c === c.n}" ${outC(p, c.n) ? 'disabled title="Agotado"' : dscC(p, c.n) ? 'title="Color descontinuado"' : ''}><span class="dot" style="background:${safeHex(c.h) || colHex(c.n)}"></span>${esc(c.n)}${dscC(p, c.n) && !p.descontinuado ? '<small class="dsct">descont.</small>' : ''}</button>`).join('')}</div></div>` : ''}
- ${sz.length ? `<div><p class="lbl">Talla</p><div class="opts">${sz.map(s => `<button class="opt${outS(p, s) ? ' off' : ''}" data-k="${esc(p._id)}" data-s="${esc(s)}" aria-pressed="${S.s === s}" ${outS(p, s) ? 'disabled title="Agotado"' : dscS(p, s) ? 'title="Talla descontinuada"' : ''}>${esc(s)}${dscS(p, s) && !p.descontinuado ? '<small class="dsct">descont.</small>' : ''}</button>`).join('')}</div></div>` : ''}
+ ${sz.length ? `<div><p class="lbl lblrow">Talla<button class="glink" data-guia="${esc(p._id)}">📏 Guía de tallas</button></p><div class="opts">${sz.map(s => `<button class="opt${outS(p, s) ? ' off' : ''}" data-k="${esc(p._id)}" data-s="${esc(s)}" aria-pressed="${S.s === s}" ${outS(p, s) ? 'disabled title="Agotado"' : dscS(p, s) ? 'title="Talla descontinuada"' : ''}>${esc(s)}${dscS(p, s) && !p.descontinuado ? '<small class="dsct">descont.</small>' : ''}</button>`).join('')}</div></div>` : ''}
  <div class="row"><div class="qty"><button data-k="${esc(p._id)}" data-q="-1" aria-label="Menos">−</button><span>${S.n}</span><button data-k="${esc(p._id)}" data-q="1" aria-label="Más">+</button></div><button class="btn" data-k="${esc(p._id)}" data-add ${p.agotado ? 'disabled' : ''}>Agregar ${g.items.length > 1 ? esc(String(p.nombre).split(' ')[0].toLowerCase()) : 'a mi selección'}</button></div>
  <p class="msg">${S.m ? esc(S.m) : ''}</p></section>`
   }).join('')}
@@ -242,8 +248,8 @@ function drawCart() {
   $('#items').innerHTML = cart.length ? cart.map((i, k) => { const p = P.find(x => x._id === i.id); const im = p?.imgs?.[0]; return `<div class="it">${im ? `<img src="${esc(imgUrl(im.t))}" alt="">` : '<span class="ph0"></span>'}<div><b>${esc(i.code)} · ${esc(i.name)}</b><small>${esc(i.marca)} · ${esc(i.c || '—')} · Talla ${esc(i.s)}${i.pr ? ' · ' + money(i.pr) : ''}</small><button class="rm" data-rm="${k}">Quitar</button></div><div class="qty"><button data-cq="${k}|-1" aria-label="Menos">−</button><span>${i.n}</span><button data-cq="${k}|1" aria-label="Más">+</button></div></div>` }).join('') : '<p class="empty" style="padding:40px 0">Aún no agregas productos. Abre un modelo, elige color y talla, y agrégalo aquí.</p>';
   const by = {}; cart.forEach(i => (by[i.marca || ''] ??= []).push(i));
   const tot = cart.reduce((a, i) => a + (i.pr ? i.pr * i.n : 0), 0), sinP = cart.some(i => !i.pr);
-  const txt = cart.length ? 'Pedido\n' + Object.entries(by).map(([m, l]) => `\n${m}\n` + l.map(i => `• ${i.code ? i.code + ' ' : ''}${i.name} – ${i.c || '—'} – Talla ${i.s} – ${i.n} und.${i.pr ? ' – ' + money(i.pr * i.n) : ''}`).join('\n')).join('\n') + `\n\nTotal: ${cart.reduce((a, i) => a + i.n, 0)} prendas${tot ? ' – ' + money(tot) + (sinP ? ' (+ modelos sin precio)' : '') : ''}` : '';
-  $('#ctot').textContent = tot ? `Total: ${money(tot)}${sinP ? ' + modelos sin precio' : ''}` : '';
+  const txt = cart.length ? 'Pedido\n' + Object.entries(by).map(([m, l]) => `\n${m}\n` + l.map(i => `• ${i.code ? i.code + ' ' : ''}${i.name} – ${i.c || '—'} – Talla ${i.s} – ${i.n} und.${SHOWP && i.pr ? ' – ' + money(i.pr * i.n) : ''}`).join('\n')).join('\n') + `\n\nTotal: ${cart.reduce((a, i) => a + i.n, 0)} prendas${SHOWP && tot ? ' – ' + money(tot) + (sinP ? ' (+ modelos sin precio)' : '') : ''}` : '';
+  $('#ctot').textContent = SHOWP && tot ? `Total: ${money(tot)}${sinP ? ' + modelos sin precio' : ''}` : '';
   $('#sum').value = txt;
   const wa = String(C.whatsapp || '').replace(/\D/g, '');
   $('#wa').hidden = !(wa && txt); if (wa) $('#wa').href = `https://wa.me/${wa}?text=${encodeURIComponent(txt)}`;
@@ -295,7 +301,7 @@ async function login() {
 async function saveBrand(nombre, productos, extra = {}) {
   const _chk = (d) => { const kb = new TextEncoder().encode(JSON.stringify(d)).length / 1024; if (kb > 980) throw new Error(`La marca «${nombre}» ocupa ${Math.round(kb)} KB y Firestore admite hasta 1 024 KB por marca. Quita modelos que ya no uses o sincroniza la hoja agrupada por modelo.`) };
   const prev = BR[slug(nombre)];
-  const data = { nombre, productos: productos.map(({ marca, _id, _s, _cat, _tags, _gen, ...p }) => p), updated: Date.now(), ...(prev?.desc ? { desc: prev.desc } : {}), ...extra };
+  const data = { nombre, productos: productos.map(({ marca, _id, _s, _cat, _tags, _gen, ...p }) => p), updated: Date.now(), ...(prev?.desc ? { desc: prev.desc } : {}), ...(prev?.guia ? { guia: prev.guia } : {}), ...extra };
   _chk(data);
   if (JSON.stringify(data).length > 950000) throw new Error(`La marca «${nombre}» tiene demasiados productos para una sola ficha (máx. ~1.500). Divide la marca en dos.`);
   await FS.setDoc(FS.doc(fb.db, 'marcas', slug(nombre)), data);
@@ -316,19 +322,23 @@ const api = {
 };
 async function openAdmin() {
   if (!isAdmin) return;
-  ADMp ??= import('./admin.js?v=11').then(m => { m.init(api); return m }); ADM = await ADMp;
+  ADMp ??= import('./admin.js?v=13').then(m => { m.init(api); return m }); ADM = await ADMp;
   ADM.open(); if (location.hash !== '#admin') history.replaceState(null, '', '#admin');
 }
 
 // ---------- eventos ----------
 document.addEventListener('click', e => {
+  const dot = e.target.closest('[data-gc]');
+  if (dot) { e.preventDefault(); e.stopPropagation(); pickColor(dot); return }
+  if (!e.target.closest('#sugg,#q')) hideSugg();
   const t = e.target.closest('button,a'); if (!t) return; const D = t.dataset;
+  if (D.ofertas !== undefined) { closeMega(); st.of = true; st.gen = ''; F = newF(); st.q = ''; $('#q').value = ''; regen(); $('#modelos').scrollIntoView({ behavior: 'smooth' }); return }
   if (D.gen !== undefined) { if (matchMedia('(hover: none)').matches && ($('#mega').hidden || $('#mega').dataset.gen !== D.gen)) { openMega(D.gen, t); return } goShop(D.gen) }
   else if (D.brand !== undefined) { F.marca = new Set(D.brand ? [D.brand] : []); render(); $('#modelos').scrollIntoView({ behavior: 'smooth' }) }
   else if (D.tipoGo !== undefined) { const v = D.tipoGo; $('#dlg').close(); F = newF(); st.q = ''; $('#q').value = ''; (ALL.some(p => p._cat === v) ? F.tipo : F.tag).add(v); render(); $('#modelos').scrollIntoView({ behavior: 'smooth' }) }
   else if (D.fmore) { facetOpen[D.fmore] = !facetOpen[D.fmore]; facets() }
   else if (D.unf) { F[D.unf].delete(D.v); render(true) }
-  else if (D.crumb) { if (D.crumb === 'home') { F = newF(); st.q = ''; $('#q').value = ''; if (st.gen) { st.gen = ''; try { localStorage.setItem('cat-gen', '') } catch (e) { } regen(); return } } else if (D.crumb === 'gen') F = newF(); else if (D.crumb === 'tipo') { F.marca.clear(); F.talla.clear(); F.color.clear(); F.tag.clear(); F.linea.clear() } render() }
+  else if (D.crumb) { if (D.crumb === 'home') { F = newF(); st.q = ''; $('#q').value = ''; if (st.of) { st.of = false; regen(); return } if (st.gen) { st.gen = ''; try { localStorage.setItem('cat-gen', '') } catch (e) { } regen(); return } } else if (D.crumb === 'gen') F = newF(); else if (D.crumb === 'tipo') { F.marca.clear(); F.talla.clear(); F.color.clear(); F.tag.clear(); F.linea.clear() } render() }
   else if (D.mtipo) goShop(D.mgen, () => F.tipo.add(D.mtipo))
   else if (D.mfam) goShop(D.mgen, () => { const L = D.mgen ? P.filter(p => p._gen === D.mgen) : P; for (const p of L) if (famOf(p._cat) === D.mfam) F.tipo.add(p._cat) })
   else if (D.mtag) goShop(D.mgen, () => F.tag.add(D.mtag))
@@ -373,6 +383,7 @@ for (const d of document.querySelectorAll('dialog')) {
   d.addEventListener('close', () => { if (!document.querySelector('dialog[open]')) history.replaceState(null, '', location.pathname + location.search) });
 }
 $('#q').addEventListener('input', e => { st.q = e.target.value; render() });
+if (!SHOWP) $('#sort option[value=price]')?.remove();
 $('#sort').addEventListener('change', e => { st.sort = e.target.value; render() });
 $('#pgR').addEventListener('input', e => goPage(+e.target.value, false));
 addEventListener('keydown', e => { if (!$('#book').open) return; if (e.key === 'ArrowRight') { e.preventDefault(); goPage(curPg() + 1, true) } if (e.key === 'ArrowLeft') { e.preventDefault(); goPage(curPg() - 1, true) } });
@@ -400,3 +411,64 @@ document.addEventListener('change', e => { const t = e.target; if (t.dataset?.f 
   for (const el of [gb, mg]) { el.addEventListener('mouseleave', () => { clearTimeout(tm); tm = setTimeout(closeMega, 250) }); el.addEventListener('mouseenter', () => { if (el === mg) clearTimeout(tm) }) }
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMega(); $('#fside').classList.remove('open'); document.body.classList.remove('noscroll') } });
   document.addEventListener('click', e => { if (!mg.hidden && !e.target.closest('#mega,#gbar')) closeMega() }) }
+
+// ---------- tarjetas: tocar un color cambia la foto ----------
+function pickColor(dot) {
+  const card = dot.closest('.card'); const img = card?.querySelector('.ph img:not(.alt)'); if (!img) return;
+  img.src = dot.dataset.gc; card.classList.add('picked');
+  card.querySelectorAll('.dot.pick').forEach(d => d.classList.toggle('on', d === dot));
+}
+document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset?.gc) { e.preventDefault(); pickColor(e.target) } });
+// ---------- buscador con sugerencias ----------
+let sgI = -1;
+function hideSugg() { const b = $('#sugg'); if (b) { b.hidden = true; sgI = -1 } }
+function showSugg() {
+  const box = $('#sugg'), q = norm(st.q.trim()); if (!box) return;
+  if (q.length < 2) return hideSugg();
+  const words = q.split(/\s+/);
+  const hit = p => words.every(w => p._s.includes(w));
+  const sc = p => { const n = norm(p.nombre), c = norm(codeL(p)); return (c.startsWith(q) ? 6 : 0) + (n.startsWith(q) ? 5 : 0) + (words.every(w => n.includes(w) || c.includes(w)) ? 4 : 0) + (norm(p.marca).includes(q) ? 1 : 0) };
+  const L = V.filter(hit).sort((a, b) => sc(b) - sc(a));
+  const gs = []; const seen = new Set();
+  for (const p of L) { const g = GV.find(x => x.items.includes(p)); if (g && !seen.has(g.id)) { seen.add(g.id); gs.push(g) } if (gs.length >= 6) break }
+  const bs = [...new Set(V.map(p => p.marca))].filter(b => norm(b).includes(q)).slice(0, 3);
+  const ts = [...new Set(V.map(p => p._cat))].filter(c => norm(c).includes(q) || norm(plu(c)).includes(q)).slice(0, 3);
+  if (!gs.length && !bs.length && !ts.length) { box.innerHTML = `<p class="snone">Sin resultados para «${esc(st.q.trim())}»</p>`; box.hidden = false; return }
+  box.innerHTML = (ts.length || bs.length ? `<div class="schips">${ts.map(c => `<button class="sopt" data-stipo="${esc(c)}">${esc(plu(c))}</button>`).join('')}${bs.map(b => `<button class="sopt" data-sbrand="${esc(b)}">${esc(b)}</button>`).join('')}</div>` : '')
+    + gs.map(g => `<button class="sopt srow" data-g="${esc(g.id)}">${g.img ? `<img src="${esc(imgUrl(g.img.t))}" alt="" loading="lazy">` : '<span class="sph"></span>'}<span><b>${esc(g.title)}</b><small>${esc([g.items.map(codeL).filter(Boolean).join(' · '), g.marca].filter(Boolean).join(' · '))}</small></span></button>`).join('')
+    + `<button class="sopt sall" data-sall>Ver los ${L.length} resultados →</button>`;
+  box.hidden = false; sgI = -1;
+}
+{ const q = $('#q'); const box = document.createElement('div'); box.id = 'sugg'; box.className = 'sugg'; box.hidden = true; box.setAttribute('role', 'listbox'); q.closest('.search').append(box);
+  q.addEventListener('input', showSugg); q.addEventListener('focus', showSugg);
+  q.addEventListener('keydown', e => {
+    const opts = [...box.querySelectorAll('.sopt')];
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { if (box.hidden || !opts.length) return; e.preventDefault(); sgI = (sgI + (e.key === 'ArrowDown' ? 1 : -1) + opts.length) % opts.length; opts.forEach((o, i) => o.classList.toggle('act', i === sgI)); opts[sgI].scrollIntoView({ block: 'nearest' }) }
+    else if (e.key === 'Enter') { e.preventDefault(); if (sgI >= 0 && opts[sgI]) opts[sgI].click(); else { hideSugg(); q.blur(); $('#modelos').scrollIntoView({ behavior: 'smooth' }) } }
+    else if (e.key === 'Escape') hideSugg();
+  });
+  box.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const D = b.dataset; if (D.g) { hideSugg(); return } e.preventDefault(); e.stopPropagation(); hideSugg();
+    if (D.stipo || D.sbrand) { st.q = ''; q.value = ''; F = newF(); (D.stipo ? F.tipo : F.marca).add(D.stipo || D.sbrand); render() }
+    $('#modelos').scrollIntoView({ behavior: 'smooth' }) });
+}
+// ---------- guía de tallas ----------
+const GUIAS = {
+  sup: ['Brasieres y tops', 'Mide el contorno justo debajo del busto (bajo busto) y la parte más llena del busto. La copa sale de la diferencia entre ambas.', ['Talla', 'Bajo busto (cm)'], [['32', '68 – 72'], ['34', '73 – 77'], ['36', '78 – 82'], ['38', '83 – 87'], ['40', '88 – 92'], ['42', '93 – 97']], ['Copa', 'Diferencia (cm)'], [['A', '12 – 13'], ['B', '14 – 15'], ['C', '16 – 17'], ['D', '18 – 19']]],
+  inf: ['Calzones, fajas y bodies', 'Mide la cintura en su parte más angosta y la cadera en la parte más ancha.', ['Talla', 'Cintura (cm)', 'Cadera (cm)'], [['XS', '58 – 61', '84 – 88'], ['S', '62 – 66', '89 – 93'], ['M', '67 – 71', '94 – 98'], ['L', '72 – 76', '99 – 103'], ['XL', '77 – 81', '104 – 108'], ['XXL', '82 – 86', '109 – 113']]],
+  var: ['Varón', 'Mide la cintura a la altura donde usas la prenda.', ['Talla', 'Cintura (cm)'], [['S', '70 – 76'], ['M', '77 – 83'], ['L', '84 – 90'], ['XL', '91 – 97'], ['XXL', '98 – 104']]],
+  kid: ['Niñas y niños', 'La talla suele coincidir con la edad. Si está entre dos tallas, elige la mayor.', ['Talla', 'Edad aprox.', 'Estatura (cm)'], [['4', '3 – 4 años', '98 – 104'], ['6', '5 – 6 años', '110 – 116'], ['8', '7 – 8 años', '122 – 128'], ['10', '9 – 10 años', '134 – 140'], ['12', '11 – 12 años', '146 – 152'], ['14', '13 – 14 años', '158 – 164'], ['16', '15 – 16 años', '164 – 170']]]
+};
+const guiaKey = p => p._gen === 'Niña' || p._gen === 'Niño' ? 'kid' : p._gen === 'Varón' ? 'var' : famOf(p._cat) === 'Brasieres' ? 'sup' : 'inf';
+function openGuia(code) {
+  const p = ALL.find(x => x._id === code); if (!p) return;
+  const k = guiaKey(p), [t, how, h1, r1, h2, r2] = GUIAS[k];
+  const bimg = Object.values(BR).find(b => b.nombre === p.marca)?.guia;
+  const tbl = (h, r) => `<table class="gt"><thead><tr>${h.map(x => `<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${r.map(x => `<tr${sizes(p).includes(x[0]) ? ' class="mine"' : ''}>${x.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  let d = $('#guia'); if (!d) { d = document.createElement('dialog'); d.id = 'guia'; d.className = 'gdlg'; document.body.append(d); d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-gclose]')) d.close() }) }
+  d.innerHTML = `<div class="gin"><div class="ghd"><h3>Guía de tallas</h3><button class="fx" data-gclose aria-label="Cerrar">✕</button></div>
+    ${bimg ? `<p class="note">Tabla de <b>${esc(p.marca)}</b>:</p><img class="gimg" src="${esc(imgUrl(bimg))}" alt="Guía de tallas de ${esc(p.marca)}">` : ''}
+    <h4>${esc(t)}</h4><p class="note">${esc(how)}</p>${tbl(h1, r1)}${h2 ? tbl(h2, r2) : ''}
+    <p class="note small">Medidas referenciales${bimg ? '' : '; cada marca puede variar un poco'}. Resaltamos las tallas que tiene este modelo.</p></div>`;
+  d.showModal();
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-guia]'); if (b) openGuia(b.dataset.guia) });
