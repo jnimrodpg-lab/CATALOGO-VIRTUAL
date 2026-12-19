@@ -15,7 +15,7 @@ window.CATALOGO_CONFIG = {
   messagingSenderId: "223369260748",
   appId: "1:223369260748:web:4c9399d9ecd820a68e1c69",
   measurementId: "G-9KBFZL6FHF"
-};
+},
 
   // 2) Correos de Google que pueden administrar (los mismos que pongas en las reglas de Firestore)
   admins: ["j.nimrod.pg@gmail.com"],
@@ -29,5 +29,5 @@ window.CATALOGO_CONFIG = {
 
   // 4) (Opcional) WhatsApp para recibir pedidos: código de país + número, sin espacios ni +
   //    Ejemplo Perú: "51987654321". Déjalo vacío "" para ocultar el botón.
-  whatsapp: ""
+  whatsapp: "51929752508"
 };
