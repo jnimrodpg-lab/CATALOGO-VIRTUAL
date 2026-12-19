@@ -1,4 +1,4 @@
-# Catálogo multimarca 2026
+# Catálogo multimarca 2026.
 
 Catálogo web de lencería con varias marcas. Los clientes filtran por marca, línea, color y talla, y arman su pedido. Tú lo administras desde el mismo sitio: subes una hoja de Excel o Google Sheets con los productos y las fotos, que se optimizan solas.
 
