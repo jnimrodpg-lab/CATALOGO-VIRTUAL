@@ -99,13 +99,33 @@ Sin esto, el botón **Ingresar** no funciona.
 
 ## Paso 9 · Subir fotos rápido
 
-Tienes tres formas:
+Tienes dos caminos y puedes usar ambos:
 
-- **Una carpeta entera** (sección **Fotos**): nombra cada foto con el código (`10370.jpg`, `10370_2.jpg`) o pon las fotos de cada modelo en una carpeta con su código (`10370/`). Si dentro hay subcarpetas con el nombre de cada marca (`Jacky Form/`, `Otra Marca/`), cada foto se asigna a su marca sola. Las fotos que no coinciden aparecen en la lista con un menú para asignarlas a mano.
-- **Modelo por modelo** (sección **Modelos**): arrastra una foto sobre la tarjeta del modelo, o ábrelo y pulsa **+ Agregar** (también puedes pegar con **Ctrl + V**). En el celular aparece **Cámara** para tomar la foto ahí mismo. Con las flechas ‹ › cambias el orden (la primera es la principal) y ✕ la quita.
-- **Desde la hoja**: en la columna **fotos** pega enlaces públicos (Google Drive compartido «Cualquier persona con el enlace», Dropbox o cualquier web). Al sincronizar, se importan solas a Cloudinary.
+**A. En bloque (sección Fotos).** Suelta fotos, una carpeta o un **.zip**. Cada foto se vincula sola a su modelo por el nombre del archivo:
+- con el **SKU** o el código de la columna **Imagen** de tu hoja: `JF10026TS-Aza.jpg` → modelo 10026, color Azalea;
+- con el **código del modelo**: `10370.jpg`, `10370_2.jpg`, `LM-10_negro.jpg` o una carpeta llamada `10370`;
+- si el nombre trae un color del modelo («negro», «Aza»), la foto queda asociada a ese color.
 
-Todas las fotos se reducen y convierten a WebP antes de subir (de 3–5 MB a unos 50–150 KB), así que el catálogo carga rápido en cualquier celular.
+¿Tus fotos están en Google Drive? Abre la carpeta, pulsa **Descargar** (Drive la baja como .zip) y suelta el .zip tal cual. Las que no se reconozcan aparecen con un menú para asignarlas a mano.
+
+**C. Una carpeta de Google Drive por marca (la más cómoda).** En **Fotos → Carpetas de Google Drive por marca** pegas el enlace de la carpeta de cada marca y pulsas **Guardar enlaces**. Luego, cada vez que agregues fotos a Drive, pulsa **Buscar fotos nuevas**: el panel revisa la carpeta y sus subcarpetas, reconoce el modelo por el nombre del archivo o de su carpeta (mismas reglas que en A), te muestra cuántas son nuevas y cuáles no reconoció (puedes asignarlas a mano), y con **Importar** las trae ya reducidas. Las que ya importaste no se repiten.
+
+Necesita una clave de Google (una sola vez):
+1. En **console.cloud.google.com** elige tu proyecto de Firebase.
+2. Busca **Google Drive API** → **Habilitar**.
+3. **APIs y servicios → Credenciales → Crear credenciales → Clave de API**.
+4. Edita la clave: en **Restricciones de aplicaciones** elige **Sitios web** y agrega `https://TU-SITIO.pages.dev/*`; en **Restricciones de API** elige solo **Google Drive API**. Guarda.
+5. Copia la clave (empieza con «AIza») y pégala en el panel, en la misma sección. (También puedes ponerla en `config.js` como `driveApiKey: "AIza…",`.)
+
+Las carpetas deben estar compartidas como **Cualquier persona con el enlace → Lector**.
+
+**B. Desde los enlaces de tu hoja.** Si una columna tiene enlaces públicos de Google Drive o de imágenes web, al sincronizar verás «Importar N fotos desde los enlaces». Se suben solas a Cloudinary (hasta 3 por modelo) y quedan asociadas al color de esa fila. Los archivos de Drive deben estar compartidos como «Cualquier persona con el enlace».
+
+**Modelo por modelo (sección Modelos).** Arrastra una foto sobre la tarjeta, o ábrelo y pulsa **+ Agregar** (o pega con **Ctrl + V**). En el celular aparece **Cámara**. Con ‹ › cambias el orden (la primera es la principal) y ✕ la quita.
+
+En el catálogo, al elegir un color se muestra la foto de ese color si la tiene.
+
+Las fotos que subes (caminos A y modelo por modelo) se reducen a WebP antes de subir (de 3–5 MB a unos 50–150 KB). Las que vienen de enlaces se guardan en su tamaño original, pero al cliente siempre le llega una versión liviana. Para que también ocupen poco espacio en Cloudinary: **Settings → Upload → tu preset `catalogo_pg` → Edit → Transform → Incoming transformation** → escribe `c_limit,w_1600,q_auto` y guarda.
 
 ---
 
@@ -143,6 +163,13 @@ Todas las fotos se reducen y convierten a WebP antes de subir (de 3–5 MB a uno
   - **Varios a la vez**: marca las casillas ☐ (o «Seleccionar los…») y usa la barra que aparece abajo: categoría, etiqueta, precio, agotar, disponible, ocultar, mostrar o eliminar.
   - Los filtros **Sin foto, Por revisar, Sin precio, Agotados y Ocultos** te muestran lo pendiente.
   - **+ Nuevo modelo** crea uno a mano (también de una marca nueva) sin usar la hoja.
+
+## Cómo navegan tus clientes
+
+- **Menú desplegable:** al pasar el cursor por Mujer, Varón, Niñas o Niños (o tocarlo en el celular) se abre un menú con los tipos de prenda agrupados (Brasieres, Calzones, Fajas y bodies, Ropa y más), las características más comunes y las marcas. Se arma solo con tus modelos.
+- **Filtros a la izquierda** (en el celular, botón **Filtrar**): marca, tipo de prenda, talla (letras, copas y números), color por familias, características y línea. Se pueden marcar varias opciones y cada una muestra cuántos modelos tiene.
+- **Colores por familias:** «Azalea» o «Palo rosa» se filtran como *Rosa*; «Vino oscuro» como *Vino*, etc.
+- **Ruta y título:** arriba de los modelos se ve dónde estás (Inicio / Mujer / Brasieres) y un título. Si eligen una sola marca, aparece su **texto de presentación**, que escribes en el panel → **Marcas**.
 
 ## Público (Mujer, Varón, Niñas, Niños)
 

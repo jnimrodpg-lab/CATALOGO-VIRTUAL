@@ -254,7 +254,7 @@ function drawDrawer() {
       <button class="xbtn" data-dclose aria-label="Cerrar">×</button></div>
     <div class="dbody">
       <section class="dsec"><h4>Fotos <span class="note">${p.imgs.length ? 'La primera es la principal' : 'Aún no tiene fotos'}</span></h4>
-        <div class="dphotos" id="dPhotos">${p.imgs.map((im, i) => `<figure><img src="${e(A.imgUrl(im.t))}" alt="">${i ? '' : '<span class="main">Principal</span>'}
+        <div class="dphotos" id="dPhotos">${p.imgs.map((im, i) => `<figure><img src="${e(A.imgUrl(im.t))}" alt="">${i ? '' : '<span class="main">Principal</span>'}${im.c ? `<span class="phc">${e(im.c)}</span>` : ''}
           <div class="fbar"><button data-pmove="-1" data-i="${i}" ${i ? '' : 'disabled'} aria-label="Mover a la izquierda">‹</button><button data-pdel="${i}" aria-label="Quitar foto">✕</button><button data-pmove="1" data-i="${i}" ${i < p.imgs.length - 1 ? '' : 'disabled'} aria-label="Mover a la derecha">›</button></div></figure>`).join('')}
           ${busy[c] ? '<figure class="up"><span class="spin"></span></figure>' : ''}
           <label class="addph">${svg('<path d="M12 5v14M5 12h14"/>')}<span>Agregar</span><input type="file" accept="image/*" multiple data-dadd></label>
@@ -389,16 +389,18 @@ function vFotos() {
   if (!v.dataset.built) {
     v.dataset.built = 1;
     v.innerHTML = `
+    <div id="fDrive"></div>
+    <h3 class="sech">O súbelas desde tu computadora o celular</h3>
     <div class="steps3 sm">
-      <div class="step"><em>1</em><b>Nombra con el código</b><span>10370.jpg · 10370_2.jpg · o una carpeta «10370» con varias fotos</span></div>
-      <div class="step"><em>2</em><b>Suelta una carpeta</b><span>Si dentro hay subcarpetas con el nombre de cada marca, se reparten solas</span></div>
+      <div class="step"><em>1</em><b>Nombra con el código o el SKU</b><span>10370.jpg · 10370_2.jpg · JF10026TS-Aza.jpg (el SKU o la columna «Imagen» de tu hoja también indican el color)</span></div>
+      <div class="step"><em>2</em><b>Suelta la carpeta o el .zip</b><span>¿Están en Google Drive? Descarga la carpeta (Drive la baja como .zip) y suéltala aquí tal cual</span></div>
       <div class="step"><em>3</em><b>Listo</b><span>Se reducen a WebP y suben de 4 en 4 mientras sigues trabajando</span></div>
     </div>
     <div class="row"><label class="lbl" for="fBrand" style="margin:0">Marca por defecto</label><select class="bsel sel" id="fBrand"></select>
       <label class="chk"><input type="checkbox" id="fReplace">Reemplazar las fotos que ya tengan</label></div>
     <div class="drop" id="fDrop" tabindex="0">
-      <b>Suelta aquí fotos o carpetas</b><span>También puedes pegar una imagen con Ctrl + V</span>
-      <div class="row center"><label class="btn">Elegir fotos<input type="file" id="fFiles" accept="image/*" multiple></label><label class="btn ghost">Elegir carpeta<input type="file" id="fDir" webkitdirectory multiple></label></div>
+      <b>Suelta aquí fotos, carpetas o un .zip</b><span>También puedes pegar una imagen con Ctrl + V</span>
+      <div class="row center"><label class="btn">Elegir fotos<input type="file" id="fFiles" accept="image/*,.zip" multiple></label><label class="btn ghost">Elegir carpeta<input type="file" id="fDir" webkitdirectory multiple></label></div>
     </div>
     <div id="fSum"></div><div id="fList" class="qlist"></div>`;
     const dz = $('#fDrop');
@@ -407,15 +409,101 @@ function vFotos() {
     dz.addEventListener('drop', async ev => { ev.preventDefault(); dz.classList.remove('over'); bulk(await filesFromDrop(ev.dataTransfer)) });
     for (const id of ['#fFiles', '#fDir']) $(id).addEventListener('change', ev => { bulk([...ev.target.files]); ev.target.value = '' });
   }
+  drawDrive();
+}
+
+// ======================= Carpetas de Google Drive por marca =======================
+// Pegas el enlace de la carpeta de cada marca; el panel la recorre (con subcarpetas),
+// reconoce el modelo por el nombre de cada foto o de su carpeta, e importa solo las nuevas.
+const folderId = u => String(u || '').match(/\/folders\/([\w-]{10,})/)?.[1] || String(u || '').match(/[?&]id=([\w-]{10,})/)?.[1] || '';
+const driveKey = () => S.aj.driveKey || A.C.driveApiKey || (window.__FAKE_DRIVE ? 'demo' : '');
+const DR = {}; // estado por marca: { scan, busy, msg }
+function drawDrive() {
+  const el = $('#fDrive'); if (!el) return;
+  const bs = brands(), cf = S.aj.carpetas || {}, key = driveKey(), linked = bs.filter(b => cf[b]);
+  const open = S.driveOpen ?? (!linked.length);
+  el.innerHTML = `<div class="card drivec">
+    <div class="row sb"><h3 style="margin:0">Carpetas de Google Drive por marca</h3>${linked.length ? `<button class="btn" data-drive-all ${key ? '' : 'disabled'}>Buscar fotos nuevas en ${linked.length === 1 ? 'la carpeta' : `las ${linked.length} carpetas`}</button>` : ''}</div>
+    <p class="note">Pega el enlace de la carpeta de cada marca. El panel revisa todas sus fotos (también las subcarpetas), reconoce el modelo por el nombre del archivo o de su carpeta (<b>10026.jpg</b>, <b>JF10026TS-Aza.jpg</b>, carpeta <b>10026</b>…) y trae solo las fotos nuevas. La carpeta debe estar compartida como <b>Cualquier persona con el enlace</b>.</p>
+    ${key ? '' : `<div class="warnbox"><b>Falta un paso (una sola vez):</b> crea una clave de Google para leer carpetas y pégala aquí. <button class="lnkb" data-drive-help>¿Cómo?</button>
+      <div class="row"><input class="inp" id="dKey" placeholder="AIza…" autocomplete="off" style="flex:1;min-width:220px"><button class="btn" data-drive-key>Guardar clave</button></div>
+      <ol class="ol" id="dHelp" ${S.driveHelp ? '' : 'hidden'}><li>Entra a <b>console.cloud.google.com</b> y elige tu proyecto <b>${e(A.C.firebase?.projectId || 'de Firebase')}</b>.</li><li>Busca <b>Google Drive API</b> y pulsa <b>Habilitar</b>.</li><li>Ve a <b>APIs y servicios → Credenciales → Crear credenciales → Clave de API</b>.</li><li>En la clave nueva: <b>Restricciones de aplicaciones → Sitios web</b> y agrega <code>${e(location.origin)}/*</code>. En <b>Restricciones de API</b> elige solo <b>Google Drive API</b>. Guarda.</li><li>Copia la clave (empieza con «AIza») y pégala arriba.</li></ol></div>`}
+    <details ${open ? 'open' : ''} id="dList"><summary>${linked.length ? `${linked.length} de ${bs.length} marcas con carpeta · editar enlaces` : 'Vincular carpetas'}</summary>
+      <div class="dtable">${bs.map(b => { const st = DR[b] || {}; return `<div class="drow">
+        <b>${e(b)}</b>
+        <input class="inp" data-dfold="${e(b)}" value="${e(cf[b] || '')}" placeholder="https://drive.google.com/drive/folders/…">
+        <span class="dst">${st.busy ? '<span class="spin"></span> ' : ''}${e(st.msg || '')}</span>
+        ${cf[b] ? `<button class="btn ghost sm" data-drive-scan="${e(b)}" ${key && !st.busy ? '' : 'disabled'}>Buscar</button>` : ''}
+      </div>` }).join('') || '<p class="note">Primero sincroniza tu hoja para crear las marcas.</p>'}</div>
+      <div class="row"><button class="btn" data-drive-save>Guardar enlaces</button>${key ? '<button class="lnkb" data-drive-key-reset>Cambiar clave de Google</button>' : ''}</div>
+    </details>
+    <div id="dRes">${Object.entries(DR).filter(([, x]) => x.scan).map(([b, x]) => driveResHTML(b, x)).join('')}</div>
+  </div>`;
+}
+function driveResHTML(b, x) {
+  const sc = x.scan, ok = sc.items.filter(i => i.hits.length && !i.have), have = sc.items.filter(i => i.have), no = sc.items.filter(i => !i.hits.length && !i.have);
+  const models = new Set(ok.map(i => i.hits[0].codigo));
+  return `<div class="dres" data-dres="${e(b)}"><div class="row sb"><b>${e(b)}</b><span class="note">${sc.items.length} fotos en la carpeta</span></div>
+    <div class="dnums"><span class="ok">${plural(ok.length, 'nueva', 'nuevas')} para ${plural(models.size, 'modelo', 'modelos')}</span><span class="mute">${have.length} ya estaban</span>${no.length ? `<span class="badt">${no.length} sin reconocer</span>` : ''}</div>
+    ${ok.length ? `<p class="note">${[...models].slice(0, 30).map(e).join(', ')}${models.size > 30 ? '…' : ''}</p>` : ''}
+    ${no.length ? `<details><summary class="note">Ver las ${no.length} sin reconocer y asignarlas</summary><div class="qlist">${no.slice(0, 200).map((i, k) => `<div class="qi"><span class="qn">${e(i.path)}</span><span class="qm"><select class="sel" data-dassign="${e(b)}|${sc.items.indexOf(i)}"><option value="">Asignar a…</option>${prodsOf(b).map(p => `<option value="${e(p.codigo)}">${e(p.codigo)} · ${e(p.nombre)}</option>`).join('')}</select></span></div>`).join('')}</div></details>` : ''}
+    <div class="row">${ok.length ? `<button class="btn" data-drive-imp="${e(b)}" ${x.busy ? 'disabled' : ''}>Importar ${ok.length} fotos</button>` : '<span class="note">No hay fotos nuevas.</span>'}<span class="note">${e(x.imsg || '')}</span></div>
+    ${x.prog !== undefined ? `<div class="prog"><i style="width:${x.prog}%"></i></div>` : ''}</div>`;
+}
+async function driveList(folder, key, path = '', depth = 0, out = []) {
+  if (window.__FAKE_DRIVE) return window.__FAKE_DRIVE(folder);
+  let tok = '';
+  do {
+    const q = encodeURIComponent(`'${folder}' in parents and trashed=false`);
+    const r = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=nextPageToken,files(id,name,mimeType)&pageSize=1000&supportsAllDrives=true&includeItemsFromAllDrives=true&key=${encodeURIComponent(key)}${tok ? '&pageToken=' + tok : ''}`);
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const m = j.error?.message || ''; throw new Error(/not been used|disabled/i.test(m) ? 'Falta habilitar «Google Drive API» en tu proyecto de Google.' : /referer|referrer|API key not valid|blocked/i.test(m) ? 'La clave de Google no acepta este sitio. Revisa sus restricciones.' : /not found|File not found/i.test(m) ? 'No encuentro la carpeta: ¿está compartida como «Cualquier persona con el enlace»?' : (m || 'Google Drive no respondió')) }
+    for (const f of j.files || []) {
+      if (f.mimeType === 'application/vnd.google-apps.folder') { if (depth < 3) await driveList(f.id, key, path + f.name + '/', depth + 1, out) }
+      else if (/^image\//.test(f.mimeType) || /\.(jpe?g|png|webp|heic|heif|avif)$/i.test(f.name)) out.push({ id: f.id, name: f.name, path: path + f.name });
+    }
+    tok = j.nextPageToken || '';
+  } while (tok);
+  return out;
+}
+async function driveScan(b) {
+  const key = driveKey(), fid = folderId((S.aj.carpetas || {})[b]);
+  if (!fid) return toast(`El enlace de ${b} no parece una carpeta de Drive`, true);
+  DR[b] = { busy: true, msg: 'Revisando la carpeta…' }; drawDrive();
+  try {
+    const files = await driveList(fid, key); IDX = null;
+    const have = new Set(prodsOf(b).flatMap(p => (p.imgs || []).map(i => i.src)).filter(Boolean));
+    const items = files.map(f => ({ ...f, have: have.has('gdrive:' + f.id), ...matchFile({ name: f.name, _path: '/' + f.path }, b, b) }));
+    const nOk = items.filter(i => i.hits.length && !i.have).length;
+    DR[b] = { scan: { items }, msg: `${files.length} fotos · ${nOk} nuevas` };
+  } catch (err) { DR[b] = { msg: err.message } }
+  drawDrive();
+}
+async function driveImport(b) {
+  const x = DR[b]; if (!x?.scan) return;
+  if (!A.CLD_OK && !window.__FAKE_CLD) return toast('Falta configurar Cloudinary en config.js', true);
+  const items = x.scan.items.filter(i => i.hits.length && !i.have).sort((a, c) => a.path.localeCompare(c.path, 'es', { numeric: true }));
+  x.busy = true; x.prog = 0; x.imsg = ''; drawDrive();
+  const errs = await pool(items, 4, async i => { const im = await importDrive(i.id); queueImg(b, String(i.hits[0].codigo), { ...im, src: 'gdrive:' + i.id, ...(i.color ? { c: i.color } : {}) }, false, i.n); i.have = true }, (n, t) => { x.prog = n / t * 100; x.imsg = `Importando ${n} de ${t}…`; const r = [...root.querySelectorAll('[data-dres]')].find(x => x.dataset.dres === b); if (r) r.outerHTML = driveResHTML(b, x) });
+  await flushImgs();
+  x.busy = false; delete x.prog; x.imsg = errs.length ? `${errs.length} no se pudieron traer (¿la carpeta está compartida?)` : '✓ Fotos importadas';
+  x.msg = 'Al día'; drawDrive(); toast(`${items.length - errs.length} fotos importadas a ${b}`, !!errs.length);
+}
+// Drive entrega la foto ya reducida a 1600 px; si no, se usa la descarga directa
+async function importDrive(id) {
+  if (window.__FAKE_DRIVE_IMG) { await sleep(200); return window.__FAKE_DRIVE_IMG(id) }
+  let url; try { url = await cld(`https://lh3.googleusercontent.com/d/${id}=w1600`, 'drive') } catch (err) { url = await cld(`https://drive.google.com/uc?export=download&id=${id}`, 'drive') }
+  return { f: variant(url, 1600), t: variant(url, 560), w: 560, h: 700, bg: '' };
 }
 
 
 function vMarcas() {
   const bs = brands();
-  $('#v-marcas').innerHTML = `  <p class="note">Las marcas se crean solas al sincronizar la hoja. Aquí cambias el orden en que aparecen, exportas sus datos o quitas una marca completa.</p>
+  $('#v-marcas').innerHTML = `  <p class="note">Las marcas se crean solas al sincronizar la hoja. Aquí cambias el orden en que aparecen, escribes un texto de presentación para cada una, exportas sus datos o quitas una marca completa.</p>
   <div class="blist">${bs.map((b, i) => { const l = A.ALL.filter(p => p.marca === b); return `<div class="brow">
     <div class="ord"><button data-up="${e(b)}" ${i ? '' : 'disabled'} aria-label="Subir">↑</button><button data-down="${e(b)}" ${i < bs.length - 1 ? '' : 'disabled'} aria-label="Bajar">↓</button></div>
-    <div class="grow"><b>${e(b)}</b><span class="note">${l.length} modelos · ${l.filter(p => p.imgs.length).length} con foto</span></div>
+    <div class="grow"><b>${e(b)}</b><span class="note">${l.length} modelos · ${l.filter(p => p.imgs.length).length} con foto</span>
+      <textarea class="inp bdesc" data-bdesc="${e(b)}" rows="2" maxlength="400" placeholder="Texto de presentación (opcional): aparece debajo del título cuando eligen esta marca">${e(A.BR[A.slug(b)]?.desc || '')}</textarea></div>
     <button class="btn ghost" data-expb="${e(b)}">Exportar</button><button class="btn danger" data-delb="${e(b)}">Quitar</button></div>` }).join('') || '<p class="note">Aún no hay marcas.</p>'}</div>
   ${A.BR['jacky-form'] ? '' : `<div class="card"><b>Jacky Form</b><p class="note">Carga los 120 modelos de Jacky Form (sin fotos) para empezar.</p><button class="btn" data-act="seed">Cargar Jacky Form</button></div>`}`;
 }
@@ -455,10 +543,12 @@ const SIZE_RX = /^(xxs|xs|s|m|l|xl|xxl|xxxl|[2-5]xl|\d{1,3}[a-h]?|u|unica|única
 const SZ_ORDER = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '2XL', 'XXXL', '3XL', '4XL', '5XL'];
 const sortSizes = a => [...a].sort((x, y) => { const nx = parseFloat(x), ny = parseFloat(y); if (!isNaN(nx) && !isNaN(ny)) return nx - ny || x.localeCompare(y); if (!isNaN(nx)) return 1; if (!isNaN(ny)) return -1; const ix = SZ_ORDER.indexOf(x), iy = SZ_ORDER.indexOf(y); return (ix < 0 ? 99 : ix) - (iy < 0 ? 99 : iy) || x.localeCompare(y) });
 const isImgUrl = u => /^https:\/\//i.test(u) && (/drive\.google\.com\/(file\/d\/|open\?id=|uc\?)/i.test(u) || /\.(jpe?g|png|webp|avif|gif)(\?|$)/i.test(u) || /res\.cloudinary\.com|dropbox\.com/i.test(u));
+const flatK = v => A.norm(v).replace(/[^a-z0-9]+/g, '');
 const GENERIC_COLOR = /^(color|colores|varios|surtido|unico|único|-|n\/a)$/i;
 // Hoja de inventario: una fila por talla y color (columnas tipo Sku, Variante, «Talla S Negro»). Se agrupa por marca + código.
 function inventoryRows(aoa, src, head, nk) {
   const col = (...names) => { for (const n of names) { const i = head.indexOf(nk(n)); if (i >= 0) return i } return -1 };
+  const cSku = col('sku'), cSku2 = col('nombre'), cImgC = col('imagen');
   const cMarca = col('marca', 'brand'), cCod = col('cod / modelo', 'codigo modelo', 'codigo', 'cod', 'modelo'), cVar = col('variante'), cMin = col('minimo'), cGen = col('genero', 'sexo'), cCat = col('categoria'), cEst = col('estado'), cPre = col('precio', 'pvp'), cPreM = col('precio mayor', 'precio_mayor', 'mayorista');
   const body = aoa.slice(1);
   // la columna de tallas se reconoce por su contenido (aunque el título no coincida)
@@ -480,14 +570,15 @@ function inventoryRows(aoa, src, head, nk) {
     color = noD(color); talla = noD(talla).toUpperCase(); nombre = noD(nombre);
     if (!marca || !codigo) { bad.push(`${src} fila ${i + 2}`); return }
     const k = A.norm(marca) + '|' + codigo.toLowerCase();
-    const m = groups.get(k) || { marca, codigo, names: {}, tallas: new Map(), colores: new Map(), gens: {}, cats: {}, fotos: [], rows: 0, dRows: 0, precio: null, precioMay: null, orden: i + 1 };
+    const m = groups.get(k) || { vinc: {}, marca, codigo, names: {}, tallas: new Map(), colores: new Map(), gens: {}, cats: {}, fotos: [], rows: 0, dRows: 0, precio: null, precioMay: null, orden: i + 1 };
     m.rows++; if (d) m.dRows++;
     if (nombre) m.names[nombre] = (m.names[nombre] || 0) + 1;
     if (talla) { const t = m.tallas.get(talla) || { n: 0, d: 0 }; t.n++; if (d) t.d++; m.tallas.set(talla, t) }
     if (color && !GENERIC_COLOR.test(color)) { const ck = A.norm(color); const c = m.colores.get(ck) || { n: color, rows: 0, d: 0 }; c.rows++; if (d) c.d++; m.colores.set(ck, c) }
+    for (const j of [cSku, cSku2, cImgC]) { const v = g(j); if (v && v.length >= 4 && !/^https?:/i.test(v) && !/^#/.test(v)) { const f = flatK(v); if (f && f !== A.norm(codigo).replace(/[^a-z0-9]/g, '')) m.vinc[f] = GENERIC_COLOR.test(color) ? '' : color } }
     const gv = g(cGen); if (gv) m.gens[gv] = (m.gens[gv] || 0) + 1;
     const cv = g(cCat); if (cv) m.cats[cv] = (m.cats[cv] || 0) + 1;
-    for (const x of r) { const u = String(x ?? '').trim(); if (isImgUrl(u) && !m.fotos.includes(u) && m.fotos.length < 3) m.fotos.push(u) }
+    for (const x of r) { const u = String(x ?? '').trim(); if (isImgUrl(u) && !m.fotos.includes(u) && m.fotos.length < 3) { m.fotos.push(u); if (color && !GENERIC_COLOR.test(color)) (m.fotoC ??= {})[u] = noD(color) } }
     const num = v => { const n = parseFloat(String(v).replace(/[^\d.,]/g, '').replace(',', '.')); return isNaN(n) ? null : Math.round(n * 100) / 100 };
     if (cPre >= 0 && m.precio === null) m.precio = num(g(cPre)); if (cPreM >= 0 && m.precioMay === null) m.precioMay = num(g(cPreM));
     groups.set(k, m);
@@ -498,7 +589,8 @@ function inventoryRows(aoa, src, head, nk) {
     const nombre = top(m.names) || A.autoCat({ nombre: '', tipoHoja }) + ' ' + m.codigo;
     const p = { marca: m.marca, codigo: m.codigo, nombre, linea: '', conjunto: '', tipoHoja, desc: [], orden: m.orden,
       tallas: sortSizes([...m.tallas.keys()]).join('-'), colores: [...m.colores.values()].map(c => ({ n: c.n, h: A.colHex(c.n) })),
-      _fotos: m.fotos, _has: { genero: 1, descontinuado: 1 } };
+      _fotos: m.fotos, _fotoC: m.fotoC || {}, _has: { genero: 1, descontinuado: 1 } };
+    if (Object.keys(m.vinc).length) p.vinc = m.vinc;
     const ag = A.autoGen({ nombre, tipoHoja }), sg = A.normGen(top(m.gens));
     p.genero = ag !== 'Mujer' ? ag : (sg || 'Mujer');
     p.descontinuado = m.rows > 0 && m.dRows === m.rows;
@@ -574,14 +666,14 @@ function rowsFromAoa(aoa, src) {
   }
   return { rows: res, bad };
 }
-const sig = p => JSON.stringify([p.genero || '', !!p.descontinuado, p.descColores || [], p.descTallas || [], p.tipoHoja || '', p.nombre, p.linea || '', p.conjunto || '', p.desc || [], p.tallas || '', (p.colores || []).map(c => [c.n, c.h]), +p.orden || 0, p.categoria || '', p.etiquetas ?? null, p.precio ?? null, p.precioMay ?? null, !!p.agotado, p.agotadoColores || [], p.agotadoTallas || [], !!p.oculto]);
+const sig = p => JSON.stringify([p.vinc || {}, p.genero || '', !!p.descontinuado, p.descColores || [], p.descTallas || [], p.tipoHoja || '', p.nombre, p.linea || '', p.conjunto || '', p.desc || [], p.tallas || '', (p.colores || []).map(c => [c.n, c.h]), +p.orden || 0, p.categoria || '', p.etiquetas ?? null, p.precio ?? null, p.precioMay ?? null, !!p.agotado, p.agotadoColores || [], p.agotadoTallas || [], !!p.oculto]);
 // Une la fila de la hoja con lo guardado: las celdas vacías de las columnas opcionales conservan lo que pusiste en el panel
 const OPTF = { categoria: ['categoria'], etiquetas: ['etiquetas'], precio: ['precio'], precio_mayor: ['precioMay'], agotado: ['agotado', 'agotadoColores', 'agotadoTallas'], oculto: ['oculto'], genero: ['genero'], descontinuado: ['descontinuado', 'descColores', 'descTallas'] };
 function mergeRow(o, r) {
-  const { _fotos, _has, marca, ...base } = r; const out = { ...base, imgs: o?.imgs || [] }; if (o?.pag) out.pag = o.pag;
+  const { _fotos, _fotoC, _has, marca, ...base } = r; const out = { ...base, imgs: o?.imgs || [] }; if (o?.pag) out.pag = o.pag;
   // se conservan el tono de los colores ya conocidos, la descripción y la línea si la hoja no las trae
   if (o?.colores?.length) out.colores = (base.colores || []).map(c => { const k = o.colores.find(x => A.norm(x.n) === A.norm(c.n)); return k ? { n: c.n, h: k.h } : c });
-  if (!base.desc?.length && o?.desc?.length) out.desc = o.desc; if (!base.linea && o?.linea) out.linea = o.linea;
+  if (!base.desc?.length && o?.desc?.length) out.desc = o.desc; if (!base.vinc && o?.vinc) out.vinc = o.vinc; if (!base.linea && o?.linea) out.linea = o.linea;
   if (!base.conjunto) out.conjunto = o?.conjunto || base.codigo;
   if (out.tipoHoja === undefined || out.tipoHoja === '') delete out.tipoHoja;
   for (const [k, fs] of Object.entries(OPTF)) for (const f of fs) { if (_has[k]) { if (base[f] === null || base[f] === undefined) delete out[f] } else { delete out[f]; if (o && o[f] !== undefined) out[f] = o[f] } }
@@ -593,7 +685,7 @@ function computeDiff(rows, bad, errs) {
   const brandsD = Object.entries(by).map(([marca, m]) => {
     const old = new Map(prodsOf(marca).map(p => [String(p.codigo), p]));
     const nuevos = [], cambios = [], iguales = [], fotos = [];
-    for (const [c, r] of m) { const o = old.get(c); r._m = mergeRow(o, r); if (!o) nuevos.push(r); else if (sig(o) !== sig(r._m)) cambios.push(r); else iguales.push(r); const have = new Set((o?.imgs || []).map(i => i.src).filter(Boolean)); r._fotos.filter(u => !have.has(u)).forEach(u => fotos.push([c, u])) }
+    for (const [c, r] of m) { const o = old.get(c); r._m = mergeRow(o, r); if (!o) nuevos.push(r); else if (sig(o) !== sig(r._m)) cambios.push(r); else iguales.push(r); const have = new Set((o?.imgs || []).map(i => i.src).filter(Boolean)); r._fotos.filter(u => !have.has(u)).forEach(u => fotos.push([c, u, r._fotoC?.[u] || ''])) }
     const quitar = [...old.keys()].filter(c => !m.has(c)).map(c => old.get(c));
     return { marca, rows: [...m.values()], nuevos, cambios, iguales, quitar, fotos };
   });
@@ -650,12 +742,12 @@ async function applyDiff() {
       });
     } catch (err) { errs.push(`${b.marca}: ${A.errMsg(err)}`) }
   }
-  const fotos = d.fotosOn ? d.brands.flatMap(b => b.fotos.map(([c, u]) => [b.marca, c, u])) : [];
+  const fotos = d.fotosOn ? d.brands.flatMap(b => b.fotos.map(([c, u, col]) => [b.marca, c, u, col])) : [];
   if (fotos.length) {
     if (!A.CLD_OK && !window.__FAKE_CLD) errs.push('Hay fotos por importar pero falta configurar Cloudinary.');
     else {
       prog.hidden = false; let ok = 0;
-      const fe = await pool(fotos, 4, async ([marca, c, u]) => { const im = await importRemote(u); queueImg(marca, c, { ...im, src: u }, false); ok++ }, (n, t) => { prog.firstChild.style.width = (n / t * 100) + '%'; msg.textContent = `Importando fotos ${n} de ${t}…` });
+      const fe = await pool(fotos, 4, async ([marca, c, u, col]) => { const im = await importRemote(u); queueImg(marca, c, { ...im, src: u, ...(col ? { c: col } : {}) }, false); ok++ }, (n, t) => { prog.firstChild.style.width = (n / t * 100) + '%'; msg.textContent = `Importando fotos ${n} de ${t}…` });
       await flushImgs();
       if (fe.length) errs.push(`${fe.length} fotos no se pudieron importar (¿están compartidas públicamente?): ${fe.slice(0, 3).map(x => x[0][1]).join(', ')}`);
     }
@@ -728,29 +820,78 @@ async function filesFromDrop(dt) {
   for (const en of entries) await walk(en);
   return out;
 }
-function matchFile(file, defBrand) {
+// Vincula cada foto con su modelo (y color) por el nombre del archivo:
+// 1) SKU o código de la columna «Imagen» de tu hoja (JF10026TS-Aza.jpg → 10026, color Azalea)
+// 2) el código del modelo (10370.jpg, 10370_2.jpg, carpeta «10370»)
+// 3) el número del código dentro del nombre (AS093-negro.jpg → 093)
+let IDX = null, IDXk = '';
+function linkIndex() {
+  const k = A.ALL.length + '|' + Object.values(A.BR).map(b => b.updated || 0).join(',');
+  if (IDX && IDXk === k) return IDX;
+  const alias = new Map(), codes = new Map();
+  for (const p of A.ALL) {
+    for (const [f, c] of Object.entries(p.vinc || {})) if (!alias.has(f)) alias.set(f, [p, c]);
+    const fc = flatK(p.codigo); if (fc) (codes.get(fc) || codes.set(fc, []).get(fc)).push(p);
+  }
+  IDXk = k; return IDX = { alias, codes };
+}
+function colorIn(p, txt) {
+  const t = ' ' + A.norm(txt).replace(/[^a-z0-9]+/g, ' ') + ' ';
+  const cs = (p.colores || []).map(c => c.n).sort((a, b) => b.length - a.length);
+  return cs.find(c => t.includes(' ' + A.norm(c).replace(/[^a-z0-9]+/g, ' ') + ' ')) || cs.find(c => { const a = A.norm(c).replace(/[^a-z]/g, '').slice(0, 3); return a.length === 3 && new RegExp(`[^a-z]${a}[a-z]{0,2} `).test(t) }) || '';
+}
+function matchFile(file, defBrand, force) {
   const path = (file._path || file.webkitRelativePath || file.name).split('/').filter(Boolean);
   const segs = path.slice(0, -1);
-  const brand = brands().find(b => segs.some(s => A.slug(s) === A.slug(b))) || defBrand;
+  const fbrand = force || brands().find(b => segs.some(s => A.slug(s) === A.slug(b)));
   const base = file.name.replace(/\.[^.]+$/, '');
-  const flat = s => A.norm(s).replace(/[^a-z0-9]+/g, '');
-  const list = prodsOf(brand);
-  const byTok = t => list.filter(p => { const c = flat(p.codigo); return c && t.includes(c) });
-  const toks = A.norm(base).split(/[^a-z0-9]+/).filter(Boolean);
-  let hits = byTok(toks); if (!hits.length) hits = list.filter(p => flat(p.codigo) === flat(base));
-  if (!hits.length) { for (const s of [...segs].reverse()) { hits = list.filter(p => flat(p.codigo) === flat(s)); if (hits.length) break } }
-  return { brand, hits, n: +(base.match(/[_\-\s(]+(\d{1,2})\)?$/)?.[1] || 1) };
+  const n = +(base.match(/[_\-\s(]+(\d{1,2})\)?$/)?.[1] || 1);
+  const core = base.replace(/[_\-\s(]+\d{1,2}\)?$/, '');
+  const { alias, codes } = linkIndex();
+  const inB = l => fbrand ? l.filter(p => p.marca === fbrand) : l;
+  const pick = l => { l = inB(l); if (l.length > 1) { const d = l.filter(p => p.marca === defBrand); if (d.length) l = d } return l };
+  const res = (hits, color = '', how = '') => ({ brand: hits[0]?.marca || fbrand || defBrand, hits, color, how, n });
+  // 1) SKU / código de imagen exacto
+  for (const cand of [core, base, ...[...segs].reverse()]) { const a = alias.get(flatK(cand)); if (a && (!fbrand || a[0].marca === fbrand)) return res([a[0]], a[1] || colorIn(a[0], base), 'sku') }
+  // 2) código del modelo exacto (archivo o carpeta)
+  for (const cand of [core, base, ...[...segs].reverse()]) { const l = pick(codes.get(flatK(cand)) || []); if (l.length) return res(l.slice(0, 1), colorIn(l[0], base), 'código') }
+  // 2b) el nombre empieza con el código (LM-10_negro.jpg)
+  { const fc = flatK(core); let best = null; for (const [k, l] of codes) if (k.length >= 3 && fc.startsWith(k) && (!best || k.length > best[0].length) && pick(l).length) best = [k, pick(l)]; if (best) return res(best[1].slice(0, 1), colorIn(best[1][0], base), 'código') }
+  // 3) el código aparece como palabra o como número dentro del nombre
+  const toks = A.norm(base).split(/[^a-z0-9]+/).filter(Boolean), nums = A.norm(base).match(/\d+/g) || [];
+  for (const t of [...toks, ...nums]) { const l = pick(codes.get(t) || []); if (l.length === 1 || (l.length && fbrand)) return res(l.slice(0, 1), colorIn(l[0], base), 'código') }
+  return res([]);
+}
+// Carpeta de Google Drive descargada (.zip): se abre aquí mismo
+let ZIP_P = null;
+const loadZip = () => ZIP_P ??= new Promise((ok, ko) => { if (window.JSZip) return ok(window.JSZip); const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'; s.onload = () => ok(window.JSZip); s.onerror = () => { ZIP_P = null; ko(new Error('No se pudo abrir el .zip')) }; document.head.append(s) });
+async function expandZips(files) {
+  const out = [];
+  for (const f of files) {
+    if (!/\.zip$/i.test(f.name)) { out.push(f); continue }
+    try {
+      const Z = await loadZip(), z = await Z.loadAsync(f);
+      for (const en of Object.values(z.files)) {
+        if (en.dir || !/\.(jpe?g|png|webp|gif|avif|heic|heif)$/i.test(en.name) || /(^|\/)(__MACOSX|\.)/.test(en.name)) continue;
+        const nm = en.name.split('/').pop(), blob = await en.async('blob');
+        const file = new File([blob], nm, { type: /png$/i.test(nm) ? 'image/png' : /webp$/i.test(nm) ? 'image/webp' : 'image/jpeg' });
+        try { Object.defineProperty(file, '_path', { value: '/' + f.name.replace(/\.zip$/i, '') + '/' + en.name }) } catch (x) { }
+        out.push(file);
+      }
+    } catch (err) { toast(`${f.name}: ${err.message}`, true) }
+  }
+  return out;
 }
 let bulkRun = 0;
 async function bulk(files) {
-  files = files.filter(isImg).sort((a, b) => (a._path || a.webkitRelativePath || a.name).localeCompare(b._path || b.webkitRelativePath || b.name, 'es', { numeric: true }));
+  files = (await expandZips(files)).filter(isImg).sort((a, b) => (a._path || a.webkitRelativePath || a.name).localeCompare(b._path || b.webkitRelativePath || b.name, 'es', { numeric: true }));
   if (!files.length) return;
   if (S.tab !== 'fotos') { S.tab = 'fotos'; refresh() }
   const def = $('#fBrand').value, replace = $('#fReplace').checked, run = ++bulkRun;
-  const plan = files.map((f, i) => ({ f, i: run + '-' + i, ...matchFile(f, def) }));
+  IDX = null; const plan = files.map((f, i) => ({ f, i: run + '-' + i, ...matchFile(f, def) }));
   const ok = plan.filter(x => x.hits.length), no = plan.filter(x => !x.hits.length);
   const firstReplace = new Set();
-  $('#fList').insertAdjacentHTML('afterbegin', plan.map(x => `<div class="qi" id="q${x.i}"><span class="qs">${x.hits.length ? '⏳' : '⚠️'}</span><span class="qn">${e(x.f._path?.slice(1) || x.f.webkitRelativePath || x.f.name)}</span><span class="qm">${x.hits.length ? e(x.brand) + ' · ' + x.hits.map(h => e(h.codigo)).join(', ') : `<select data-assign="${x.i}" class="sel"><option value="">Asignar a…</option>${prodsOf(x.brand).map(p => `<option value="${e(p.codigo)}">${e(p.codigo)} · ${e(p.nombre)}</option>`).join('')}</select>`}</span></div>`).join(''));
+  $('#fList').insertAdjacentHTML('afterbegin', plan.map(x => `<div class="qi" id="q${x.i}"><span class="qs">${x.hits.length ? '⏳' : '⚠️'}</span><span class="qn">${e(x.f._path?.slice(1) || x.f.webkitRelativePath || x.f.name)}</span><span class="qm">${x.hits.length ? e(x.brand) + ' · ' + x.hits.map(h => e(h.codigo) + ' ' + e(h.nombre)).join(', ') + (x.color ? ` · <span class="cl">${e(x.color)}</span>` : '') : `<select data-assign="${x.i}" class="sel"><option value="">Asignar a…</option>${prodsOf(x.brand).map(p => `<option value="${e(p.codigo)}">${e(p.codigo)} · ${e(p.nombre)}</option>`).join('')}</select>`}</span></div>`).join(''));
   for (const x of no) { const s = root.querySelector(`[data-assign="${x.i}"]`); s?.addEventListener('change', () => { const p = prodsOf(x.brand).find(p => String(p.codigo) === s.value); if (!p) return; x.hits = [p]; s.replaceWith(document.createTextNode(x.brand + ' · ' + p.codigo)); go([x]) }) }
   let orig = 0, out = 0, done = 0, total = 0;
   const sum = () => $('#fSum').innerHTML = `<div class="row sb"><b>${done} de ${total} fotos subidas</b><span class="note">${mb(orig)} originales → ${mb(out)}</span></div><div class="prog"><i style="width:${total ? done / total * 100 : 0}%"></i></div>${no.length ? `<p class="warn">${no.length} fotos sin coincidencia: elige a qué modelo van en la lista.</p>` : ''}`;
@@ -761,7 +902,7 @@ async function bulk(files) {
       try {
         row.querySelector('.qs').textContent = '⬆️';
         const { im, bytes } = await uploadOne(x.f); orig += x.f.size; out += bytes;
-        for (const p of x.hits) { const key = x.brand + '|' + p.codigo; const rep = replace && !firstReplace.has(key); firstReplace.add(key); queueImg(x.brand, String(p.codigo), im, rep, x.n) }
+        for (const p of x.hits) { const key = x.brand + '|' + p.codigo; const rep = replace && !firstReplace.has(key); firstReplace.add(key); queueImg(x.brand, String(p.codigo), x.color ? { ...im, c: x.color } : im, rep, x.n) }
         row.querySelector('.qs').textContent = '✅';
       } catch (err) { row.querySelector('.qs').textContent = '❌'; row.querySelector('.qm').insertAdjacentHTML('beforeend', ` <span class="bad">${e(err.message)}</span>`) }
     }, () => { done++; sum() });
@@ -824,6 +965,16 @@ function bind() {
       try { await A.setAjustes({ sheets: urls }); S.aj.sheets = urls; toast('Hoja vinculada'); vHoja(); if (urls.length) runSync() } catch (err) { toast(A.errMsg(err), true) }
     }
     else if (D.act === 'sync') runSync();
+    else if (D.driveHelp !== undefined) { S.driveHelp = !S.driveHelp; drawDrive() }
+    else if (D.driveKey !== undefined) { const k = $('#dKey').value.trim(); if (!/^AIza[\w-]{20,}$/.test(k)) return toast('La clave debe empezar con «AIza»', true); try { await A.setAjustes({ driveKey: k }); S.aj.driveKey = k; toast('Clave guardada'); drawDrive() } catch (err) { toast(A.errMsg(err), true) } }
+    else if (D.driveKeyReset !== undefined) { try { await A.setAjustes({ driveKey: '' }); S.aj.driveKey = ''; drawDrive() } catch (err) { toast(A.errMsg(err), true) } }
+    else if (D.driveSave !== undefined) {
+      const cf = {}; for (const i of root.querySelectorAll('[data-dfold]')) { const v = i.value.trim(); if (!v) continue; if (!folderId(v)) return toast(`El enlace de ${i.dataset.dfold} no es una carpeta de Drive`, true); cf[i.dataset.dfold] = v }
+      try { await A.setAjustes({ carpetas: cf }); S.aj.carpetas = cf; S.driveOpen = false; toast(`${plural(Object.keys(cf).length, 'carpeta vinculada', 'carpetas vinculadas')}`); drawDrive() } catch (err) { toast(A.errMsg(err), true) }
+    }
+    else if (D.driveScan) driveScan(D.driveScan);
+    else if (D.driveAll !== undefined) { for (const b of brands().filter(b => (S.aj.carpetas || {})[b])) await driveScan(b) }
+    else if (D.driveImp) driveImport(D.driveImp);
     else if (D.act === 'hideDsc') { const by = {}; A.ALL.filter(p => p.descontinuado && !p.oculto).forEach(p => (by[p.marca] ??= []).push(String(p.codigo))); const before = Object.entries(by).map(([b, cs]) => [b, prodsOf(b).filter(p => cs.includes(String(p.codigo))).map(p => JSON.parse(JSON.stringify(p)))]); const n = Object.values(by).flat().length; Promise.all(Object.entries(by).map(([b, cs]) => mutate(b, ps => ps.map(p => cs.includes(String(p.codigo)) ? { ...p, oculto: true } : p)))).then(() => { refresh(); toast(`${plural(n, 'modelo ocultado', 'modelos ocultados')}`, false, () => Promise.all(before.map(([b, l]) => restore(b, l))).then(refresh)) }).catch(err => toast(A.errMsg(err), true)) }
     else if (D.act === 'apply') applyDiff();
     else if (D.act === 'tpl') xlsxSave('plantilla-catalogo.xlsx', TPL);
@@ -842,6 +993,7 @@ function bind() {
   root.addEventListener('submit', ev => { if (ev.target.id === 'nmForm') { ev.preventDefault(); createModel() } });
   root.addEventListener('input', ev => { const f = ev.target.dataset?.f; if (f && ev.target.closest('#drawer')) queueField(f, ev.target.value) });
   root.addEventListener('focusout', ev => { if (ev.target.dataset?.f) flushFields() });
+  root.addEventListener('change', async ev => { const t = ev.target; if (!t.dataset?.bdesc) return; const b = t.dataset.bdesc, cur = A.BR[A.slug(b)]; if (!cur) return; setSave('saving'); try { await A.saveBrand(b, cur.productos || [], { orden: cur.orden, desc: t.value.trim() }); setSave('ok'); toast('Texto guardado') } catch (err) { setSave('err'); toast(A.errMsg(err), true) } });
   root.addEventListener('keydown', ev => {
     const t = ev.target;
     if (ev.key === 'Enter' && (t.dataset?.catother !== undefined || t.dataset?.tagnew !== undefined)) { ev.preventDefault(); const v = cap(t.value); if (!v || !S.dr) return; t.value = ''; const isCat = t.dataset.catother !== undefined; patch(S.dr.brand, S.dr.code, x => isCat ? { ...x, categoria: v } : { ...x, etiquetas: [...new Set([...A.tagsOf(x), v])] }).then(drawDrawer) }
@@ -851,6 +1003,7 @@ function bind() {
   root.addEventListener('change', ev => {
     const t = ev.target;
     if (t.id === 'sheetFile' && t.files[0]) { runSync(t.files[0]); t.value = '' }
+    if (t.dataset.dassign && t.value) { const [b, k] = t.dataset.dassign.split('|'); const it = DR[b]?.scan?.items[+k]; const p = prodsOf(b).find(p => String(p.codigo) === t.value); if (it && p) { it.hits = [p]; it.color = colorIn(p, it.name); const r = [...root.querySelectorAll('[data-dres]')].find(x => x.dataset.dres === b); if (r) r.outerHTML = driveResHTML(b, DR[b]) } }
     if (t.id === 'dPrune' && S.diff) S.diff.prune = t.checked;
     if (t.classList.contains('bsel')) S.brand = t.value;
     if (t.dataset.sw && S.dr) { const k = t.dataset.sw; patch(S.dr.brand, S.dr.code, x => k === 'agotado' ? { ...x, agotado: !t.checked } : k === 'desc' ? { ...x, descontinuado: t.checked } : { ...x, oculto: !t.checked }).then(drawDrawer) }
@@ -916,6 +1069,19 @@ const CSS = `#panel{position:fixed;inset:0;z-index:50;background:var(--bg);displ
 #panel textarea{width:100%;font:14px/1.4 ui-monospace,monospace}#panel .sel,#panel .inp{min-height:44px}#panel .inp{flex:1;min-width:180px}
 #panel .okbox{background:color-mix(in srgb,var(--ok,#2e7d4f) 12%,var(--card));border:1px solid color-mix(in srgb,var(--ok,#2e7d4f) 35%,transparent);border-radius:12px;padding:12px 14px;font-size:14px;margin:10px 0}
 #panel .ochip.dchip.on{background:#8a6d3b;color:#fff;border-color:#8a6d3b}
+#panel .phc{position:absolute;left:6px;bottom:34px;background:rgba(0,0,0,.6);color:#fff;font-size:11px;padding:2px 8px;border-radius:999px}
+#panel .qm .cl{color:var(--wine);font-weight:600}
+#panel .sech{font-size:17px;margin:26px 0 10px}
+#panel .drivec .note{margin:6px 0}
+#panel .warnbox{background:color-mix(in srgb,var(--gold,#b8892f) 12%,var(--card));border:1px solid color-mix(in srgb,var(--gold,#b8892f) 40%,transparent);border-radius:12px;padding:12px 14px;margin:10px 0;font-size:14px}
+#panel .warnbox .row{margin-top:8px}
+#panel .dtable{display:grid;gap:8px;margin:12px 0;max-height:420px;overflow:auto;padding-right:4px}
+#panel .drow{display:grid;grid-template-columns:150px 1fr auto auto;gap:10px;align-items:center}
+#panel .drow .dst{font-size:13px;color:var(--mute);white-space:nowrap}
+#panel .btn.sm{min-height:36px;padding:0 14px;font-size:14px}
+#panel .dres{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+@media(max-width:860px){#panel .drow{grid-template-columns:1fr auto}#panel .drow .inp{grid-column:1/-1;order:3}}
+#panel .bdesc{width:100%;margin-top:8px;min-height:56px;resize:vertical;font:inherit;font-size:14px}
 #panel .pill.dscp{background:#8a6d3b22;color:#8a6d3b}#panel .genl{color:var(--mute)}
 #panel .chk{display:flex;gap:8px;align-items:center;font-size:14px;min-height:44px}#panel .chk input{width:20px;height:20px;accent-color:var(--wine)}
 #panel .ol{margin:0;padding-left:20px;color:var(--mute);font-size:15px}

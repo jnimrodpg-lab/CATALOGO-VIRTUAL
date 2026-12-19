@@ -43,7 +43,8 @@ const money = n => (n || n === 0) && !isNaN(+n) ? `${MON} ${(+n).toFixed(2)}` : 
 const outC = (p, c) => p.agotado || (p.agotadoColores || []).some(x => norm(x) === norm(c));
 const outS = (p, s) => p.agotado || (p.agotadoTallas || []).some(x => String(x).toUpperCase() === String(s).toUpperCase());
 
-let ALL = [], P = [], G = [], V = [], GV = [], SP = {}, PG = [], SEED = [], BR = {}, st = { gen: (() => { try { return localStorage.getItem('cat-gen') || '' } catch (e) { return '' } })(), brand: '', tipo: '', tag: '', cat: '', col: '', size: '', q: '', sort: 'cat' }, shown = 36;
+let ALL = [], P = [], G = [], V = [], GV = [], SP = {}, PG = [], SEED = [], BR = {}, st = { gen: (() => { try { return localStorage.getItem('cat-gen') || '' } catch (e) { return '' } })(), q: '', sort: 'cat' }, F = newF(), shown = 36;
+function newF() { return { marca: new Set(), tipo: new Set(), talla: new Set(), color: new Set(), tag: new Set(), linea: new Set() } }
 let FS = null, user = null, isAdmin = false;
 let cart = []; try { cart = JSON.parse(localStorage.getItem('jf-cart') || '[]') } catch (e) { }
 const save = () => { try { localStorage.setItem('jf-cart', JSON.stringify(cart)) } catch (e) { } };
@@ -73,7 +74,7 @@ function regen() {
   V = st.gen ? P.filter(p => p._gen === st.gen) : P;
   GV = st.gen ? G.filter(g => g.items.some(p => p._gen === st.gen)) : G;
   const brands = [...new Set(V.map(p => p.marca))];
-  if (st.brand && !brands.includes(st.brand)) st.brand = '';
+  for (const b of [...F.marca]) if (!brands.includes(b)) F.marca.delete(b);
   $('#sB').textContent = brands.length; $('#sN').textContent = V.length; $('#sL').textContent = new Set(V.map(p => p._cat)).size;
   tiles(); render();
 }
@@ -90,35 +91,85 @@ function tiles() {
   $('#tiles').className = 'brandtiles' + (bs.length === 1 ? ' one' : '');
   $('#tiles').innerHTML = bs.map(b => { const g = GV.find(g => g.marca === b && g.img); const n = cnt(b); return `<button class="bt" data-brand="${esc(b)}">${g ? `<img src="${esc(imgUrl(g.img.t))}" alt="" decoding="async">` : ''}<span>${esc(b)}<small>${n} modelos</small></span></button>` }).join('');
 }
-function chips() {
-  const inB = V.filter(p => !st.brand || p.marca === st.brand);
-  const brands = [...new Set(V.map(p => p.marca))];
-  $('#brands').innerHTML = `<button class="chip brand" data-brand="" aria-pressed="${!st.brand}">Todas <em>${V.length}</em></button>` + brands.map(b => `<button class="chip brand" data-brand="${esc(b)}" aria-pressed="${st.brand === b}">${esc(b)} <em>${V.filter(p => p.marca === b).length}</em></button>`).join('');
-  const tipos = [...new Set(inB.map(p => p._cat))].sort((a, b) => (CATS_BASE.indexOf(a) + 1 || 99) - (CATS_BASE.indexOf(b) + 1 || 99) || a.localeCompare(b, 'es'));
-  if (st.tipo && !tipos.includes(st.tipo)) st.tipo = '';
-  $('#tipos').innerHTML = `<button class="chip" data-tipo="" aria-pressed="${!st.tipo}">Todos</button>` + tipos.map(c => `<button class="chip" data-tipo="${esc(c)}" aria-pressed="${st.tipo === c}">${esc(c)} <em>${inB.filter(p => p._cat === c).length}</em></button>`).join('');
-  const tc = {}; inB.filter(p => !st.tipo || p._cat === st.tipo).forEach(p => p._tags.forEach(t => tc[t] = (tc[t] || 0) + 1));
-  const tags = Object.entries(tc).sort((a, b) => b[1] - a[1]).slice(0, 14).map(x => x[0]);
-  if (st.tag && !tags.includes(st.tag)) st.tag = '';
-  $('#tagsRow').hidden = !tags.length;
-  $('#tags').innerHTML = tags.map(t => `<button class="chip sm" data-tag="${esc(t)}" aria-pressed="${st.tag === t}">${esc(t)}</button>`).join('');
-  const cats = [...new Set(inB.map(p => p.linea).filter(Boolean))];
-  if (st.cat && !cats.includes(st.cat)) st.cat = '';
-  $('#cats').innerHTML = `<button class="chip" data-cat="" aria-pressed="${!st.cat}">Todas</button>` + cats.map(c => `<button class="chip" data-cat="${esc(c)}" aria-pressed="${st.cat === c}">${esc(c)} <em>${inB.filter(p => p.linea === c).length}</em></button>`).join('');
-  const fs = FAM.filter(f => inB.some(p => fams(p).includes(f[0])));
-  $('#cols').innerHTML = fs.map(f => `<button class="chip sm" data-col="${esc(f[0])}" aria-pressed="${st.col === f[0]}"><span class="dot" style="background:${f[2]}"></span>${esc(f[0])}</button>`).join('');
-  const all = [...new Set(inB.flatMap(sizes))].sort((a, b) => { const ia = SZO.indexOf(a), ib = SZO.indexOf(b), na = +a, nb = +b; if (!isNaN(na) && !isNaN(nb)) return na - nb; if (!isNaN(na)) return 1; if (!isNaN(nb)) return -1; return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) });
-  $('#sizes').innerHTML = all.map(s => `<button class="chip sm" data-size="${esc(s)}" aria-pressed="${st.size === s}">${esc(s)}</button>`).join('');
+// ---------- filtros (columna lateral con conteos) ----------
+// Familias de prenda para el menú y los títulos
+const FAMT = [['Brasieres', ['Brasier', 'Bralette', 'Strapless', 'Bustier', 'Top', 'Camisola']], ['Calzones', ['Tanga', 'Hilo', 'Semi hilo', 'Trusa', 'Cachetero', 'Culotte', 'Bikini', 'Panty', 'Calzón', 'Boxer', 'Slip', 'Calzoncillo']], ['Fajas y bodies', ['Faja', 'Short', 'Body', 'Enterizo']], ['Ropa y más', ['Camiseta', 'Pijama', 'Bata', 'Legging', 'Medias', 'Ropa de baño']]];
+const famOf = c => FAMT.find(f => f[1].includes(c))?.[0] || 'Ropa y más';
+const PLU = { Brasier: 'Brasieres', Calzón: 'Calzones', Body: 'Bodies', Strapless: 'Strapless', Short: 'Shorts', 'Ropa de baño': 'Ropa de baño', Medias: 'Medias' };
+const plu = c => PLU[c] || (/[sx]$/i.test(c) ? c : /[aeiouáéó]$/i.test(c) ? c + 's' : c + 's');
+const GROUPS = [['marca', 'Marca'], ['tipo', 'Tipo de prenda'], ['talla', 'Talla'], ['color', 'Color'], ['tag', 'Características'], ['linea', 'Línea']];
+const valsOf = { marca: p => [p.marca], tipo: p => [p._cat], talla: p => sizes(p), color: p => fams(p), tag: p => p._tags, linea: p => p.linea ? [p.linea] : [] };
+const szKind = z => /^\d{2,3}[A-H]{1,2}$/i.test(z) ? 'Copas' : /^\d+([.,]\d)?$/.test(z) ? 'Números' : 'Letras';
+const szSort = (a, b) => { const ia = SZO.indexOf(a), ib = SZO.indexOf(b), na = parseFloat(a), nb = parseFloat(b); if (!isNaN(na) && !isNaN(nb)) return na - nb || a.localeCompare(b); if (!isNaN(na)) return 1; if (!isNaN(nb)) return -1; return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b) };
+const nF = () => Object.values(F).reduce((a, x) => a + x.size, 0);
+function okP(p, except, q = norm(st.q.trim())) {
+  if (st.gen && p._gen !== st.gen) return false;
+  if (q && !p._s.includes(q)) return false;
+  for (const [k] of GROUPS) { if (k === except || !F[k].size) continue; if (!valsOf[k](p).some(v => F[k].has(v))) return false }
+  return true;
+}
+const facetOpen = {};
+function facets() {
+  const q = norm(st.q.trim()), html = [];
+  for (const [k, label] of GROUPS) {
+    const cnt = new Map(); for (const p of V) if (okP(p, k, q)) for (const v of new Set(valsOf[k](p))) cnt.set(v, (cnt.get(v) || 0) + 1);
+    for (const v of F[k]) if (!cnt.has(v)) cnt.set(v, 0);
+    let vals = [...cnt.keys()];
+    if (vals.length < (k === 'marca' || k === 'linea' ? 2 : 1) && !F[k].size) continue;
+    if (k === 'tipo') vals.sort((a, b) => (CATS_BASE.indexOf(a) + 1 || 99) - (CATS_BASE.indexOf(b) + 1 || 99) || a.localeCompare(b, 'es'));
+    else if (k === 'talla') vals.sort(szSort);
+    else if (k === 'color') vals.sort((a, b) => FAM.findIndex(f => f[0] === a) - FAM.findIndex(f => f[0] === b));
+    else if (k === 'tag') vals.sort((a, b) => cnt.get(b) - cnt.get(a));
+    else if (k === 'marca') { const order = [...new Set(P.map(p => p.marca))]; vals.sort((a, b) => order.indexOf(a) - order.indexOf(b)) }
+    const row = v => `<label class="fopt${cnt.get(v) ? '' : ' zero'}"><input type="checkbox" data-f="${k}" value="${esc(v)}" ${F[k].has(v) ? 'checked' : ''}>${k === 'color' ? `<span class="dot" style="background:${FAM.find(f => f[0] === v)?.[2] || '#ccc'}"></span>` : ''}<span class="fl">${esc(v)}</span><em>${cnt.get(v)}</em></label>`;
+    let body;
+    if (k === 'talla') { const by = {}; vals.forEach(v => (by[szKind(v)] ??= []).push(v)); const kinds = ['Letras', 'Copas', 'Números'].filter(x => by[x]); body = kinds.map(x => `${kinds.length > 1 ? `<p class="fsub">${x}</p>` : ''}<div class="fgrid">${by[x].map(v => `<label class="fsz${F.talla.has(v) ? ' on' : ''}${cnt.get(v) ? '' : ' zero'}"><input type="checkbox" data-f="talla" value="${esc(v)}" ${F.talla.has(v) ? 'checked' : ''}>${esc(v)}<em>${cnt.get(v)}</em></label>`).join('')}</div>`).join('') }
+    else if (k === 'tipo') { const by = {}; vals.forEach(v => (by[famOf(v)] ??= []).push(v)); const fs = FAMT.map(f => f[0]).filter(f => by[f]); body = fs.map(f => `${fs.length > 1 ? `<p class="fsub">${f}</p>` : ''}${by[f].map(row).join('')}`).join('') }
+    else { const many = vals.length > 8 && !facetOpen[k]; body = (many ? vals.slice(0, 8) : vals).map(row).join('') + (vals.length > 8 ? `<button class="fmore" data-fmore="${k}">${many ? `Ver ${vals.length - 8} más` : 'Ver menos'}</button>` : '') }
+    html.push(`<details class="fgrp" ${F[k].size || k !== 'linea' ? 'open' : ''}><summary>${label}${F[k].size ? ` <b class="fn">${F[k].size}</b>` : ''}</summary><div class="fbody">${body}</div></details>`);
+  }
+  $('#facets').innerHTML = html.join('') || '<p class="note">No hay filtros para estos modelos.</p>';
 }
 function list() {
-  const q = norm(st.q.trim());
-  const ok = p => (!st.gen || p._gen === st.gen) && (!st.brand || p.marca === st.brand) && (!st.tipo || p._cat === st.tipo) && (!st.tag || p._tags.includes(st.tag)) && (!st.cat || p.linea === st.cat) && (!st.col || fams(p).includes(st.col)) && (!st.size || sizes(p).includes(st.size)) && (!q || p._s.includes(q));
-  let r = GV.filter(g => g.items.some(ok));
+  let r = GV.filter(g => g.items.some(p => okP(p)));
   if (st.sort === 'name') r = [...r].sort((a, b) => a.title.localeCompare(b.title, 'es'));
   if (st.sort === 'price') r = [...r].sort((a, b) => a.price - b.price);
   if (st.sort === 'code') r = [...r].sort((a, b) => String(a.items[0].codigo).localeCompare(String(b.items[0].codigo)));
   return [...r.filter(g => !g.disc), ...r.filter(g => g.disc)];
 }
+// ---------- ruta, título e introducción ----------
+function heading(n, nb) {
+  const genL = GENS.find(g => g[0] === st.gen)?.[1] || '';
+  const tipos = [...F.tipo], fam = tipos.length > 1 && FAMT.find(f => tipos.every(t => f[1].includes(t)) && V.filter(p => f[1].includes(p._cat)).every(p => F.tipo.has(p._cat)))?.[0];
+  const tipoL = fam || (tipos.length === 1 ? plu(tipos[0]) : tipos.length ? 'Varios tipos' : '');
+  const marca = F.marca.size === 1 ? [...F.marca][0] : '';
+  const crumbs = [['Inicio', 'home']]; if (genL) crumbs.push([genL, 'gen']); if (tipoL) crumbs.push([tipoL, 'tipo']); if (marca) crumbs.push([marca, 'marca']);
+  $('#crumbs').innerHTML = crumbs.map(([l, k], i) => i === crumbs.length - 1 && crumbs.length > 1 ? `<span aria-current="page">${esc(l)}</span>` : `<button data-crumb="${k}">${esc(l)}</button>`).join('<i>/</i>');
+  const gWord = { Mujer: 'de mujer', Varón: 'de varón', Niñas: 'para niñas', Niños: 'para niños' }[genL] || '';
+  let title = tipoL ? `${tipoL}${gWord ? ' ' + gWord : ''}` : genL ? (genL === 'Mujer' ? 'Todo para mujer' : genL === 'Varón' ? 'Todo para varón' : `Todo ${gWord}`) : 'Todos los modelos';
+  if (marca) title = tipoL || genL ? `${title} · ${marca}` : marca;
+  if (st.q.trim()) title = `Resultados para «${st.q.trim()}»`;
+  $('#ctitle').textContent = title;
+  const bdoc = marca && Object.values(BR).find(b => b.nombre === marca);
+  $('#cintro').textContent = bdoc?.desc || (n ? `${n} ${n === 1 ? 'modelo' : 'modelos'}${nb > 1 ? ` de ${nb} marcas` : ''}. Usa los filtros para encontrar tu talla, color y tipo de prenda.` : '');
+  document.title = (title === 'Todos los modelos' ? '' : title + ' · ') + 'Catálogo 2026';
+}
+// ---------- menú desplegable por público ----------
+function megaHTML(gen) {
+  const L = gen ? P.filter(p => p._gen === gen) : P; if (!L.length) return '';
+  const cats = {}; L.forEach(p => cats[p._cat] = (cats[p._cat] || 0) + 1);
+  const cols = FAMT.map(([f, ts]) => [f, Object.keys(cats).filter(c => famOf(c) === f).sort((a, b) => cats[b] - cats[a])]).filter(x => x[1].length);
+  const tg = {}; L.forEach(p => p._tags.forEach(t => tg[t] = (tg[t] || 0) + 1));
+  const bc = {}; L.forEach(p => bc[p.marca] = (bc[p.marca] || 0) + 1); const bs = Object.keys(bc).sort((a, b) => bc[b] - bc[a]);
+  const lbl = GENS.find(g => g[0] === gen)?.[1] || 'todo';
+  return `<div class="mcols">${cols.map(([f, ts]) => `<div><button class="mh" data-mfam="${esc(f)}" data-mgen="${esc(gen)}">${esc(f)}</button>${ts.slice(0, 8).map(c => `<button data-mtipo="${esc(c)}" data-mgen="${esc(gen)}">${esc(plu(c))}</button>`).join('')}</div>`).join('')}
+    ${Object.keys(tg).length ? `<div><span class="mh">Características</span>${Object.entries(tg).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([t]) => `<button data-mtag="${esc(t)}" data-mgen="${esc(gen)}">${esc(t)}</button>`).join('')}</div>` : ''}
+    <div><span class="mh">Marcas</span>${bs.slice(0, 8).map(b => `<button data-mbrand="${esc(b)}" data-mgen="${esc(gen)}">${esc(b)}</button>`).join('')}${bs.length > 8 ? `<button class="mall" data-mall="${esc(gen)}">Ver las ${bs.length} marcas →</button>` : ''}</div></div>
+    <button class="mall" data-mall="${esc(gen)}">Ver ${gen ? 'todo ' + esc(lbl) : 'todos los modelos'} →</button>`;
+}
+function openMega(gen, el) { const m = $('#mega'); const h = megaHTML(gen); if (!h) return closeMega(); m.innerHTML = `<div class="wrap">${h}</div>`; m.hidden = false; m.dataset.gen = gen; document.querySelectorAll('#gbar [data-gen]').forEach(b => b.classList.toggle('hov', b === el)) }
+function closeMega() { $('#mega').hidden = true; document.querySelectorAll('#gbar .hov').forEach(b => b.classList.remove('hov')) }
+function goShop(gen, fn) { closeMega(); st.gen = gen; try { localStorage.setItem('cat-gen', gen) } catch (e) { } F = newF(); st.q = ''; $('#q').value = ''; fn?.(); regen(); $('#modelos').scrollIntoView({ behavior: 'smooth' }) }
 const uniqC = g => { const m = new Map(); g.items.forEach(p => p.colores.forEach(c => { if (!m.has(norm(c.n))) m.set(norm(c.n), c) })); return [...m.values()] };
 const safeHex = h => /^#[0-9a-f]{3,8}$/i.test(h || '') ? h : '';
 const imgTag = (im, alt) => im ? `<img loading="lazy" decoding="async" src="${esc(imgUrl(im.t))}" ${im.w ? `width="${+im.w}" height="${+im.h}"` : ''} alt="${esc(alt)}" onload="this.classList.add('in')">` : '';
@@ -127,10 +178,14 @@ function card(g) {
   return `<button class="card" data-g="${esc(g.id)}"><div class="ph" style="${safeHex(g.img?.bg) ? `background:${g.img.bg}` : ''}">${g.img ? imgTag(g.img, g.title) : '<span class="noimg">Foto pendiente</span>'}<span class="tag">${g.items.length > 1 ? 'Conjunto · ' : ''}${esc(multi ? g.marca : g.cat)}</span>${g.out ? '<span class="tag out">Agotado</span>' : g.disc ? '<span class="tag out dsc">Descontinuado</span>' : ''}</div><div class="bd"><span class="cd">${g.items.map(p => esc(p.codigo)).join(' · ')}${multi && g.cat ? ' · ' + esc(g.cat) : ''}</span><h3>${g.items.map(p => esc(p.nombre)).join(' <span style="color:var(--gold)">+</span> ')}</h3>${g.items.some(p => p.tallas) ? `<span class="sz">Tallas ${[...new Set(g.items.map(p => p.tallas).filter(Boolean))].map(esc).join(' / ')}</span>` : ''}<div class="sw">${uniqC(g).map(c => `<span class="dot" title="${esc(c.n)}" style="background:${safeHex(c.h) || colHex(c.n)}"></span>`).join('')}</div>${isFinite(g.price) ? `<span class="price">${g.items.length > 1 ? 'desde ' : ''}${money(g.price)}</span>` : ''}</div></button>`;
 }
 function render(keep) {
-  chips(); const r = list(), n = r.reduce((a, g) => a + g.items.length, 0);
+  facets(); const r = list(), n = r.reduce((a, g) => a + g.items.length, 0);
   if (!keep) shown = 36;
   $('#count').textContent = `${n} ${n === 1 ? 'modelo' : 'modelos'}`;
-  $('#reset').hidden = !(st.brand || st.tipo || st.tag || st.cat || st.col || st.size || st.q);
+  $('#fapply').textContent = `Ver ${n} ${n === 1 ? 'modelo' : 'modelos'}`;
+  const k = nF(); $('#fopen').innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M7 12h10M10 18h4"/></svg>Filtrar${k ? ` <b class="fn">${k}</b>` : ''}`;
+  $('#reset').hidden = !(k || st.q);
+  $('#actv').innerHTML = GROUPS.flatMap(([g]) => [...F[g]].map(v => `<button class="achip" data-unf="${g}" data-v="${esc(v)}">${esc(v)} <span aria-hidden="true">✕</span></button>`)).join('') + (k > 1 ? '<button class="clear" data-reset>Quitar todo</button>' : '');
+  heading(n, new Set(r.map(g => g.marca)).size);
   $('#grid').innerHTML = r.length ? r.slice(0, shown).map(card).join('') : (V.length ? `<p class="empty">No hay modelos con esos filtros. <button class="clear" data-reset>Quitar filtros</button></p>` : `<p class="empty">Aún no hay productos.${isAdmin ? ' Usa «Administrar» para cargar tu primera hoja.' : ''}</p>`);
   $('#more').dataset.left = Math.max(0, r.length - shown);
 }
@@ -232,7 +287,8 @@ async function login() {
   try { await fb.au.signInWithPopup(fb.auth, p) } catch (e) { if (/popup/.test(e.code || '')) await fb.au.signInWithRedirect(fb.auth, p); else alertMsg('No se pudo ingresar: ' + (e.code || e.message)) }
 }
 async function saveBrand(nombre, productos, extra = {}) {
-  const data = { nombre, productos: productos.map(({ marca, _id, _s, ...p }) => p), updated: Date.now(), ...extra };
+  const prev = BR[slug(nombre)];
+  const data = { nombre, productos: productos.map(({ marca, _id, _s, _cat, _tags, _gen, ...p }) => p), updated: Date.now(), ...(prev?.desc ? { desc: prev.desc } : {}), ...extra };
   if (JSON.stringify(data).length > 950000) throw new Error(`La marca «${nombre}» tiene demasiados productos para una sola ficha (máx. ~1.500). Divide la marca en dos.`);
   await FS.setDoc(FS.doc(fb.db, 'marcas', slug(nombre)), data);
 }
@@ -252,26 +308,32 @@ const api = {
 };
 async function openAdmin() {
   if (!isAdmin) return;
-  ADMp ??= import('./admin.js?v=5').then(m => { m.init(api); return m }); ADM = await ADMp;
+  ADMp ??= import('./admin.js?v=9').then(m => { m.init(api); return m }); ADM = await ADMp;
   ADM.open(); if (location.hash !== '#admin') history.replaceState(null, '', '#admin');
 }
 
 // ---------- eventos ----------
 document.addEventListener('click', e => {
   const t = e.target.closest('button,a'); if (!t) return; const D = t.dataset;
-  if (D.gen !== undefined) { st.gen = D.gen; try { localStorage.setItem('cat-gen', D.gen) } catch (e) { } regen(); if (scrollY > $('#modelos').offsetTop) $('#modelos').scrollIntoView() }
-  else if (D.brand !== undefined) { st.brand = D.brand; st.cat = ''; render(); if (t.classList.contains('bt') || t.classList.contains('bw')) $('#modelos').scrollIntoView({ behavior: 'smooth' }) }
-  else if (D.tipo !== undefined) { st.tipo = D.tipo; render() }
-  else if (D.tag !== undefined) { st.tag = st.tag === D.tag ? '' : D.tag; render() }
-  else if (D.tipoGo !== undefined) { const v = D.tipoGo; $('#dlg').close(); st = { ...st, brand: '', cat: '', col: '', size: '', q: '' }; $('#q').value = ''; if (CATS_BASE.includes(v) || ALL.some(p => p._cat === v)) { st.tipo = v; st.tag = '' } else { st.tipo = ''; st.tag = v } render(); $('#modelos').scrollIntoView({ behavior: 'smooth' }) }
-  else if (D.cat !== undefined) { st.cat = D.cat; render() }
-  else if (D.col !== undefined) { st.col = st.col === D.col ? '' : D.col; render() }
-  else if (D.size !== undefined) { st.size = st.size === D.size ? '' : D.size; render() }
-  else if (D.reset !== undefined || t.id === 'reset') { st = { ...st, brand: '', tipo: '', tag: '', cat: '', col: '', size: '', q: '' }; $('#q').value = ''; render() }
+  if (D.gen !== undefined) { if (matchMedia('(hover: none)').matches && ($('#mega').hidden || $('#mega').dataset.gen !== D.gen)) { openMega(D.gen, t); return } goShop(D.gen) }
+  else if (D.brand !== undefined) { F.marca = new Set(D.brand ? [D.brand] : []); render(); $('#modelos').scrollIntoView({ behavior: 'smooth' }) }
+  else if (D.tipoGo !== undefined) { const v = D.tipoGo; $('#dlg').close(); F = newF(); st.q = ''; $('#q').value = ''; (ALL.some(p => p._cat === v) ? F.tipo : F.tag).add(v); render(); $('#modelos').scrollIntoView({ behavior: 'smooth' }) }
+  else if (D.fmore) { facetOpen[D.fmore] = !facetOpen[D.fmore]; facets() }
+  else if (D.unf) { F[D.unf].delete(D.v); render(true) }
+  else if (D.crumb) { if (D.crumb === 'home') { F = newF(); st.q = ''; $('#q').value = ''; if (st.gen) { st.gen = ''; try { localStorage.setItem('cat-gen', '') } catch (e) { } regen(); return } } else if (D.crumb === 'gen') F = newF(); else if (D.crumb === 'tipo') { F.marca.clear(); F.talla.clear(); F.color.clear(); F.tag.clear(); F.linea.clear() } render() }
+  else if (D.mtipo) goShop(D.mgen, () => F.tipo.add(D.mtipo))
+  else if (D.mfam) goShop(D.mgen, () => { const L = D.mgen ? P.filter(p => p._gen === D.mgen) : P; for (const p of L) if (famOf(p._cat) === D.mfam) F.tipo.add(p._cat) })
+  else if (D.mtag) goShop(D.mgen, () => F.tag.add(D.mtag))
+  else if (D.mbrand) goShop(D.mgen, () => F.marca.add(D.mbrand))
+  else if (D.mall !== undefined) goShop(D.mall)
+  else if (t.id === 'fopen') { $('#fside').classList.add('open'); document.body.classList.add('noscroll') }
+  else if (t.id === 'fclose' || t.id === 'fapply' || t.id === 'fshade') { $('#fside').classList.remove('open'); document.body.classList.remove('noscroll') }
+  else if (t.id === 'fclear') { F = newF(); render() }
+  else if (D.reset !== undefined || t.id === 'reset') { F = newF(); st.q = ''; $('#q').value = ''; render() }
   else if (D.g) { if ($('#book').open && t.classList.contains('hs')) $('#book').close(); openG(D.g) }
   else if (D.close !== undefined) { t.closest('dialog').close() }
   else if (D.view !== undefined) { view = D.view === 'page' ? 'page' : +D.view; drawP() }
-  else if (D.k && D.c !== undefined) { sel[D.k].c = D.c; drawP() }
+  else if (D.k && D.c !== undefined) { sel[D.k].c = D.c; const imgs = cur.items.flatMap(p => p.imgs).filter((v, i, a) => a.findIndex(x => x.f === v.f) === i); const j = imgs.findIndex(x => x.c && norm(x.c) === norm(D.c)); if (j >= 0) view = j; drawP() }
   else if (D.k && D.s !== undefined) { sel[D.k].s = D.s; drawP() }
   else if (D.k && D.q) { sel[D.k].n = Math.max(1, sel[D.k].n + +D.q); drawP() }
   else if (D.k && D.add !== undefined) {
@@ -321,3 +383,12 @@ else if (CONFIG_OK) {
   initFirebase().catch(e => { $('#demo').hidden = false; $('#demo').textContent = 'No se pudo conectar con Firebase: ' + (e.message || e) + '. Mostrando la copia de Jacky Form.'; setProducts(SEED) });
 } else { $('#demo').hidden = false; setProducts(SEED) }
 if (!routed && P.length) { routed = true; route() }
+
+// filtros: casillas
+document.addEventListener('change', e => { const t = e.target; if (t.dataset?.f && F[t.dataset.f] && t.closest('#fside')) { t.checked ? F[t.dataset.f].add(t.value) : F[t.dataset.f].delete(t.value); render() } });
+// menú desplegable al pasar el cursor (computadora)
+{ let tm = null; const gb = $('#gbar'), mg = $('#mega');
+  gb.addEventListener('mouseover', e => { const b = e.target.closest('[data-gen]'); if (!b || matchMedia('(hover: none)').matches) return; clearTimeout(tm); tm = setTimeout(() => openMega(b.dataset.gen, b), 120) });
+  for (const el of [gb, mg]) { el.addEventListener('mouseleave', () => { clearTimeout(tm); tm = setTimeout(closeMega, 250) }); el.addEventListener('mouseenter', () => { if (el === mg) clearTimeout(tm) }) }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMega(); $('#fside').classList.remove('open'); document.body.classList.remove('noscroll') } });
+  document.addEventListener('click', e => { if (!mg.hidden && !e.target.closest('#mega,#gbar')) closeMega() }) }

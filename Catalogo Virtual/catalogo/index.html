@@ -27,6 +27,73 @@ button{cursor:pointer}
 .lbl{font-size:13px;color:var(--mute);margin:0 0 6px;font-weight:500}
 .dot{width:16px;height:16px;border-radius:50%;border:1px solid rgba(0,0,0,.18);flex:none;display:inline-block}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* ---- tienda: filtros laterales ---- */
+.shop{scroll-margin-top:120px;display:grid;grid-template-columns:250px 1fr;gap:32px;align-items:start;padding-top:28px}
+.smain{min-width:0}
+.fside{position:sticky;top:130px;max-height:calc(100vh - 150px);overflow:auto;padding-right:6px;scrollbar-width:thin}
+.fhead,.fbtm,.fopen,.fshade{display:none}
+.fgrp{border-bottom:1px solid var(--line);padding:12px 0}
+.fgrp summary{cursor:pointer;font-weight:600;font-size:15px;list-style:none;display:flex;justify-content:space-between;align-items:center;min-height:32px}
+.fgrp summary::-webkit-details-marker{display:none}
+.fgrp summary::after{content:"+";font-weight:400;color:var(--mute);font-size:20px}
+.fgrp[open] summary::after{content:"–"}
+.fn{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--wine);color:#fff;font-size:12px;margin-left:6px;margin-right:auto}
+.fbody{padding-top:6px}
+.fsub{margin:10px 0 4px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.fopt{display:flex;align-items:center;gap:8px;padding:5px 2px;font-size:15px;cursor:pointer;border-radius:8px}
+.fopt:hover{background:var(--blush)}
+.fopt input{width:18px;height:18px;accent-color:var(--wine);flex:none;margin:0}
+.fopt .fl{flex:1}
+.fopt em,.fsz em{font-style:normal;color:var(--mute);font-size:13px}
+.fopt.zero,.fsz.zero{opacity:.45}
+.fopt .dot{width:16px;height:16px;border-radius:50%;border:1px solid rgba(0,0,0,.15);flex:none}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:6px}
+.fsz{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:46px;border:1px solid var(--line);border-radius:10px;font-weight:600;font-size:14px;cursor:pointer;background:var(--card)}
+.fsz input{position:absolute;opacity:0;pointer-events:none}
+.fsz em{font-weight:400;font-size:11px}
+.fsz.on{border-color:var(--wine);background:var(--wine);color:#fff}.fsz.on em{color:#f3cdd7}
+.fsz:has(input:focus-visible){outline:2px solid var(--wine);outline-offset:2px}
+.fmore{background:none;border:0;color:var(--wine);font-weight:600;padding:6px 2px;font-size:14px;text-decoration:underline}
+.crumbs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px;color:var(--mute)}
+.crumbs button{background:none;border:0;padding:4px 0;color:var(--mute);font:inherit;text-decoration:underline;text-underline-offset:3px}
+.crumbs button:hover{color:var(--wine)}.crumbs i{font-style:normal;opacity:.6}
+.crumbs span{color:var(--ink);font-weight:600}
+.ctitle{font-size:clamp(30px,4vw,44px);margin:6px 0 4px}
+.cintro{margin:0 0 14px;color:var(--mute);max-width:70ch}
+.shop .bar{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-bottom:12px;flex-wrap:wrap}
+.count{font-weight:600}
+.actv{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}.actv:empty{display:none}
+.achip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--wine);background:var(--blush);color:var(--wine);border-radius:999px;padding:6px 12px;font-size:14px;font-weight:600;min-height:36px}
+/* menú desplegable */
+.gbar button.hov{color:var(--wine)}
+.mega{position:absolute;left:0;right:0;top:100%;background:var(--card);border-top:1px solid var(--line);box-shadow:0 24px 40px -24px rgba(60,10,30,.35);z-index:30;animation:mg .15s ease-out}
+@keyframes mg{from{opacity:0;transform:translateY(-6px)}}
+header .mega .wrap{display:block;height:auto;padding:24px 20px 20px}
+.mcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:20px 28px}
+.mcols>div{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.mega button{background:none;border:0;padding:5px 0;font:inherit;font-size:15px;color:var(--ink);text-align:left}
+.mega button:hover{color:var(--wine);text-decoration:underline;text-underline-offset:3px}
+.mega .mh{font-weight:700;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--wine);margin-bottom:6px}
+.mega .mall{margin-top:14px;font-weight:600;color:var(--wine)}
+header{position:sticky}
+@media(max-width:900px){
+ .shop{grid-template-columns:1fr;gap:0}
+ .fopen{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--ink);background:var(--card);border-radius:999px;padding:0 16px;min-height:42px;font:600 15px Jost,sans-serif;color:var(--ink)}
+ .fopen .fn{margin:0}
+ .fside{position:fixed;inset:0 auto 0 0;width:min(360px,88vw);max-height:none;top:0;z-index:60;background:var(--bg);padding:0 18px;transform:translateX(-105%);transition:transform .25s;display:flex;flex-direction:column}
+ .fside.open{transform:none}
+ .fside #facets{flex:1;overflow:auto}
+ .fhead{display:flex;justify-content:space-between;align-items:center;padding:16px 0;border-bottom:1px solid var(--line);font-size:18px}
+ .fx{border:0;background:none;font-size:20px;min-width:44px;min-height:44px}
+ .fbtm{display:flex;gap:10px;padding:12px 0 18px;border-top:1px solid var(--line)}
+ .fgo{flex:1;border:0;border-radius:999px;background:var(--wine);color:#fff;font:600 16px Jost,sans-serif;min-height:48px}
+ .fside.open+.fshade{display:block;position:fixed;inset:0;background:rgba(20,5,10,.45);z-index:55}
+ body.noscroll{overflow:hidden}
+ .mega{max-height:70vh;overflow:auto}
+ header .mega .wrap{padding:16px 20px}
+ .mcols{grid-template-columns:1fr 1fr}
+}
 </style>
 </head>
 <body>
@@ -59,6 +126,7 @@ header .wrap{display:flex;align-items:center;gap:12px;height:68px}
   <button class="btn cartb" id="openCart" aria-label="Mi selección"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 7h12l-1 13H7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg><span class="hidesm">Mi selección</span><b id="cartN">0</b></button>
  </div>
  <nav class="gbar" id="gbar" aria-label="Público" hidden><div class="wrap"></div></nav>
+ <div class="mega" id="mega" hidden></div>
 </header>
 
 <style>
@@ -116,22 +184,25 @@ header .wrap{display:flex;align-items:center;gap:12px;height:68px}
 .clear{border:0;background:none;color:var(--wine);text-decoration:underline;min-height:44px}
 .note{font-size:14px;color:var(--mute)}
 </style>
-<section class="wrap filters" id="modelos">
- <p class="lbl">Marcas</p>
- <div class="chips" id="brands"></div>
- <p class="lbl" style="margin-top:12px">Tipo de prenda</p>
- <div class="chips" id="tipos"></div>
- <div id="tagsRow" hidden><p class="lbl" style="margin-top:12px">Características</p><div class="chips" id="tags"></div></div>
- <p class="lbl" style="margin-top:12px">Líneas</p>
- <div class="chips" id="cats"></div>
- <div class="frow">
-  <div><p class="lbl">Color</p><div class="chips wrapd" id="cols"></div></div>
-  <div><p class="lbl">Talla</p><div class="chips wrapd" id="sizes"></div></div>
- </div>
- <div class="bar">
-  <div><h2 id="count">Modelos</h2><span class="note" id="dbnote"></span></div>
-  <div style="display:flex;gap:8px;align-items:center"><button class="clear" id="reset" hidden>Quitar filtros</button>
-  <select id="sort" aria-label="Ordenar"><option value="cat">Orden del catálogo</option><option value="name">Nombre A–Z</option><option value="price">Precio: menor a mayor</option><option value="code">Código</option></select></div>
+<section class="wrap shop" id="modelos">
+ <aside class="fside" id="fside" aria-label="Filtros">
+  <div class="fhead"><b>Filtrar</b><button class="fx" id="fclose" aria-label="Cerrar filtros">✕</button></div>
+  <div id="facets"></div>
+  <div class="fbtm"><button class="clear" id="fclear">Limpiar</button><button class="fgo" id="fapply">Ver modelos</button></div>
+ </aside>
+ <div class="fshade" id="fshade"></div>
+ <div class="smain">
+  <nav class="crumbs" id="crumbs" aria-label="Estás en"></nav>
+  <h2 class="ctitle" id="ctitle">Modelos</h2>
+  <p class="cintro" id="cintro"></p>
+  <div class="bar">
+   <button class="fopen" id="fopen">Filtrar</button>
+   <div><span id="count" class="count">Modelos</span><span class="note" id="dbnote"></span></div>
+   <div style="display:flex;gap:8px;align-items:center;margin-left:auto"><button class="clear" id="reset" hidden>Quitar filtros</button>
+   <select id="sort" aria-label="Ordenar"><option value="cat">Orden del catálogo</option><option value="name">Nombre A–Z</option><option value="price">Precio: menor a mayor</option><option value="code">Código</option></select></div>
+  </div>
+  <div class="actv" id="actv"></div>
+  <div class="grid" id="grid"><p class="empty">Cargando catálogo…</p></div><div id="more"></div>
  </div>
 </section>
 
@@ -162,7 +233,7 @@ header .wrap{display:flex;align-items:center;gap:12px;height:68px}
 #more{height:1px}
 @media(max-width:520px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.card h3{font-size:18px}.card .bd{padding:10px}}
 </style>
-<section class="wrap"><div class="grid" id="grid"><p class="empty">Cargando catálogo…</p></div><div id="more"></div></section>
+
 
 <style>
 footer{background:var(--wine);color:#f6dce3;padding:30px 0;margin-top:40px}
