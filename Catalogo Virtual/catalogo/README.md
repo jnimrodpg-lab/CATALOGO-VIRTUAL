@@ -144,6 +144,29 @@ Todas las fotos se reducen y convierten a WebP antes de subir (de 3–5 MB a uno
   - Los filtros **Sin foto, Por revisar, Sin precio, Agotados y Ocultos** te muestran lo pendiente.
   - **+ Nuevo modelo** crea uno a mano (también de una marca nueva) sin usar la hoja.
 
+## Público (Mujer, Varón, Niñas, Niños)
+
+- Arriba del catálogo hay una barra **Todo · Mujer · Varón · Niñas · Niños**. Al elegir uno, todo el catálogo (marcas, tipos de prenda, filtros y modelos similares) muestra solo ese público. Solo aparecen los públicos que tienen modelos.
+- Se detecta solo: primero por el nombre y la categoría de tu hoja («Top Niña», «Ropa Interior Hombre», «Boxer Niño»…), y si no dice nada, por la columna **Genero**. Si no hay ninguna pista, queda como Mujer.
+- Para corregirlo: en el panel abre el modelo y toca **Público**, o selecciona varios y usa **Cambiar público** en la barra de abajo. En **Modelos** también puedes filtrar por público.
+
+## Descontinuados «(D)»
+
+- Si en tu hoja un nombre, código o color lleva **(D)** (también «( D )»), ese color o talla queda marcado como **descontinuado**. «Tanga Soñadora» y «Tanga Soñadora (D)» se unen en un solo modelo.
+- Si todas las filas de un modelo tienen (D), el modelo entero queda descontinuado. En el catálogo sale **al final**, con la etiqueta «Descontinuado». Los colores y tallas descontinuados se ven con la marca «descont.».
+- La columna **Estado** con «Descontinuado» funciona igual que (D).
+- En **Inicio** verás cuántos modelos descontinuados se están mostrando, con un botón para **ocultarlos** todos de una vez (se puede deshacer).
+
+## Hojas con una fila por talla y color
+
+Si tu hoja es de inventario (columnas como **Sku**, **Variante** y **Minimo** con «Talla S Negro»), no tienes que cambiarla. El panel la reconoce sola y:
+- agrupa las filas por **marca + código de modelo** (`cod / modelo`);
+- toma el nombre de **Variante** (le quita la marca y el código);
+- saca la talla y el color de **Minimo**, o de la columna cuyo contenido parece talla;
+- importa las fotos de los enlaces públicos que encuentre (Google Drive o imágenes web), hasta 3 por modelo.
+
+La primera vez que sincronices verás «N ya no están»: son las fichas antiguas creadas por cada SKU. Deja marcada la casilla **Quitar del catálogo…** y pulsa **Aplicar cambios**. Los modelos que ya tienen fotos nunca se borran solos.
+
 ## Precios y agotados
 
 - El precio aparece en la tarjeta y en la ficha (el precio por mayor, debajo). El pedido suma el total.

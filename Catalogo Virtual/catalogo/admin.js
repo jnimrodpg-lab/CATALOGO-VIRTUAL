@@ -4,9 +4,9 @@ let A, root;
 const S = { tab: 'inicio', brand: '', q: '', fil: '', cat: '', shownRows: 80, aj: {}, diff: null, active: null, sel: new Set(), dr: null, bulkKind: '' };
 const $ = s => root.querySelector(s);
 const e = s => A.esc(s);
-const COLS = ['marca', 'codigo', 'nombre', 'linea', 'categoria', 'etiquetas', 'conjunto', 'descripcion', 'tallas', 'colores', 'precio', 'precio_mayor', 'agotado', 'oculto', 'orden', 'fotos'];
-const OPT = { categoria: 'categoria', etiquetas: 'etiquetas', precio: 'precio', precio_mayor: 'precioMay', agotado: 'agotado', oculto: 'oculto' };
-const ALIAS = { marca: ['marca', 'brand'], codigo: ['codigo', 'cod', 'sku', 'code', 'referencia', 'ref'], nombre: ['nombre', 'modelo', 'producto', 'name'], linea: ['linea', 'coleccion', 'seccion', 'line'], categoria: ['categoria', 'tipo', 'tipodeprenda', 'category'], etiquetas: ['etiquetas', 'etiqueta', 'tags'], precio: ['precio', 'price', 'pvp', 'precioventa'], precio_mayor: ['preciomayor', 'preciomayorista', 'mayorista', 'pormayor'], agotado: ['agotado', 'agotados', 'sinstock'], oculto: ['oculto', 'ocultar', 'hidden'], conjunto: ['conjunto', 'set', 'grupo'], descripcion: ['descripcion', 'detalle', 'detalles', 'caracteristicas'], tallas: ['tallas', 'talla', 'sizes'], colores: ['colores', 'color', 'colors'], orden: ['orden', 'order', 'posicion'], fotos: ['fotos', 'foto', 'imagenes', 'imagen', 'images', 'image'] };
+const COLS = ['marca', 'codigo', 'nombre', 'linea', 'categoria', 'etiquetas', 'conjunto', 'descripcion', 'tallas', 'colores', 'precio', 'precio_mayor', 'agotado', 'oculto', 'orden', 'fotos', 'genero', 'descontinuado'];
+const OPT = { categoria: 'categoria', etiquetas: 'etiquetas', precio: 'precio', precio_mayor: 'precioMay', agotado: 'agotado', oculto: 'oculto', genero: 'genero', descontinuado: 'descontinuado' };
+const ALIAS = { marca: ['marca', 'brand'], codigo: ['codigo', 'codmodelo', 'codigomodelo', 'cod', 'code', 'referencia', 'ref', 'sku'], nombre: ['nombre', 'modelo', 'producto', 'name'], linea: ['linea', 'coleccion', 'seccion', 'line'], categoria: ['categoria', 'tipo', 'tipodeprenda', 'category'], etiquetas: ['etiquetas', 'etiqueta', 'tags'], precio: ['precio', 'price', 'pvp', 'precioventa'], precio_mayor: ['preciomayor', 'preciomayorista', 'mayorista', 'pormayor'], agotado: ['agotado', 'agotados', 'sinstock'], oculto: ['oculto', 'ocultar', 'hidden'], conjunto: ['conjunto', 'set', 'grupo'], descripcion: ['descripcion', 'detalle', 'detalles', 'caracteristicas'], tallas: ['tallas', 'talla', 'sizes'], colores: ['colores', 'color', 'colors'], orden: ['orden', 'order', 'posicion'], fotos: ['fotos', 'foto', 'imagenes', 'imagen', 'images', 'image'], genero: ['genero', 'sexo', 'publico', 'gender'], descontinuado: ['descontinuado', 'descontinuados', 'discontinued'] };
 const brands = () => [...new Set(A.ALL.map(p => p.marca))];
 const prodsOf = b => (A.BR[A.slug(b)]?.productos || []);
 const getP = (b, c) => A.ALL.find(p => p.marca === b && String(p.codigo) === String(c));
@@ -79,19 +79,20 @@ function mutate(brand, fn) {
   chain[k].then(() => setSave('ok'), () => setSave('err'));
   return chain[k];
 }
-const strip = p => { const { _id, _s, _cat, _tags, marca, ...r } = p; return r };
+const strip = p => { const { _id, _s, _cat, _tags, _gen, marca, ...r } = p; return r };
 function patch(brand, code, fn) { return mutate(brand, ps => ps.map(p => String(p.codigo) === String(code) ? fn({ ...p }) : p)).catch(err => { toast(A.errMsg(err), true); throw err }) }
 
 // ======================= Inicio =======================
 function vInicio() {
   const P = A.ALL, sheets = S.aj.sheets || [];
-  const n = { foto: P.filter(p => !p.imgs.length).length, auto: P.filter(p => !p.categoria).length, precio: P.filter(p => !p.precio).length, out: P.filter(p => p.agotado || p.agotadoColores?.length || p.agotadoTallas?.length).length, hid: P.filter(p => p.oculto).length };
+  const n = { foto: P.filter(p => !p.imgs.length).length, auto: P.filter(p => !p.categoria).length, precio: P.filter(p => !p.precio).length, out: P.filter(p => p.agotado || p.agotadoColores?.length || p.agotadoTallas?.length).length, hid: P.filter(p => p.oculto).length, dsc: P.filter(p => p.descontinuado && !p.oculto).length };
   const tasks = [
     !P.length && ['Agrega tus primeros modelos', 'Vincula tu hoja de Google o crea un modelo a mano.', [['Vincular hoja', 'hoja'], ['+ Nuevo modelo', '', 'new']]],
     !sheets.length && P.length && ['Vincula tu hoja de Google', 'Así actualizas marcas y modelos desde Google Sheets con un clic.', [['Vincular hoja', 'hoja']]],
     n.foto && [`${plural(n.foto, 'modelo sin foto', 'modelos sin foto')}`, 'Suelta una carpeta con fotos nombradas por código y se asignan solas.', [['Subir fotos', 'fotos'], ['Ver cuáles', 'productos', '', 'nofoto']]],
     n.auto && [`${plural(n.auto, 'categoría por revisar', 'categorías por revisar')}`, 'Se detectaron por el nombre. Confírmalas o corrígelas: así funcionan bien los «Modelos similares».', [['Revisar', 'productos', '', 'auto']]],
     n.precio && [`${plural(n.precio, 'modelo sin precio', 'modelos sin precio')}`, 'Selecciona varios y ponles precio de una sola vez.', [['Poner precios', 'productos', '', 'noprecio']]],
+    n.dsc && [`${plural(n.dsc, 'modelo descontinuado visible', 'modelos descontinuados visibles')}`, 'Salen al final del catálogo con la etiqueta «Descontinuado». Si prefieres no mostrarlos, ocúltalos con un clic (puedes deshacerlo).', [['Ocultarlos', '', 'hideDsc'], ['Ver cuáles', 'productos', '', 'dsc']]],
     sheets.length && [`Hoja sincronizada ${ago(S.aj.lastSync)}`, 'Si cambiaste algo en tu Google Sheets, tráelo al catálogo.', [['Sincronizar ahora', '', 'sync']]]
   ].filter(Boolean);
   $('#v-inicio').innerHTML = `
@@ -112,7 +113,7 @@ function vInicio() {
 const busy = {};
 const allCats = () => [...new Set([...A.CATS_BASE, ...A.ALL.map(p => A.catOf(p))])].sort((a, b) => a.localeCompare(b, 'es'));
 const allTags = () => [...new Set([...A.TAGS_BASE, ...A.ALL.flatMap(p => A.tagsOf(p))])].sort((a, b) => a.localeCompare(b, 'es'));
-const FILS = [['', 'Todos', () => true], ['nofoto', 'Sin foto', p => !p.imgs.length], ['auto', 'Por revisar', p => !p.categoria], ['noprecio', 'Sin precio', p => !p.precio], ['agotado', 'Agotados', p => p.agotado || p.agotadoColores?.length || p.agotadoTallas?.length], ['oculto', 'Ocultos', p => p.oculto]];
+const FILS = [['', 'Todos', () => true], ['nofoto', 'Sin foto', p => !p.imgs.length], ['auto', 'Por revisar', p => !p.categoria], ['noprecio', 'Sin precio', p => !p.precio], ['agotado', 'Agotados', p => p.agotado || p.agotadoColores?.length || p.agotadoTallas?.length], ['dsc', 'Descontinuados', p => p.descontinuado || p.descColores?.length || p.descTallas?.length], ['oculto', 'Ocultos', p => p.oculto]];
 function vProductos() {
   const v = $('#v-productos');
   if (!v.dataset.built) {
@@ -122,6 +123,7 @@ function vProductos() {
       <select class="bsel sel" id="pBrand" aria-label="Marca"></select>
       <label class="srch">${svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>')}<input id="pQ" type="search" placeholder="Buscar código o nombre" aria-label="Buscar modelo"></label>
       <select class="sel" id="pCat" aria-label="Categoría"></select>
+      <select class="sel" id="pGen" aria-label="Público"></select>
       <button class="btn" data-act="new">+ Nuevo modelo</button>
     </div>
     <div class="fchips" id="pFils" role="group" aria-label="Filtrar"></div>
@@ -130,6 +132,7 @@ function vProductos() {
     <p class="note tip">Consejo: arrastra una foto sobre un modelo para agregársela, o marca varios ☐ para cambiarlos a la vez.</p>`;
     $('#pQ').addEventListener('input', ev => { S.q = ev.target.value; S.sel = new Set(); S.shownRows = 80; drawRows() });
     $('#pCat').addEventListener('change', ev => { S.cat = ev.target.value; S.sel = new Set(); S.shownRows = 80; drawRows() });
+    $('#pGen').addEventListener('change', ev => { S.gen = ev.target.value; S.sel = new Set(); S.shownRows = 80; drawRows() });
     $('#pBrand').addEventListener('change', ev => { S.brand = ev.target.value; S.sel = new Set(); S.shownRows = 80; drawRows() });
     $('#pMore').addEventListener('click', () => { S.shownRows += 80; drawRows() });
     $('#pAll').addEventListener('click', () => { const l = visible(); const all = l.every(p => S.sel.has(String(p.codigo))); S.sel = all ? new Set() : new Set(l.map(p => String(p.codigo))); drawRows() });
@@ -143,7 +146,7 @@ function vProductos() {
 }
 function visible() {
   const q = A.norm(S.q.trim()), f = (FILS.find(x => x[0] === S.fil) || FILS[0])[2];
-  return A.ALL.filter(p => p.marca === S.brand && (!q || A.norm(p.codigo + ' ' + p.nombre).includes(q)) && (!S.cat || A.catOf(p) === S.cat) && f(p));
+  return A.ALL.filter(p => p.marca === S.brand && (!q || A.norm(p.codigo + ' ' + p.nombre).includes(q)) && (!S.cat || A.catOf(p) === S.cat) && (!S.gen || A.genOf(p) === S.gen) && f(p));
 }
 function drawRows() {
   if (!$('#pList')) return;
@@ -152,6 +155,9 @@ function drawRows() {
   const cats = [...new Set(inB.map(p => A.catOf(p)))].sort((x, y) => x.localeCompare(y, 'es'));
   if (S.cat && !cats.includes(S.cat)) S.cat = '';
   $('#pCat').innerHTML = `<option value="">Todas las categorías</option>` + cats.map(c => `<option${c === S.cat ? ' selected' : ''}>${e(c)}</option>`).join('');
+  const gens = A.GENS.filter(g => inB.some(p => A.genOf(p) === g[0])); if (S.gen && !gens.some(g => g[0] === S.gen)) S.gen = '';
+  $('#pGen').hidden = gens.length < 2 && !S.gen;
+  $('#pGen').innerHTML = `<option value="">Todo público</option>` + gens.map(([k, l]) => `<option value="${e(k)}"${k === S.gen ? ' selected' : ''}>${e(l)}</option>`).join('');
   $('#pFils').innerHTML = FILS.map(([k, l, f]) => { const n = inB.filter(f).length; return (k && !n) ? '' : `<button class="fchip" data-fil-set="${k}" aria-pressed="${S.fil === k}">${l} <em>${n}</em></button>` }).join('');
   const l = visible();
   $('#pCount').textContent = plural(l.length, 'modelo', 'modelos');
@@ -165,21 +171,22 @@ function drawRows() {
       <button class="mopen" data-open="${e(c)}" aria-label="Editar ${e(p.nombre)}">
         <span class="mth">${im ? `<img src="${e(A.imgUrl(im.t))}" alt="" loading="lazy">` : svg(ICO.fotos, 'ico mute')}${busy[c] ? '<span class="spin"></span>' : ''}${p.imgs.length > 1 ? `<em>${p.imgs.length}</em>` : ''}</span>
         <span class="mtx"><span class="cd">${e(c)}</span><b>${e(p.nombre)}</b>
-          <span class="mmeta"><span class="${auto ? 'catauto' : 'catok'}">${e(A.catOf(p))}${auto ? ' ?' : ''}</span>${p.precio ? ` · ${e(A.money(p.precio))}` : ' · <span class="mute">sin precio</span>'}</span>
-          <span class="pills">${p.agotado ? '<span class="pill out">Agotado</span>' : nOut ? `<span class="pill out">${nOut} agotado${nOut > 1 ? 's' : ''}</span>` : ''}${p.oculto ? '<span class="pill hidp">Oculto</span>' : ''}</span></span>
+          <span class="mmeta"><span class="${auto ? 'catauto' : 'catok'}">${e(A.catOf(p))}${auto ? ' ?' : ''}</span> <span class="genl">· ${e(A.GENS.find(g => g[0] === A.genOf(p))?.[1] || '')}</span>${p.precio ? ` · ${e(A.money(p.precio))}` : ' · <span class="mute">sin precio</span>'}</span>
+          <span class="pills">${p.agotado ? '<span class="pill out">Agotado</span>' : nOut ? `<span class="pill out">${nOut} agotado${nOut > 1 ? 's' : ''}</span>` : ''}${p.descontinuado ? '<span class="pill dscp">Descontinuado</span>' : (p.descColores?.length || p.descTallas?.length) ? `<span class="pill dscp">${(p.descColores?.length || 0) + (p.descTallas?.length || 0)} desc.</span>` : ''}${p.oculto ? '<span class="pill hidp">Oculto</span>' : ''}</span></span>
       </button>
     </div>` }).join('') || `<div class="empty2">${inB.length ? 'Ningún modelo coincide con ese filtro.' : 'Esta marca aún no tiene modelos.'}<br><button class="btn" data-act="new">+ Nuevo modelo</button></div>`;
   drawBulk();
 }
 
 // ======================= Modelos: acciones en grupo =======================
-const BULK = [['', 'Elige qué cambiar…'], ['cat', 'Cambiar categoría'], ['tag+', 'Agregar etiqueta'], ['tag-', 'Quitar etiqueta'], ['price', 'Poner precio'], ['priceMay', 'Poner precio por mayor'], ['out', 'Marcar agotado'], ['in', 'Marcar disponible'], ['hide', 'Ocultar del catálogo'], ['show', 'Mostrar en el catálogo'], ['auto', 'Confirmar categoría detectada'], ['del', 'Eliminar modelos']];
+const BULK = [['', 'Elige qué cambiar…'], ['cat', 'Cambiar categoría'], ['tag+', 'Agregar etiqueta'], ['tag-', 'Quitar etiqueta'], ['price', 'Poner precio'], ['priceMay', 'Poner precio por mayor'], ['out', 'Marcar agotado'], ['in', 'Marcar disponible'], ['gen', 'Cambiar público (Mujer, Varón…)'], ['dsc+', 'Marcar descontinuado'], ['dsc-', 'Quitar descontinuado'], ['hide', 'Ocultar del catálogo'], ['show', 'Mostrar en el catálogo'], ['auto', 'Confirmar categoría detectada'], ['del', 'Eliminar modelos']];
 function drawBulk() {
   const n = S.sel.size, el = $('#bulk'); el.hidden = !n || S.tab !== 'productos'; if (el.hidden) return;
   const k = S.bulkKind, needsTxt = ['cat', 'tag+', 'tag-'].includes(k), needsNum = ['price', 'priceMay'].includes(k);
   el.innerHTML = `<b>${plural(n, 'seleccionado', 'seleccionados')}</b>
     <select class="sel" id="bKind" aria-label="Acción">${BULK.map(([v, l]) => `<option value="${v}"${v === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
     ${needsTxt ? `<input class="inp" id="bVal" list="${k === 'cat' ? 'dlCats' : 'dlTags'}" placeholder="${k === 'cat' ? 'Ej. Brasier' : 'Ej. Encaje'}">` : ''}
+    ${k === 'gen' ? `<select class="sel" id="bVal">${A.GENS.map(([v, l]) => `<option value="${e(v)}">${e(l)}</option>`).join('')}</select>` : ''}
     ${needsNum ? `<input class="inp" id="bVal" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00">` : ''}
     <button class="btn${k === 'del' ? ' dangerb' : ''}" data-bulk-go ${k ? '' : 'disabled'}>${k === 'del' ? 'Eliminar' : 'Aplicar'}</button>
     <button class="lnkb" data-bulk-cancel>Cancelar</button>`;
@@ -198,6 +205,9 @@ async function bulkGo() {
   if (k === 'priceMay') fn = p => ({ ...p, precioMay: Math.round(num * 100) / 100 });
   if (k === 'out') fn = p => ({ ...p, agotado: true });
   if (k === 'in') fn = p => ({ ...p, agotado: false, agotadoColores: [], agotadoTallas: [] });
+  if (k === 'gen') fn = p => ({ ...p, genero: v });
+  if (k === 'dsc+') fn = p => ({ ...p, descontinuado: true, descColores: [], descTallas: [] });
+  if (k === 'dsc-') fn = p => ({ ...p, descontinuado: false, descColores: [], descTallas: [] });
   if (k === 'hide') fn = p => ({ ...p, oculto: true });
   if (k === 'show') fn = p => ({ ...p, oculto: false });
   if (k === 'auto') fn = p => ({ ...p, categoria: A.catOf(p), etiquetas: A.tagsOf(p) });
@@ -255,6 +265,9 @@ function drawDrawer() {
         <div class="chipset">${cats.map(x => `<button class="cchip" data-setcat="${e(x)}" aria-pressed="${x === cat}">${e(x)}</button>`).join('')}<input class="inp mini" list="dlCats" placeholder="Otra…" data-catother aria-label="Otra categoría"></div>
         ${auto ? `<button class="lnkb" data-setcat="${e(cat)}">✓ Confirmar «${e(cat)}»</button>` : ''}</section>
 
+      <section class="dsec"><h4>Público ${p.genero ? '' : '<span class="pill auto">detectado automáticamente</span>'}</h4>
+        <div class="chipset">${A.GENS.map(([k, l]) => `<button class="cchip" data-setgen="${e(k)}" aria-pressed="${A.genOf(p) === k}">${e(l)}</button>`).join('')}</div></section>
+
       <section class="dsec"><h4>Etiquetas <span class="note">ayudan a encontrar modelos similares</span></h4>
         <div class="chipset">${[...new Set([...tags, ...allTags()])].slice(0, 26).map(t => `<button class="tchip" data-tgl="${e(t)}" aria-pressed="${tags.includes(t)}">${e(t)}</button>`).join('')}<input class="inp mini" list="dlTags" placeholder="+ Nueva" data-tagnew aria-label="Nueva etiqueta"></div></section>
 
@@ -266,6 +279,8 @@ function drawDrawer() {
         <label class="switch"><input type="checkbox" data-sw="agotado" ${p.agotado ? '' : 'checked'}><i></i><span>${p.agotado ? 'Agotado por completo' : 'Disponible'}</span></label>
         ${!p.agotado && p.colores?.length ? `<p class="lbl">Toca un color o talla para marcarlo agotado:</p><div class="chipset">${p.colores.map(x => `<button class="ochip${(p.agotadoColores || []).includes(x.n) ? ' off' : ''}" data-oc="${e(x.n)}"><span class="dot" style="background:${A.safeHex(x.h) || A.colHex(x.n)}"></span>${e(x.n)}</button>`).join('')}</div>` : ''}
         ${!p.agotado && szs.length ? `<div class="chipset">${szs.map(z => `<button class="ochip${(p.agotadoTallas || []).includes(z) ? ' off' : ''}" data-os="${e(z)}">${e(z)}</button>`).join('')}</div>` : ''}
+        <label class="switch"><input type="checkbox" data-sw="desc" ${p.descontinuado ? 'checked' : ''}><i></i><span>${p.descontinuado ? 'Descontinuado: sale con esa etiqueta y al final' : 'Modelo vigente (no descontinuado)'}</span></label>
+        ${!p.descontinuado && (p.colores?.length || szs.length) ? `<p class="lbl">Colores o tallas descontinuados <span class="note">(como «(D)» en tu hoja)</span>:</p><div class="chipset">${(p.colores || []).map(x => `<button class="ochip dchip${(p.descColores || []).includes(x.n) ? ' on' : ''}" data-dc="${e(x.n)}"><span class="dot" style="background:${A.safeHex(x.h) || A.colHex(x.n)}"></span>${e(x.n)}</button>`).join('')}${szs.map(z => `<button class="ochip dchip${(p.descTallas || []).includes(z) ? ' on' : ''}" data-ds="${e(z)}">${e(z)}</button>`).join('')}</div>` : ''}
         <label class="switch"><input type="checkbox" data-sw="visible" ${p.oculto ? '' : 'checked'}><i></i><span>${p.oculto ? 'Oculto: no aparece en el catálogo' : 'Visible en el catálogo'}</span></label></section>
 
       <section class="dsec"><h4>Datos del modelo ${linked ? '<span class="note">si cambias algo aquí, cámbialo también en tu hoja</span>' : ''}</h4>
@@ -321,6 +336,9 @@ async function drawerClick(t, D) {
   const rerender = () => drawDrawer();
   if (D.setcat !== undefined) await patch(b, c, x => ({ ...x, categoria: D.setcat })).then(rerender);
   else if (D.tgl !== undefined) await patch(b, c, x => { const s = new Set(A.tagsOf(x)); s.has(D.tgl) ? s.delete(D.tgl) : s.add(D.tgl); return { ...x, etiquetas: [...s] } }).then(rerender);
+  else if (D.setgen !== undefined) await patch(b, c, x => ({ ...x, genero: D.setgen })).then(rerender);
+  else if (D.dc !== undefined) await patch(b, c, x => { const s = new Set(x.descColores || []); s.has(D.dc) ? s.delete(D.dc) : s.add(D.dc); return { ...x, descColores: [...s] } }).then(rerender);
+  else if (D.ds !== undefined) await patch(b, c, x => { const s = new Set(x.descTallas || []); s.has(D.ds) ? s.delete(D.ds) : s.add(D.ds); return { ...x, descTallas: [...s] } }).then(rerender);
   else if (D.oc !== undefined) await patch(b, c, x => { const s = new Set(x.agotadoColores || []); s.has(D.oc) ? s.delete(D.oc) : s.add(D.oc); return { ...x, agotadoColores: [...s] } }).then(rerender);
   else if (D.os !== undefined) await patch(b, c, x => { const s = new Set(x.agotadoTallas || []); s.has(D.os) ? s.delete(D.os) : s.add(D.os); return { ...x, agotadoTallas: [...s] } }).then(rerender);
   else if (D.pmove !== undefined) { const i = +D.i, j = i + +D.pmove; await patch(b, c, x => { const im = [...x.imgs];[im[i], im[j]] = [im[j], im[i]]; return { ...x, imgs: im } }).then(rerender) }
@@ -358,7 +376,10 @@ function vHoja() {
     <tr><td>linea</td><td>Sensual</td></tr><tr><td>categoria</td><td>Brasier, Tanga, Faja… (vacío = automática por el nombre)</td></tr><tr><td>etiquetas</td><td>Encaje; Sin aro; Algodón</td></tr><tr><td>precio · precio_mayor</td><td>59.90 · 45</td></tr><tr><td>agotado</td><td>«sí» (todo) · «Negro; XL» (colores o tallas) · «no»</td></tr><tr><td>oculto</td><td>«sí» lo esconde del catálogo</td></tr><tr><td>conjunto</td><td>10370 (mismo valor en las prendas que van juntas)</td></tr>
     <tr><td>descripcion</td><td>Copa sin realce | Varillas laterales</td></tr><tr><td>tallas</td><td>32-34-36-38 · S-M-L</td></tr>
     <tr><td>colores</td><td>Blanco; Negro; Vino Oscuro #5c1d2a</td></tr><tr><td>orden</td><td>1, 2, 3…</td></tr>
+    <tr><td>genero</td><td>Mujer · Varón · Niña · Niño (vacío = automático por el nombre)</td></tr>
+    <tr><td>descontinuado</td><td>«sí» (todo el modelo) · «Coral; XL» (colores o tallas). También vale escribir «(D)» en el nombre o en el color.</td></tr>
     <tr><td>fotos</td><td>Enlaces públicos (Google Drive, Dropbox, web) separados por espacio o «;». Se suben solos a Cloudinary.</td></tr></table>
+    <p class="note"><b>¿Tu hoja tiene una fila por talla y color?</b> (columnas como <i>Sku</i>, <i>Variante</i> o «Talla S Negro»). No hace falta cambiarla: se reconoce sola y se agrupa por marca + código de modelo.</p>
     <p class="note">* obligatorias. Si una celda opcional está vacía, se conserva lo que editaste en el panel. Las fotos subidas desde el panel siempre se conservan.</p>
   </details>`;
 }
@@ -426,19 +447,84 @@ function parseText(t) {
   if (f || row.length) { row.push(f); rows.push(row) }
   return rows;
 }
+// «(D)» en un nombre, código o color = descontinuado. «Modelo» y «Modelo (D)» son el mismo modelo.
+const D_RX = /\(\s*d\s*\)/gi;
+const hasD = v => /\(\s*d\s*\)/i.test(String(v || ''));
+const noD = v => String(v || '').replace(D_RX, ' ').replace(/\s+/g, ' ').trim();
+const SIZE_RX = /^(xxs|xs|s|m|l|xl|xxl|xxxl|[2-5]xl|\d{1,3}[a-h]?|u|unica|única|std|estandar|estándar|talla unica|talla única|s\/m|m\/l|l\/xl)$/i;
+const SZ_ORDER = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '2XL', 'XXXL', '3XL', '4XL', '5XL'];
+const sortSizes = a => [...a].sort((x, y) => { const nx = parseFloat(x), ny = parseFloat(y); if (!isNaN(nx) && !isNaN(ny)) return nx - ny || x.localeCompare(y); if (!isNaN(nx)) return 1; if (!isNaN(ny)) return -1; const ix = SZ_ORDER.indexOf(x), iy = SZ_ORDER.indexOf(y); return (ix < 0 ? 99 : ix) - (iy < 0 ? 99 : iy) || x.localeCompare(y) });
+const isImgUrl = u => /^https:\/\//i.test(u) && (/drive\.google\.com\/(file\/d\/|open\?id=|uc\?)/i.test(u) || /\.(jpe?g|png|webp|avif|gif)(\?|$)/i.test(u) || /res\.cloudinary\.com|dropbox\.com/i.test(u));
+const GENERIC_COLOR = /^(color|colores|varios|surtido|unico|único|-|n\/a)$/i;
+// Hoja de inventario: una fila por talla y color (columnas tipo Sku, Variante, «Talla S Negro»). Se agrupa por marca + código.
+function inventoryRows(aoa, src, head, nk) {
+  const col = (...names) => { for (const n of names) { const i = head.indexOf(nk(n)); if (i >= 0) return i } return -1 };
+  const cMarca = col('marca', 'brand'), cCod = col('cod / modelo', 'codigo modelo', 'codigo', 'cod', 'modelo'), cVar = col('variante'), cMin = col('minimo'), cGen = col('genero', 'sexo'), cCat = col('categoria'), cEst = col('estado'), cPre = col('precio', 'pvp'), cPreM = col('precio mayor', 'precio_mayor', 'mayorista');
+  const body = aoa.slice(1);
+  // la columna de tallas se reconoce por su contenido (aunque el título no coincida)
+  let cSz = -1, best = 0;
+  for (let j = 0; j < head.length; j++) { if (j === cCod) continue; const v = body.map(r => String(r[j] ?? '').trim()).filter(Boolean); if (v.length < body.length * .5) continue; const f = v.filter(x => SIZE_RX.test(x)).length / v.length; if (f > best) { best = f; cSz = j } }
+  if (best < .6) cSz = -1;
+  const cName = cSz > 0 ? cSz - 1 : col('nombre'), cCol = cSz >= 0 ? cSz + 1 : col('color');
+  const groups = new Map(), bad = [];
+  body.forEach((r, i) => {
+    const g = j => j < 0 ? '' : String(r[j] ?? '').trim();
+    const marca = g(cMarca), codigo = noD(g(cCod));
+    let nombre = '', talla = '', color = '';
+    const vr = g(cVar);
+    if (vr) { let t = vr; if (marca && A.norm(t).startsWith(A.norm(marca))) t = t.slice(marca.length).trim(); if (codigo && t.toLowerCase().startsWith(codigo.toLowerCase())) t = t.slice(codigo.length).trim(); nombre = t }
+    if (!noD(nombre)) nombre = g(cName) + (hasD(vr) ? ' (D)' : '');
+    const mm = g(cMin).match(/^talla\s+(\S+)\s*(.*)$/i);
+    if (mm) { talla = mm[1]; color = mm[2] } else { talla = g(cSz); color = g(cCol) }
+    const d = hasD(vr) || hasD(nombre) || hasD(color) || hasD(g(cCod)) || /descontinuad/i.test(g(cEst));
+    color = noD(color); talla = noD(talla).toUpperCase(); nombre = noD(nombre);
+    if (!marca || !codigo) { bad.push(`${src} fila ${i + 2}`); return }
+    const k = A.norm(marca) + '|' + codigo.toLowerCase();
+    const m = groups.get(k) || { marca, codigo, names: {}, tallas: new Map(), colores: new Map(), gens: {}, cats: {}, fotos: [], rows: 0, dRows: 0, precio: null, precioMay: null, orden: i + 1 };
+    m.rows++; if (d) m.dRows++;
+    if (nombre) m.names[nombre] = (m.names[nombre] || 0) + 1;
+    if (talla) { const t = m.tallas.get(talla) || { n: 0, d: 0 }; t.n++; if (d) t.d++; m.tallas.set(talla, t) }
+    if (color && !GENERIC_COLOR.test(color)) { const ck = A.norm(color); const c = m.colores.get(ck) || { n: color, rows: 0, d: 0 }; c.rows++; if (d) c.d++; m.colores.set(ck, c) }
+    const gv = g(cGen); if (gv) m.gens[gv] = (m.gens[gv] || 0) + 1;
+    const cv = g(cCat); if (cv) m.cats[cv] = (m.cats[cv] || 0) + 1;
+    for (const x of r) { const u = String(x ?? '').trim(); if (isImgUrl(u) && !m.fotos.includes(u) && m.fotos.length < 3) m.fotos.push(u) }
+    const num = v => { const n = parseFloat(String(v).replace(/[^\d.,]/g, '').replace(',', '.')); return isNaN(n) ? null : Math.round(n * 100) / 100 };
+    if (cPre >= 0 && m.precio === null) m.precio = num(g(cPre)); if (cPreM >= 0 && m.precioMay === null) m.precioMay = num(g(cPreM));
+    groups.set(k, m);
+  });
+  const top = o => Object.entries(o).sort((a, b) => b[1] - a[1])[0]?.[0] || '';
+  const rows = [...groups.values()].map(m => {
+    const tipoHoja = top(m.cats);
+    const nombre = top(m.names) || A.autoCat({ nombre: '', tipoHoja }) + ' ' + m.codigo;
+    const p = { marca: m.marca, codigo: m.codigo, nombre, linea: '', conjunto: '', tipoHoja, desc: [], orden: m.orden,
+      tallas: sortSizes([...m.tallas.keys()]).join('-'), colores: [...m.colores.values()].map(c => ({ n: c.n, h: A.colHex(c.n) })),
+      _fotos: m.fotos, _has: { genero: 1, descontinuado: 1 } };
+    const ag = A.autoGen({ nombre, tipoHoja }), sg = A.normGen(top(m.gens));
+    p.genero = ag !== 'Mujer' ? ag : (sg || 'Mujer');
+    p.descontinuado = m.rows > 0 && m.dRows === m.rows;
+    p.descColores = p.descontinuado ? [] : [...m.colores.values()].filter(c => c.d && c.d === c.rows).map(c => c.n);
+    p.descTallas = p.descontinuado ? [] : [...m.tallas.entries()].filter(([, t]) => t.d && t.d === t.n).map(([z]) => z);
+    if (m.precio !== null) { p.precio = m.precio; p._has.precio = 1 }
+    if (m.precioMay !== null) { p.precioMay = m.precioMay; p._has.precio_mayor = 1 }
+    return p;
+  });
+  return { rows, bad, inv: body.length };
+}
 function rowsFromAoa(aoa, src) {
   aoa = aoa.filter(r => r && r.some(c => String(c ?? '').trim()));
   if (aoa.length < 2) return { err: `${src}: la hoja necesita una fila de títulos y al menos un producto.` };
   const nk = h => A.norm(h).replace(/[^a-z0-9]/g, '');
   const head = aoa[0].map(nk); const idx = {};
+  if (head.includes('variante') || (head.includes('sku') && head.includes('minimo'))) return inventoryRows(aoa, src, head, nk);
   for (const k of COLS) { const i = head.findIndex(h => ALIAS[k].map(nk).includes(h)); if (i >= 0) idx[k] = i }
   const miss = ['marca', 'codigo', 'nombre'].filter(k => idx[k] === undefined);
   if (miss.length) return { err: `${src}: faltan las columnas ${miss.join(', ')}.` };
   const rows = [], bad = [];
   aoa.slice(1).forEach((r, i) => {
     const g = k => idx[k] === undefined ? '' : String(r[idx[k]] ?? '').trim();
+    const rawN = g('nombre'), rawC = g('codigo');
     const p = {
-      marca: g('marca'), codigo: g('codigo'), nombre: g('nombre'), linea: g('linea'), conjunto: g('conjunto'),
+      marca: g('marca'), codigo: noD(rawC), nombre: noD(rawN), linea: g('linea'), conjunto: g('conjunto'),
       tallas: g('tallas').replace(/\s*[,;/]\s*/g, '-').replace(/\s+/g, ''),
       desc: g('descripcion').split(/\r?\n|\s*\|\s*|\s*•\s*|\s*·\s*/).map(s => s.replace(/^[-.\s]+/, '').trim()).filter(Boolean),
       colores: g('colores').split(/\s*[;,\n]\s*/).filter(Boolean).map(c => { const m = c.match(/#[0-9a-f]{6}\b|#[0-9a-f]{3}\b/i); const n = c.replace(/#[0-9a-f]{3,6}\b/i, '').trim(); return { n, h: m ? m[0] : A.colHex(n) } }).filter(c => c.n),
@@ -452,17 +538,52 @@ function rowsFromAoa(aoa, src) {
       else if (k === 'etiquetas') p.etiquetas = no(v) ? [] : v.split(/\s*[;,|]\s*/).filter(Boolean).map(t => t.charAt(0).toUpperCase() + t.slice(1));
       else if (k === 'precio') p.precio = num(v); else if (k === 'precio_mayor') p.precioMay = num(v);
       else if (k === 'oculto') p.oculto = yes(v);
+      else if (k === 'genero') p.genero = A.normGen(v) || undefined;
+      else if (k === 'descontinuado') { const szs = A.sizes(p); if (yes(v) || /descontinuad/i.test(v)) { p.descontinuado = true; p.descColores = []; p.descTallas = [] } else { const parts = no(v) ? [] : v.split(/\s*[;,|]\s*/).filter(Boolean); p.descontinuado = false; p.descTallas = parts.filter(x => szs.includes(x.toUpperCase())).map(x => x.toUpperCase()); p.descColores = parts.filter(x => !szs.includes(x.toUpperCase())) } }
       else if (k === 'agotado') { if (yes(v)) { p.agotado = true; p.agotadoColores = []; p.agotadoTallas = [] } else if (no(v)) { p.agotado = false; p.agotadoColores = []; p.agotadoTallas = [] } else { const parts = v.split(/\s*[;,|]\s*/).filter(Boolean), szs = A.sizes(p); p.agotado = false; p.agotadoTallas = parts.filter(x => szs.includes(x.toUpperCase())).map(x => x.toUpperCase()); p.agotadoColores = parts.filter(x => !szs.includes(x.toUpperCase())) } }
     }
+    // colores con (D) en la celda de colores
+    const dcol = p.colores.filter(c => hasD(c.n)); if (dcol.length) { p.colores = p.colores.map(c => ({ n: noD(c.n), h: c.h })); p.descColores = [...new Set([...(p.descColores || []), ...dcol.map(c => noD(c.n))])]; p._has.descontinuado = 1; p.descontinuado ??= false; p.descTallas ??= [] }
+    p._d = hasD(rawN) || hasD(rawC);
     if (!p.marca || !p.codigo || !p.nombre) bad.push(`${src} fila ${i + 2}`); else rows.push(p);
   });
-  return { rows, bad };
+  // «Modelo» y «Modelo (D)» (mismo código, o mismo nombre en la misma marca) se unen en uno solo
+  const out = new Map(), byName = new Map();
+  const track = (o, p) => { const cs = p.colores.map(c => A.norm(c.n)), zs = A.sizes(p); (p._d ? o._cD : o._cN).push(...cs); (p._d ? o._zD : o._zN).push(...zs) };
+  for (const p of rows) {
+    const kc = A.norm(p.marca) + '|' + String(p.codigo).toLowerCase(), kn = A.norm(p.marca) + '|' + A.norm(p.nombre);
+    const o = out.get(kc) || ((p._d || byName.get(kn)?._dAny) ? byName.get(kn) : null);
+    if (!o) { Object.assign(p, { _cD: [], _cN: [], _zD: [], _zN: [], _dAny: p._d, _dAll: p._d }); track(p, p); out.set(kc, p); byName.set(kn, p); continue }
+    track(o, p);
+    const have = new Set(o.colores.map(c => A.norm(c.n))); for (const c of p.colores) if (!have.has(A.norm(c.n))) o.colores.push(c);
+    const zs = new Set(A.sizes(o)); const nz = A.sizes(p).filter(z => !zs.has(z)); if (nz.length) o.tallas = sortSizes([...zs, ...nz]).join('-');
+    if (!p._d && o._dAll) { o.codigo = p.codigo; o.nombre = p.nombre }
+    o._dAll = o._dAll && p._d; o._dAny = o._dAny || p._d; o._fotos = [...new Set([...o._fotos, ...p._fotos])];
+    for (const k of Object.keys(OPT)) if (p._has[k] && !o._has[k]) { o._has[k] = 1; o[OPT[k]] = p[OPT[k]] }
+  }
+  const res = [...out.values()];
+  for (const p of res) {
+    if (p._dAny) {
+      p._has.descontinuado = 1;
+      if (p._dAll) { p.descontinuado = true; p.descColores = []; p.descTallas = [] }
+      else { const cN = new Set(p._cN), zN = new Set(p._zN); p.descontinuado = false;
+        p.descColores = [...new Set([...(p.descColores || []), ...p.colores.filter(c => p._cD.includes(A.norm(c.n)) && !cN.has(A.norm(c.n))).map(c => c.n)])];
+        p.descTallas = [...new Set([...(p.descTallas || []), ...p._zD.filter(z => !zN.has(z))])] }
+    } else if (p._has.descontinuado) { p.descColores ??= []; p.descTallas ??= [] }
+    for (const k of ['_d', '_dAll', '_dAny', '_cD', '_cN', '_zD', '_zN']) delete p[k];
+  }
+  return { rows: res, bad };
 }
-const sig = p => JSON.stringify([p.nombre, p.linea || '', p.conjunto || '', p.desc || [], p.tallas || '', (p.colores || []).map(c => [c.n, c.h]), +p.orden || 0, p.categoria || '', p.etiquetas ?? null, p.precio ?? null, p.precioMay ?? null, !!p.agotado, p.agotadoColores || [], p.agotadoTallas || [], !!p.oculto]);
+const sig = p => JSON.stringify([p.genero || '', !!p.descontinuado, p.descColores || [], p.descTallas || [], p.tipoHoja || '', p.nombre, p.linea || '', p.conjunto || '', p.desc || [], p.tallas || '', (p.colores || []).map(c => [c.n, c.h]), +p.orden || 0, p.categoria || '', p.etiquetas ?? null, p.precio ?? null, p.precioMay ?? null, !!p.agotado, p.agotadoColores || [], p.agotadoTallas || [], !!p.oculto]);
 // Une la fila de la hoja con lo guardado: las celdas vacías de las columnas opcionales conservan lo que pusiste en el panel
-const OPTF = { categoria: ['categoria'], etiquetas: ['etiquetas'], precio: ['precio'], precio_mayor: ['precioMay'], agotado: ['agotado', 'agotadoColores', 'agotadoTallas'], oculto: ['oculto'] };
+const OPTF = { categoria: ['categoria'], etiquetas: ['etiquetas'], precio: ['precio'], precio_mayor: ['precioMay'], agotado: ['agotado', 'agotadoColores', 'agotadoTallas'], oculto: ['oculto'], genero: ['genero'], descontinuado: ['descontinuado', 'descColores', 'descTallas'] };
 function mergeRow(o, r) {
   const { _fotos, _has, marca, ...base } = r; const out = { ...base, imgs: o?.imgs || [] }; if (o?.pag) out.pag = o.pag;
+  // se conservan el tono de los colores ya conocidos, la descripción y la línea si la hoja no las trae
+  if (o?.colores?.length) out.colores = (base.colores || []).map(c => { const k = o.colores.find(x => A.norm(x.n) === A.norm(c.n)); return k ? { n: c.n, h: k.h } : c });
+  if (!base.desc?.length && o?.desc?.length) out.desc = o.desc; if (!base.linea && o?.linea) out.linea = o.linea;
+  if (!base.conjunto) out.conjunto = o?.conjunto || base.codigo;
+  if (out.tipoHoja === undefined || out.tipoHoja === '') delete out.tipoHoja;
   for (const [k, fs] of Object.entries(OPTF)) for (const f of fs) { if (_has[k]) { if (base[f] === null || base[f] === undefined) delete out[f] } else { delete out[f]; if (o && o[f] !== undefined) out[f] = o[f] } }
   return out;
 }
@@ -476,43 +597,46 @@ function computeDiff(rows, bad, errs) {
     const quitar = [...old.keys()].filter(c => !m.has(c)).map(c => old.get(c));
     return { marca, rows: [...m.values()], nuevos, cambios, iguales, quitar, fotos };
   });
-  return { brands: brandsD, bad, errs, dup, prune: false };
+  return { brands: brandsD, bad, errs, dup, prune: false, fotosOn: true };
 }
 function diffHTML(d) {
   const tot = k => d.brands.reduce((a, b) => a + b[k].length, 0);
   const list = (arr, f) => arr.length ? `<p class="note">${arr.slice(0, 40).map(f).join(', ')}${arr.length > 40 ? '…' : ''}</p>` : '';
   const nothing = !tot('nuevos') && !tot('cambios') && !tot('fotos') && !(d.prune && tot('quitar'));
+  const qFoto = d.brands.reduce((a, b) => a + b.quitar.filter(p => p.imgs?.length).length, 0);
   return `${d.errs.map(x => `<p class="bad">${e(x)}</p>`).join('')}
+  ${d.inv ? `<p class="okbox">Tu hoja tiene una fila por talla y color (${d.inv.toLocaleString('es')} filas). Las agrupé en <b>${d.nModels.toLocaleString('es')} modelos</b>, cada uno con sus tallas y colores. Los nombres con «(D)» se unen a su modelo y se marcan como descontinuados.</p>` : ''}
   ${d.bad.length ? `<p class="warn">${d.bad.length} filas sin marca, código o nombre se omiten (${e(d.bad.slice(0, 5).join(', '))}${d.bad.length > 5 ? '…' : ''}).</p>` : ''}
   ${d.dup.length ? `<p class="warn">Códigos repetidos (se usa la última fila): ${e(d.dup.slice(0, 8).join(', '))}</p>` : ''}
   <div class="dgrid">${d.brands.map(b => `<div class="dcard"><b>${e(b.marca)}</b>
     <div class="dnums"><span class="ok">+${b.nuevos.length} nuevos</span><span>${b.cambios.length} cambian</span><span class="mute">${b.iguales.length} sin cambios</span>${b.quitar.length ? `<span class="badt">${b.quitar.length} ya no están</span>` : ''}${b.fotos.length ? `<span>${b.fotos.length} fotos por importar</span>` : ''}</div>
     ${list(b.nuevos, r => '<b>' + e(r.codigo) + '</b> ' + e(r.nombre))}${b.cambios.length ? '<p class="lbl">Cambian:</p>' + list(b.cambios, r => e(r.codigo)) : ''}${b.quitar.length ? '<p class="lbl">No están en la hoja:</p>' + list(b.quitar, r => e(r.codigo)) : ''}
   </div>`).join('')}</div>
-  ${tot('quitar') ? `<label class="chk"><input type="checkbox" id="dPrune" ${d.prune ? 'checked' : ''}>Quitar del catálogo los ${tot('quitar')} modelos que ya no están en la hoja</label>` : ''}
+  ${tot('quitar') ? `<label class="chk"><input type="checkbox" id="dPrune" ${d.prune || d.inv ? 'checked' : ''}>Quitar del catálogo los ${(tot('quitar') - qFoto).toLocaleString('es')} modelos que ya no están en la hoja${qFoto ? ` <span class="note">(los ${qFoto} que tienen fotos se conservan; puedes borrarlos en Modelos)</span>` : ''}</label>` : ''}
+  ${tot('fotos') ? `<label class="chk"><input type="checkbox" id="dFotos" ${d.fotosOn ? 'checked' : ''}>Importar ${tot('fotos').toLocaleString('es')} fotos desde los enlaces de la hoja <span class="note">(${tot('fotos') > 200 ? 'puede tardar varios minutos; deja esta pestaña abierta' : 'se suben solas a Cloudinary'})</span></label>` : ''}
   <div class="row"><button class="btn" data-act="apply" ${nothing ? 'disabled' : ''}>${nothing ? 'Todo está al día' : 'Aplicar cambios'}</button><span class="note" id="aMsg"></span></div>
   <div class="prog" id="aProg" hidden><i></i></div>`;
 }
 async function runSync(fromFile) {
   const out = $('#diff'); if (out) out.innerHTML = '<p class="note">Leyendo…</p>';
-  const rows = [], bad = [], errs = [];
+  const rows = [], bad = [], errs = []; let inv = 0;
   try {
     if (fromFile) {
       let aoa; if (/\.(csv|tsv|txt)$/i.test(fromFile.name)) aoa = parseText(await fromFile.text());
       else { const X = await loadX(); const wb = X.read(await fromFile.arrayBuffer()); aoa = X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false, defval: '' }) }
-      const r = rowsFromAoa(aoa, fromFile.name); if (r.err) errs.push(r.err); else { rows.push(...r.rows); bad.push(...r.bad) }
+      const r = rowsFromAoa(aoa, fromFile.name); if (r.err) errs.push(r.err); else { rows.push(...r.rows); bad.push(...r.bad); inv += r.inv || 0 }
     } else {
       for (const [i, u] of (S.aj.sheets || []).entries()) {
-        try { const r = rowsFromAoa(parseText(await fetchSheet(u) + '\n'), `Hoja ${i + 1}`); if (r.err) errs.push(r.err); else { rows.push(...r.rows); bad.push(...r.bad) } }
+        try { const r = rowsFromAoa(parseText(await fetchSheet(u) + '\n'), `Hoja ${i + 1}`); if (r.err) errs.push(r.err); else { rows.push(...r.rows); bad.push(...r.bad); inv += r.inv || 0 } }
         catch (err) { errs.push(`Hoja ${i + 1}: ${err.message}`) }
       }
     }
   } catch (err) { errs.push(err.message) }
-  S.diff = computeDiff(rows, bad, errs); S.diff.fromFile = !!fromFile;
+  S.diff = computeDiff(rows, bad, errs); S.diff.fromFile = !!fromFile; S.diff.inv = inv; S.diff.nModels = rows.length;
   if (S.tab !== 'hoja') { S.tab = 'hoja'; refresh() } else $('#diff').innerHTML = diffHTML(S.diff);
 }
 async function applyDiff() {
-  const d = S.diff; if (!d) return; d.prune = !!$('#dPrune')?.checked;
+  const d = S.diff; if (!d) return; d.prune = !!$('#dPrune')?.checked; d.fotosOn = !!$('#dFotos')?.checked;
   const btn = root.querySelector('[data-act=apply]'); btn.disabled = true;
   const msg = $('#aMsg'), prog = $('#aProg'); const errs = [];
   for (const b of d.brands) {
@@ -520,12 +644,13 @@ async function applyDiff() {
     try {
       await mutate(b.marca, old => {
         const om = new Map(old.map(p => [String(p.codigo), p]));
-        const keep = d.prune ? [] : old.filter(p => !b.rows.some(r => String(r.codigo) === String(p.codigo)));
+        const inSheet = new Set(b.rows.map(r => String(r.codigo)));
+        const keep = old.filter(p => !inSheet.has(String(p.codigo)) && (!d.prune || p.imgs?.length));
         return [...keep, ...b.rows.map(r => { const o = om.get(String(r.codigo)); return mergeRow(o, r) })];
       });
     } catch (err) { errs.push(`${b.marca}: ${A.errMsg(err)}`) }
   }
-  const fotos = d.brands.flatMap(b => b.fotos.map(([c, u]) => [b.marca, c, u]));
+  const fotos = d.fotosOn ? d.brands.flatMap(b => b.fotos.map(([c, u]) => [b.marca, c, u])) : [];
   if (fotos.length) {
     if (!A.CLD_OK && !window.__FAKE_CLD) errs.push('Hay fotos por importar pero falta configurar Cloudinary.');
     else {
@@ -664,8 +789,8 @@ async function xlsxSave(name, aoa) {
     dl(name, new Blob([X.write(wb, { bookType: 'xlsx', type: 'array' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
   } catch (err) { toast(err.message, true) }
 }
-const toAoa = l => [COLS, ...l.map(p => [p.marca, p.codigo, p.nombre, p.linea || '', A.catOf(p), A.tagsOf(p).join('; '), A.ALL.some(x => x !== p && x.marca === p.marca && x.conjunto && x.conjunto === p.conjunto) ? p.conjunto : '', (p.desc || []).join(' | '), p.tallas || '', (p.colores || []).map(c => c.n).join('; '), p.precio ?? '', p.precioMay ?? '', p.agotado ? 'sí' : [...(p.agotadoColores || []), ...(p.agotadoTallas || [])].join('; '), p.oculto ? 'sí' : '', p.orden ?? '', ''])];
-const TPL = [COLS, ['Jacky Form', '10370', 'Strapless de encaje', 'Sensual', 'Strapless', 'Encaje; Sin realce; Varillas', '10370', 'Copa sin realce con forro de algodón | Varillas laterales | Tirantes removibles', '32-34-36-38', 'Blanco; Negro; Vino Oscuro #5c1d2a; Arena', 59.9, 45, 'Negro; 38', '', 1, ''], ['Jacky Form', '10040', 'Hilo Romántico', 'Sensual', 'Hilo', 'Encaje; Algodón', '10370', 'Silueta descaderada con encaje suave | 100% algodón y blonda', 'S-M-L', 'Blanco; Arena; Rojo', 19.9, '', '', '', 2, ''], ['Otra Marca', 'A-201', 'Bralette Luna', 'Bralette', '', '', '', 'Encaje elástico | Sin aro', 'S-M-L-XL', 'Negro; Lila', 49, '', 'sí', '', 1, 'https://drive.google.com/file/d/ID_DE_TU_FOTO/view']];
+const toAoa = l => [COLS, ...l.map(p => [p.marca, p.codigo, p.nombre, p.linea || '', A.catOf(p), A.tagsOf(p).join('; '), A.ALL.some(x => x !== p && x.marca === p.marca && x.conjunto && x.conjunto === p.conjunto) ? p.conjunto : '', (p.desc || []).join(' | '), p.tallas || '', (p.colores || []).map(c => c.n).join('; '), p.precio ?? '', p.precioMay ?? '', p.agotado ? 'sí' : [...(p.agotadoColores || []), ...(p.agotadoTallas || [])].join('; '), p.oculto ? 'sí' : '', p.orden ?? '', '', A.genOf(p), p.descontinuado ? 'sí' : [...(p.descColores || []), ...(p.descTallas || [])].join('; ')])];
+const TPL = [COLS, ['Jacky Form', '10370', 'Strapless de encaje', 'Sensual', 'Strapless', 'Encaje; Sin realce; Varillas', '10370', 'Copa sin realce con forro de algodón | Varillas laterales | Tirantes removibles', '32-34-36-38', 'Blanco; Negro; Vino Oscuro #5c1d2a; Arena', 59.9, 45, 'Negro; 38', '', 1, '', 'Mujer', ''], ['Jacky Form', '10040', 'Hilo Romántico', 'Sensual', 'Hilo', 'Encaje; Algodón', '10370', 'Silueta descaderada con encaje suave | 100% algodón y blonda', 'S-M-L', 'Blanco; Arena; Rojo', 19.9, '', '', '', 2, '', 'Mujer', 'Rojo'], ['Otra Marca', 'A-201', 'Bralette Luna', 'Bralette', '', '', '', 'Encaje elástico | Sin aro', 'S-M-L-XL', 'Negro; Lila', 49, '', 'sí', '', 1, 'https://drive.google.com/file/d/ID_DE_TU_FOTO/view', 'Mujer', '']];
 let toastT, undoFn = null;
 function toast(t, bad, undo) { const el = $('#toast'); $('#toastT').textContent = t; undoFn = undo || null; el.querySelector('[data-undo]').hidden = !undo; el.className = 'toast show' + (bad ? ' badbg' : ''); clearTimeout(toastT); toastT = setTimeout(hideToast, undo ? 7000 : 4200) }
 function hideToast() { $('#toast').className = 'toast'; undoFn = null }
@@ -699,6 +824,7 @@ function bind() {
       try { await A.setAjustes({ sheets: urls }); S.aj.sheets = urls; toast('Hoja vinculada'); vHoja(); if (urls.length) runSync() } catch (err) { toast(A.errMsg(err), true) }
     }
     else if (D.act === 'sync') runSync();
+    else if (D.act === 'hideDsc') { const by = {}; A.ALL.filter(p => p.descontinuado && !p.oculto).forEach(p => (by[p.marca] ??= []).push(String(p.codigo))); const before = Object.entries(by).map(([b, cs]) => [b, prodsOf(b).filter(p => cs.includes(String(p.codigo))).map(p => JSON.parse(JSON.stringify(p)))]); const n = Object.values(by).flat().length; Promise.all(Object.entries(by).map(([b, cs]) => mutate(b, ps => ps.map(p => cs.includes(String(p.codigo)) ? { ...p, oculto: true } : p)))).then(() => { refresh(); toast(`${plural(n, 'modelo ocultado', 'modelos ocultados')}`, false, () => Promise.all(before.map(([b, l]) => restore(b, l))).then(refresh)) }).catch(err => toast(A.errMsg(err), true)) }
     else if (D.act === 'apply') applyDiff();
     else if (D.act === 'tpl') xlsxSave('plantilla-catalogo.xlsx', TPL);
     else if (D.act === 'exp') xlsxSave('productos-catalogo.xlsx', toAoa(A.ALL));
@@ -727,7 +853,7 @@ function bind() {
     if (t.id === 'sheetFile' && t.files[0]) { runSync(t.files[0]); t.value = '' }
     if (t.id === 'dPrune' && S.diff) S.diff.prune = t.checked;
     if (t.classList.contains('bsel')) S.brand = t.value;
-    if (t.dataset.sw && S.dr) { const k = t.dataset.sw; patch(S.dr.brand, S.dr.code, x => k === 'agotado' ? { ...x, agotado: !t.checked } : { ...x, oculto: !t.checked }).then(drawDrawer) }
+    if (t.dataset.sw && S.dr) { const k = t.dataset.sw; patch(S.dr.brand, S.dr.code, x => k === 'agotado' ? { ...x, agotado: !t.checked } : k === 'desc' ? { ...x, descontinuado: t.checked } : { ...x, oculto: !t.checked }).then(drawDrawer) }
     if (t.dataset.dadd !== undefined && t.files.length && S.dr) { addTo(S.dr.code, [...t.files], S.dr.brand); t.value = '' }
     if (t.dataset.catother !== undefined && t.value.trim() && S.dr) { const v = cap(t.value); t.value = ''; patch(S.dr.brand, S.dr.code, x => ({ ...x, categoria: v })).then(drawDrawer) }
   });
@@ -788,6 +914,9 @@ const CSS = `#panel{position:fixed;inset:0;z-index:50;background:var(--bg);displ
 #panel .ok{color:var(--ok)}#panel .bad{color:var(--bad);margin:0}#panel .warn{color:var(--gold);margin:0}#panel .mute{color:var(--mute)}
 #panel textarea,#panel .inp,#panel .sel{border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:10px 12px;font-size:16px;color:var(--ink)}
 #panel textarea{width:100%;font:14px/1.4 ui-monospace,monospace}#panel .sel,#panel .inp{min-height:44px}#panel .inp{flex:1;min-width:180px}
+#panel .okbox{background:color-mix(in srgb,var(--ok,#2e7d4f) 12%,var(--card));border:1px solid color-mix(in srgb,var(--ok,#2e7d4f) 35%,transparent);border-radius:12px;padding:12px 14px;font-size:14px;margin:10px 0}
+#panel .ochip.dchip.on{background:#8a6d3b;color:#fff;border-color:#8a6d3b}
+#panel .pill.dscp{background:#8a6d3b22;color:#8a6d3b}#panel .genl{color:var(--mute)}
 #panel .chk{display:flex;gap:8px;align-items:center;font-size:14px;min-height:44px}#panel .chk input{width:20px;height:20px;accent-color:var(--wine)}
 #panel .ol{margin:0;padding-left:20px;color:var(--mute);font-size:15px}
 #panel .lnk{color:var(--wine);font-weight:500}#panel .lnkb{border:0;background:none;color:var(--wine);text-decoration:underline;padding:0;font-size:14px}

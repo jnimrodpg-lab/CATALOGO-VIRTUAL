@@ -40,6 +40,14 @@ header .wrap{display:flex;align-items:center;gap:12px;height:68px}
 .search input{border:0;background:none;outline:0;width:100%;font-size:16px}
 .cartb{position:relative}
 .cartb b{position:absolute;top:-6px;right:-6px;background:var(--gold);color:#fff;border-radius:999px;font-size:12px;min-width:20px;height:20px;display:grid;place-items:center;padding:0 5px}
+/* barra de público: Mujer · Varón · Niñas · Niños */
+.gbar{border-top:1px solid var(--line)}
+.gbar .wrap{display:flex;gap:4px;justify-content:flex-start;overflow-x:auto;scrollbar-width:none;height:46px!important;padding-block:0!important;flex-wrap:nowrap!important}
+.gbar button{flex:none;border:0;background:none;color:var(--mute);font:600 15px Jost,sans-serif;letter-spacing:.04em;text-transform:uppercase;padding:0 18px;min-height:44px;border-bottom:2px solid transparent}
+.gbar button:hover{color:var(--ink)}
+.gbar .wrap>:first-child{margin-left:auto}.gbar .wrap>:last-child{margin-right:auto}
+@media(max-width:760px){.gbar button{padding:0 12px;font-size:14px}}
+.gbar button[aria-pressed=true]{color:var(--wine);border-bottom-color:var(--wine)}
 @media(max-width:760px){header .wrap{flex-wrap:wrap;height:auto;padding-block:10px}.search{order:3;max-width:none;flex-basis:100%}.hidesm{display:none}.cartb{margin-left:auto}}
 </style>
 <header>
@@ -50,6 +58,7 @@ header .wrap{display:flex;align-items:center;gap:12px;height:68px}
   <button class="btn ghost" id="openAdmin" hidden><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="hidesm">Administrar</span></button>
   <button class="btn cartb" id="openCart" aria-label="Mi selección"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 7h12l-1 13H7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg><span class="hidesm">Mi selección</span><b id="cartN">0</b></button>
  </div>
+ <nav class="gbar" id="gbar" aria-label="Público" hidden><div class="wrap"></div></nav>
 </header>
 
 <style>
@@ -69,6 +78,12 @@ header .wrap{display:flex;align-items:center;gap:12px;height:68px}
 .bt span{position:absolute;inset:auto 0 0 0;padding:28px 14px 12px;background:linear-gradient(transparent,rgba(30,6,14,.85));font:600 22px/1.1 "Cormorant Garamond",serif}
 .bt span small{display:block;font:500 13px Jost,sans-serif;color:#f0cdd6}
 .brandtiles.one{grid-template-columns:1fr}.brandtiles.one .bt{aspect-ratio:5/4}
+.bwall{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;align-content:center}
+.bw{display:flex;flex-direction:column;justify-content:flex-end;min-height:84px;padding:14px;border-radius:14px;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.14);color:#fff;text-align:left;text-decoration:none;transition:background .2s}
+.bw:hover{background:rgba(0,0,0,.28)}
+.bw b{font:600 20px/1.1 "Cormorant Garamond",serif}
+.bw small{font-size:13px;color:#f0cdd6;margin-top:4px}
+.bw.more{border-style:dashed}
 @media(max-width:760px){.hero .wrap{grid-template-columns:1fr}}
 </style>
 <p id="demo" hidden style="margin:0;padding:10px 20px;background:var(--gold);color:#fff;font-size:14px;text-align:center">Modo demostración: completa <b>config.js</b> (ver README) para activar marcas y administración.</p>
@@ -78,7 +93,7 @@ header .wrap{display:flex;align-items:center;gap:12px;height:68px}
    <h1>Catálogo <i>2026</i></h1>
    <p>Todas nuestras marcas en un solo lugar. Elige una marca, explora cada modelo con sus tallas y colores, y arma tu selección para el pedido.</p>
    <div style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn" href="#modelos">Ver modelos</a><button class="btn ghost" id="openBook" hidden>Hojear catálogo Jacky Form</button></div>
-   <div class="stats"><div><b id="sB">–</b><span>marcas</span></div><div><b id="sN">–</b><span>modelos</span></div><div><b id="sL">–</b><span>líneas</span></div></div>
+   <div class="stats"><div><b id="sB">–</b><span>marcas</span></div><div><b id="sN">–</b><span>modelos</span></div><div><b id="sL">–</b><span>tipos de prenda</span></div></div>
   </div>
   <div class="brandtiles" id="tiles"></div>
  </div>
@@ -138,6 +153,8 @@ header .wrap{display:flex;align-items:center;gap:12px;height:68px}
 .card .price{font-weight:600;color:var(--wine);font-size:16px}
 .card .tag.out{left:auto;right:10px;background:var(--ink);color:var(--bg)}
 .opt.off{opacity:.45;text-decoration:line-through;cursor:not-allowed}
+.card .tag.out.dsc,.outmsg.dsc{background:#8a6d3b;color:#fff}
+.dsct{font-size:11px;color:#8a6d3b;font-weight:600;margin-left:2px}
 .pprice{margin:0;font:600 26px "Cormorant Garamond",serif;color:var(--wine)}.pprice small{display:block;font:500 13px Jost,sans-serif;color:var(--mute)}
 .outmsg{margin:0;display:inline-block;background:var(--ink);color:var(--bg);font-size:13px;font-weight:600;padding:3px 10px;border-radius:999px;width:max-content}
 .tagl{display:flex;gap:6px;flex-wrap:wrap}.tg{border:1px solid var(--line);background:var(--bg);border-radius:999px;font-size:13px;padding:0 10px;min-height:32px;color:var(--mute)}.tg:hover{border-color:var(--wine);color:var(--wine)}
