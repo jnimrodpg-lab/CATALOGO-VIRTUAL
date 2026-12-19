@@ -7,7 +7,7 @@
 window.CATALOGO_CONFIG = {
 
   // 1) Firebase → Configuración del proyecto → Tus apps → Web → "firebaseConfig"
-  firebaseConfig = {
+  firebase: {
   apiKey: "AIzaSyBFDGpbccLnWkp1czaJnrVpcNrvisYHwPo",
   authDomain: "catalogo-virtual-pgtienda.firebaseapp.com",
   projectId: "catalogo-virtual-pgtienda",
