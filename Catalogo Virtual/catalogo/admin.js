@@ -559,18 +559,20 @@ function inventoryRows(aoa, src, head, nk) {
   const groups = new Map(), bad = [];
   body.forEach((r, i) => {
     const g = j => j < 0 ? '' : String(r[j] ?? '').trim();
-    const marca = g(cMarca), codigo = noD(g(cCod));
+    const marca = g(cMarca); let codigo = noD(g(cCod)), sinCod = false;
     let nombre = '', talla = '', color = '';
     const vr = g(cVar);
     if (vr) { let t = vr; if (marca && A.norm(t).startsWith(A.norm(marca))) t = t.slice(marca.length).trim(); if (codigo && t.toLowerCase().startsWith(codigo.toLowerCase())) t = t.slice(codigo.length).trim(); nombre = t }
     if (!noD(nombre)) nombre = g(cName) + (hasD(vr) ? ' (D)' : '');
+    // sin código de modelo: se agrupa por el nombre (Alteza, Capri…)
+    if (!codigo && noD(nombre)) { codigo = A.slug(noD(nombre)); sinCod = true }
     const mm = g(cMin).match(/^talla\s+(\S+)\s*(.*)$/i);
     if (mm) { talla = mm[1]; color = mm[2] } else { talla = g(cSz); color = g(cCol) }
     const d = hasD(vr) || hasD(nombre) || hasD(color) || hasD(g(cCod)) || /descontinuad/i.test(g(cEst));
     color = noD(color); talla = noD(talla).toUpperCase(); nombre = noD(nombre);
     if (!marca || !codigo) { bad.push(`${src} fila ${i + 2}`); return }
     const k = A.norm(marca) + '|' + codigo.toLowerCase();
-    const m = groups.get(k) || { vinc: {}, marca, codigo, names: {}, tallas: new Map(), colores: new Map(), gens: {}, cats: {}, fotos: [], rows: 0, dRows: 0, precio: null, precioMay: null, orden: i + 1 };
+    const m = groups.get(k) || { sinCod, vinc: {}, marca, codigo, names: {}, tallas: new Map(), colores: new Map(), gens: {}, cats: {}, fotos: [], rows: 0, dRows: 0, precio: null, precioMay: null, orden: i + 1 };
     m.rows++; if (d) m.dRows++;
     if (nombre) m.names[nombre] = (m.names[nombre] || 0) + 1;
     if (talla) { const t = m.tallas.get(talla) || { n: 0, d: 0 }; t.n++; if (d) t.d++; m.tallas.set(talla, t) }
@@ -591,6 +593,7 @@ function inventoryRows(aoa, src, head, nk) {
       tallas: sortSizes([...m.tallas.keys()]).join('-'), colores: [...m.colores.values()].map(c => ({ n: c.n, h: A.colHex(c.n) })),
       _fotos: m.fotos, _fotoC: m.fotoC || {}, _has: { genero: 1, descontinuado: 1 } };
     if (Object.keys(m.vinc).length) p.vinc = m.vinc;
+    if (m.sinCod) p.sinCodigo = true;
     const ag = A.autoGen({ nombre, tipoHoja }), sg = A.normGen(top(m.gens));
     p.genero = ag !== 'Mujer' ? ag : (sg || 'Mujer');
     p.descontinuado = m.rows > 0 && m.dRows === m.rows;
@@ -637,6 +640,7 @@ function rowsFromAoa(aoa, src) {
     // colores con (D) en la celda de colores
     const dcol = p.colores.filter(c => hasD(c.n)); if (dcol.length) { p.colores = p.colores.map(c => ({ n: noD(c.n), h: c.h })); p.descColores = [...new Set([...(p.descColores || []), ...dcol.map(c => noD(c.n))])]; p._has.descontinuado = 1; p.descontinuado ??= false; p.descTallas ??= [] }
     p._d = hasD(rawN) || hasD(rawC);
+    if (!p.codigo && p.nombre) { p.codigo = A.slug(p.nombre); p.sinCodigo = true }
     if (!p.marca || !p.codigo || !p.nombre) bad.push(`${src} fila ${i + 2}`); else rows.push(p);
   });
   // «Modelo» y «Modelo (D)» (mismo código, o mismo nombre en la misma marca) se unen en uno solo
@@ -666,7 +670,7 @@ function rowsFromAoa(aoa, src) {
   }
   return { rows: res, bad };
 }
-const sig = p => JSON.stringify([p.vinc || {}, p.genero || '', !!p.descontinuado, p.descColores || [], p.descTallas || [], p.tipoHoja || '', p.nombre, p.linea || '', p.conjunto || '', p.desc || [], p.tallas || '', (p.colores || []).map(c => [c.n, c.h]), +p.orden || 0, p.categoria || '', p.etiquetas ?? null, p.precio ?? null, p.precioMay ?? null, !!p.agotado, p.agotadoColores || [], p.agotadoTallas || [], !!p.oculto]);
+const sig = p => JSON.stringify([!!p.sinCodigo, p.vinc || {}, p.genero || '', !!p.descontinuado, p.descColores || [], p.descTallas || [], p.tipoHoja || '', p.nombre, p.linea || '', p.conjunto || '', p.desc || [], p.tallas || '', (p.colores || []).map(c => [c.n, c.h]), +p.orden || 0, p.categoria || '', p.etiquetas ?? null, p.precio ?? null, p.precioMay ?? null, !!p.agotado, p.agotadoColores || [], p.agotadoTallas || [], !!p.oculto]);
 // Une la fila de la hoja con lo guardado: las celdas vacías de las columnas opcionales conservan lo que pusiste en el panel
 const OPTF = { categoria: ['categoria'], etiquetas: ['etiquetas'], precio: ['precio'], precio_mayor: ['precioMay'], agotado: ['agotado', 'agotadoColores', 'agotadoTallas'], oculto: ['oculto'], genero: ['genero'], descontinuado: ['descontinuado', 'descColores', 'descTallas'] };
 function mergeRow(o, r) {
@@ -699,6 +703,7 @@ function diffHTML(d) {
   const qFoto = d.brands.reduce((a, b) => a + b.quitar.filter(p => p.imgs?.length).length, 0);
   return `${d.errs.map(x => `<p class="bad">${e(x)}</p>`).join('')}
   ${d.badSz?.length ? `<p class="warnbox"><b>Revisa la columna de tallas:</b> en ${plural(d.badSz.length, 'modelo', 'modelos')} hay valores que no parecen tallas (por ejemplo «${e(d.badSz[0].tallas)}» en ${e(d.badSz[0].codigo)}). No se mostrarán en el filtro de tallas. Suele pasar cuando los títulos de las columnas están corridos.</p>` : ''}
+  ${(() => { const sc = d.brands.flatMap(b => b.rows.filter(r => r.sinCodigo).map(r => b.marca)); if (!sc.length) return ''; const bs = [...new Set(sc)]; return `<p class="warnbox">${plural(sc.length, 'modelo no tiene', 'modelos no tienen')} código en tu hoja (${bs.slice(0, 6).map(e).join(', ')}${bs.length > 6 ? '…' : ''}). Los agrupé por su nombre para que no se pierdan. Si les pones código en la hoja, quedarán mejor identificados.</p>` })()}
   ${d.inv ? `<p class="okbox">Tu hoja tiene una fila por talla y color (${d.inv.toLocaleString('es')} filas). Las agrupé en <b>${d.nModels.toLocaleString('es')} modelos</b>, cada uno con sus tallas y colores. Los nombres con «(D)» se unen a su modelo y se marcan como descontinuados.</p>` : ''}
   ${d.bad.length ? `<p class="warn">${d.bad.length} filas sin marca, código o nombre se omiten (${e(d.bad.slice(0, 5).join(', '))}${d.bad.length > 5 ? '…' : ''}).</p>` : ''}
   ${d.dup.length ? `<p class="warn">Códigos repetidos (se usa la última fila): ${e(d.dup.slice(0, 8).join(', '))}</p>` : ''}

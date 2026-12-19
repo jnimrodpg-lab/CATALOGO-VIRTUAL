@@ -20,6 +20,7 @@ const colHex = n => { const k = norm(n).trim(); for (const [a, b] of Object.entr
 const SZO = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
 // Solo valores que parecen tallas (S, XL, 34, 36B, 6, ÚNICA…): así un dato mal leído de la hoja no llena los filtros de basura
 const SZ_OK = /^(XXS|XS|S|M|L|XL|XXL|XXXL|[2-6]XL|\d{1,3}(\.5)?[A-H]{0,2}|U|UNICA|ÚNICA|STD|ESTANDAR|ESTÁNDAR|TU|T\.U\.?)$/;
+const codeL = p => p.sinCodigo ? '' : String(p.codigo);
 const sizes = p => String(p.tallas || '').split(/[-–,;/ ]+/).map(s => s.trim().toUpperCase()).filter(s => SZ_OK.test(s));
 const fams = p => FAM.filter(f => (p.colores || []).some(c => f[1].test(c.n))).map(f => f[0]);
 // Categoría (tipo de prenda) automática según el nombre: gana la palabra que aparece primero
@@ -177,7 +178,7 @@ const safeHex = h => /^#[0-9a-f]{3,8}$/i.test(h || '') ? h : '';
 const imgTag = (im, alt) => im ? `<img loading="lazy" decoding="async" src="${esc(imgUrl(im.t))}" ${im.w ? `width="${+im.w}" height="${+im.h}"` : ''} alt="${esc(alt)}" onload="this.classList.add('in')">` : '';
 function card(g) {
   const multi = new Set(V.map(p => p.marca)).size > 1;
-  return `<button class="card" data-g="${esc(g.id)}"><div class="ph" style="${safeHex(g.img?.bg) ? `background:${g.img.bg}` : ''}">${g.img ? imgTag(g.img, g.title) : '<span class="noimg">Foto pendiente</span>'}<span class="tag">${g.items.length > 1 ? 'Conjunto · ' : ''}${esc(multi ? g.marca : g.cat)}</span>${g.out ? '<span class="tag out">Agotado</span>' : g.disc ? '<span class="tag out dsc">Descontinuado</span>' : ''}</div><div class="bd"><span class="cd">${g.items.map(p => esc(p.codigo)).join(' · ')}${multi && g.cat ? ' · ' + esc(g.cat) : ''}</span><h3>${g.items.map(p => esc(p.nombre)).join(' <span style="color:var(--gold)">+</span> ')}</h3>${g.items.some(p => p.tallas) ? `<span class="sz">Tallas ${[...new Set(g.items.map(p => p.tallas).filter(Boolean))].map(esc).join(' / ')}</span>` : ''}<div class="sw">${uniqC(g).map(c => `<span class="dot" title="${esc(c.n)}" style="background:${safeHex(c.h) || colHex(c.n)}"></span>`).join('')}</div>${isFinite(g.price) ? `<span class="price">${g.items.length > 1 ? 'desde ' : ''}${money(g.price)}</span>` : ''}</div></button>`;
+  return `<button class="card" data-g="${esc(g.id)}"><div class="ph" style="${safeHex(g.img?.bg) ? `background:${g.img.bg}` : ''}">${g.img ? imgTag(g.img, g.title) : '<span class="noimg">Foto pendiente</span>'}<span class="tag">${g.items.length > 1 ? 'Conjunto · ' : ''}${esc(multi ? g.marca : g.cat)}</span>${g.out ? '<span class="tag out">Agotado</span>' : g.disc ? '<span class="tag out dsc">Descontinuado</span>' : ''}</div><div class="bd"><span class="cd">${[...g.items.map(codeL).filter(Boolean), multi ? g.cat : ''].filter(Boolean).map(esc).join(' · ')}</span><h3>${g.items.map(p => esc(p.nombre)).join(' <span style="color:var(--gold)">+</span> ')}</h3>${g.items.some(p => sizes(p).length) ? `<span class="sz">Tallas ${[...new Set(g.items.map(p => sizes(p).join('-')).filter(Boolean))].map(esc).join(' / ')}</span>` : ''}<div class="sw">${uniqC(g).map(c => `<span class="dot" title="${esc(c.n)}" style="background:${safeHex(c.h) || colHex(c.n)}"></span>`).join('')}</div>${isFinite(g.price) ? `<span class="price">${g.items.length > 1 ? 'desde ' : ''}${money(g.price)}</span>` : ''}</div></button>`;
 }
 function render(keep) {
   facets(); const r = list(), n = r.reduce((a, g) => a + g.items.length, 0);
@@ -212,7 +213,7 @@ function drawP() {
  <div class="info"><span class="cd">${esc(g.marca)}${g.cat ? ' · ' + esc(g.cat) : ''}${g.items.length > 1 ? ' · Conjunto' : ''}</span>
  <div class="tagl">${[...new Set(g.items.flatMap(p => [p._cat, ...p._tags]))].map(t => `<button class="tg" data-tipo-go="${esc(t)}">${esc(t)}</button>`).join('')}</div>
  ${g.items.map((p, i) => {
-    const S = sel[p._id], sz = sizes(p); return `<section class="it2"${i ? ' style="border-top:1px solid var(--line);padding-top:18px"' : ''}><span class="cd">${esc(p.codigo)}</span><h2>${esc(p.nombre)}</h2>${p.precio ? `<p class="pprice">${money(p.precio)}${p.precioMay ? `<small>Por mayor: ${money(p.precioMay)}</small>` : ''}</p>` : ''}${p.agotado ? '<p class="outmsg">Agotado por ahora</p>' : p.descontinuado ? '<p class="outmsg dsc">Modelo descontinuado</p>' : ''}
+    const S = sel[p._id], sz = sizes(p); return `<section class="it2"${i ? ' style="border-top:1px solid var(--line);padding-top:18px"' : ''}>${codeL(p) ? `<span class="cd">${esc(codeL(p))}</span>` : ''}<h2>${esc(p.nombre)}</h2>${p.precio ? `<p class="pprice">${money(p.precio)}${p.precioMay ? `<small>Por mayor: ${money(p.precioMay)}</small>` : ''}</p>` : ''}${p.agotado ? '<p class="outmsg">Agotado por ahora</p>' : p.descontinuado ? '<p class="outmsg dsc">Modelo descontinuado</p>' : ''}
  ${p.desc.length ? `<ul>${p.desc.map(d => `<li>${esc(d)}</li>`).join('')}</ul>` : ''}
  ${p.colores.length ? `<div><p class="lbl">Color${S.c ? ': <b>' + esc(S.c) + '</b>' : ''}</p><div class="opts">${p.colores.map(c => `<button class="opt${outC(p, c.n) ? ' off' : ''}" data-k="${esc(p._id)}" data-c="${esc(c.n)}" aria-pressed="${S.c === c.n}" ${outC(p, c.n) ? 'disabled title="Agotado"' : dscC(p, c.n) ? 'title="Color descontinuado"' : ''}><span class="dot" style="background:${safeHex(c.h) || colHex(c.n)}"></span>${esc(c.n)}${dscC(p, c.n) && !p.descontinuado ? '<small class="dsct">descont.</small>' : ''}</button>`).join('')}</div></div>` : ''}
  ${sz.length ? `<div><p class="lbl">Talla</p><div class="opts">${sz.map(s => `<button class="opt${outS(p, s) ? ' off' : ''}" data-k="${esc(p._id)}" data-s="${esc(s)}" aria-pressed="${S.s === s}" ${outS(p, s) ? 'disabled title="Agotado"' : dscS(p, s) ? 'title="Talla descontinuada"' : ''}>${esc(s)}${dscS(p, s) && !p.descontinuado ? '<small class="dsct">descont.</small>' : ''}</button>`).join('')}</div></div>` : ''}
@@ -241,7 +242,7 @@ function drawCart() {
   $('#items').innerHTML = cart.length ? cart.map((i, k) => { const p = P.find(x => x._id === i.id); const im = p?.imgs?.[0]; return `<div class="it">${im ? `<img src="${esc(imgUrl(im.t))}" alt="">` : '<span class="ph0"></span>'}<div><b>${esc(i.code)} · ${esc(i.name)}</b><small>${esc(i.marca)} · ${esc(i.c || '—')} · Talla ${esc(i.s)}${i.pr ? ' · ' + money(i.pr) : ''}</small><button class="rm" data-rm="${k}">Quitar</button></div><div class="qty"><button data-cq="${k}|-1" aria-label="Menos">−</button><span>${i.n}</span><button data-cq="${k}|1" aria-label="Más">+</button></div></div>` }).join('') : '<p class="empty" style="padding:40px 0">Aún no agregas productos. Abre un modelo, elige color y talla, y agrégalo aquí.</p>';
   const by = {}; cart.forEach(i => (by[i.marca || ''] ??= []).push(i));
   const tot = cart.reduce((a, i) => a + (i.pr ? i.pr * i.n : 0), 0), sinP = cart.some(i => !i.pr);
-  const txt = cart.length ? 'Pedido\n' + Object.entries(by).map(([m, l]) => `\n${m}\n` + l.map(i => `• ${i.code} ${i.name} – ${i.c || '—'} – Talla ${i.s} – ${i.n} und.${i.pr ? ' – ' + money(i.pr * i.n) : ''}`).join('\n')).join('\n') + `\n\nTotal: ${cart.reduce((a, i) => a + i.n, 0)} prendas${tot ? ' – ' + money(tot) + (sinP ? ' (+ modelos sin precio)' : '') : ''}` : '';
+  const txt = cart.length ? 'Pedido\n' + Object.entries(by).map(([m, l]) => `\n${m}\n` + l.map(i => `• ${i.code ? i.code + ' ' : ''}${i.name} – ${i.c || '—'} – Talla ${i.s} – ${i.n} und.${i.pr ? ' – ' + money(i.pr * i.n) : ''}`).join('\n')).join('\n') + `\n\nTotal: ${cart.reduce((a, i) => a + i.n, 0)} prendas${tot ? ' – ' + money(tot) + (sinP ? ' (+ modelos sin precio)' : '') : ''}` : '';
   $('#ctot').textContent = tot ? `Total: ${money(tot)}${sinP ? ' + modelos sin precio' : ''}` : '';
   $('#sum').value = txt;
   const wa = String(C.whatsapp || '').replace(/\D/g, '');
@@ -315,7 +316,7 @@ const api = {
 };
 async function openAdmin() {
   if (!isAdmin) return;
-  ADMp ??= import('./admin.js?v=10').then(m => { m.init(api); return m }); ADM = await ADMp;
+  ADMp ??= import('./admin.js?v=11').then(m => { m.init(api); return m }); ADM = await ADMp;
   ADM.open(); if (location.hash !== '#admin') history.replaceState(null, '', '#admin');
 }
 
@@ -349,7 +350,7 @@ document.addEventListener('click', e => {
     if (sizes(p).length && !S.s) { S.m = 'Elige una talla para agregarlo.'; drawP(); return }
     if (S.c && outC(p, S.c)) { S.m = 'Ese color está agotado.'; drawP(); return }
     const f = cart.find(i => i.id === p._id && i.c === S.c && i.s === S.s);
-    if (f) f.n += S.n; else cart.push({ id: p._id, marca: p.marca, code: p.codigo, name: p.nombre, c: S.c, s: S.s || 'única', n: S.n, pr: +p.precio || 0 });
+    if (f) f.n += S.n; else cart.push({ id: p._id, marca: p.marca, code: codeL(p), name: p.nombre, c: S.c, s: S.s || 'única', n: S.n, pr: +p.precio || 0 });
     S.m = `Agregado: ${S.n} × ${p.nombre} (${S.c || '—'}, ${S.s || 'única'}).`; save(); drawCart(); drawP();
   }
   else if (D.page) { $('#dlg').close(); openBook(+D.page) }
