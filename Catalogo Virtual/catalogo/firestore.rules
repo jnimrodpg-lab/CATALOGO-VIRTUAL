@@ -16,6 +16,11 @@ service cloud.firestore {
       allow write: if esAdmin();
     }
 
+    // Ajustes del panel (enlace de la hoja, última sincronización): solo administradores.
+    match /ajustes/{doc} {
+      allow read, write: if esAdmin();
+    }
+
     // Todo lo demás queda cerrado.
     match /{document=**} {
       allow read, write: if false;

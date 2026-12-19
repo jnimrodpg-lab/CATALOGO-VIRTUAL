@@ -55,7 +55,7 @@ Guarda el archivo.
 
 1. Crea una cuenta en **https://github.com**.
 2. Pulsa **+ → New repository**. Nombre: `catalogo`. Elige **Public** o **Private** (Cloudflare funciona con ambos). Pulsa **Create repository**.
-3. Pulsa el enlace **uploading an existing file**, arrastra los 7 archivos de esta carpeta (`index.html`, `app.js`, `config.js`, `data.json`, `_headers`, `firestore.rules`, `README.md`) y pulsa **Commit changes**.
+3. Pulsa el enlace **uploading an existing file**, arrastra los 8 archivos de esta carpeta (`index.html`, `app.js`, `admin.js`, `config.js`, `data.json`, `_headers`, `firestore.rules`, `README.md`) y pulsa **Commit changes**.
 
 ## Paso 5 · Cloudflare Pages (publicar)
 
@@ -79,13 +79,29 @@ Sin esto, el botón **Ingresar** no funciona.
 
 ## Paso 7 · Primer uso
 
-1. Abre tu enlace y pulsa **Ingresar** → elige tu cuenta de Google.
-2. Aparece el botón **Administrar** → pestaña **Marcas** → **Cargar Jacky Form inicial (120 modelos)**. Se cargan los textos, tallas y colores; las fotos se suben en la pestaña **2 · Fotos**, igual que para cualquier marca.
-3. Para cada marca nueva:
-   - **Pestaña 1:** descarga la plantilla, llénala y súbela, o pega las celdas copiadas. Revisa la vista previa y pulsa **Guardar**.
-   - **Pestaña 2:** elige la marca y suelta las fotos nombradas con el código: `A-201.jpg`, y si hay más fotos, `A-201_2.jpg`.
+1. Abre tu enlace, pulsa **Ingresar** y elige tu cuenta de Google.
+2. Pulsa **Administrar**: se abre el **Panel** con 5 secciones (Inicio, Hoja de Google, Fotos, Modelos y Marcas).
+3. En **Marcas** pulsa **Cargar Jacky Form** si aún no la tienes.
 
-Los cambios se ven al instante para todos los clientes, sin volver a publicar nada.
+## Paso 8 · Vincular tu hoja de Google Sheets
+
+1. Prepara tu hoja: en el panel, sección **Hoja de Google**, usa **Descarga la plantilla** o **exporta los productos actuales**. Luego, en Google Sheets, usa **Archivo → Importar → Subir**.
+2. En Google Sheets pulsa **Compartir → Acceso general → Cualquier persona con el enlace → Lector**. Después pulsa **Copiar enlace**.
+3. En el panel, pega el enlace y pulsa **Guardar y sincronizar**. Puedes vincular varias hojas, una por línea (por ejemplo, una por marca).
+4. Verás qué modelos son **nuevos**, cuáles **cambian** y cuáles **ya no están** en la hoja. Revisa y pulsa **Aplicar cambios**.
+5. Cada vez que edites la hoja, vuelve al panel y pulsa **Sincronizar**.
+
+> Los modelos que ya no están en la hoja solo se quitan si marcas esa casilla. Las fotos se conservan siempre.
+
+## Paso 9 · Subir fotos rápido
+
+Tienes tres formas:
+
+- **Una carpeta entera** (sección **Fotos**): nombra cada foto con el código (`10370.jpg`, `10370_2.jpg`) o pon las fotos de cada modelo en una carpeta con su código (`10370/`). Si dentro hay subcarpetas con el nombre de cada marca (`Jacky Form/`, `Otra Marca/`), cada foto se asigna a su marca sola. Las fotos que no coinciden aparecen en la lista con un menú para asignarlas a mano.
+- **Modelo por modelo** (sección **Modelos**): pulsa **+ Foto**, arrastra una imagen sobre el modelo, o selecciónalo y pega con **Ctrl + V**. En el celular aparece **Cámara** para tomar la foto ahí mismo. ★ hace principal una foto y ✕ la quita.
+- **Desde la hoja**: en la columna **fotos** pega enlaces públicos (Google Drive compartido «Cualquier persona con el enlace», Dropbox o cualquier web). Al sincronizar, se importan solas a Cloudinary.
+
+Todas las fotos se reducen y convierten a WebP antes de subir (de 3–5 MB a unos 50–150 KB), así que el catálogo carga rápido en cualquier celular.
 
 ---
 
@@ -97,17 +113,41 @@ Los cambios se ven al instante para todos los clientes, sin volver a publicar na
 | codigo | ✔ | 10370 |
 | nombre | ✔ | Strapless de encaje |
 | linea | | Sensual |
+| categoria | | Brasier, Tanga, Faja… Vacía = se detecta sola por el nombre |
+| etiquetas | | Encaje; Sin aro; Algodón |
 | conjunto | | 10370 (mismo valor en las prendas que van juntas) |
 | descripcion | | Copa sin realce \| Varillas laterales (separa con `\|`) |
 | tallas | | 32-34-36-38 o S-M-L |
 | colores | | Blanco; Negro; Vino Oscuro #5c1d2a (el código de color es opcional) |
+| precio | | 59.90 |
+| precio_mayor | | 45 |
+| agotado | | `sí` (todo el modelo) · `Negro; XL` (solo esos colores o tallas) · `no` |
+| oculto | | `sí` lo esconde del catálogo sin borrarlo |
 | orden | | 1, 2, 3… |
+| fotos | | Enlaces públicos separados por espacio o «;» |
 
-Volver a subir la hoja **actualiza** los productos y **conserva sus fotos**.
+- Sincronizar la hoja **actualiza** los productos y **conserva sus fotos**.
+- Si una celda de **categoria, etiquetas, precio, precio_mayor, agotado u oculto** está vacía, se conserva lo que editaste en el panel. Si tiene datos, manda la hoja.
+
+## Categorías, etiquetas y modelos similares
+
+- Cada modelo tiene una **categoría** (tipo de prenda) y **etiquetas** (encaje, sin aro, control…). Si no las pones, se detectan solas por el nombre y la descripción. En el panel aparecen marcadas como «auto».
+- En el catálogo, los clientes filtran por **Tipo de prenda** y **Características** (todas las marcas juntas). En cada ficha ven **Modelos similares**: primero los de la misma categoría con más etiquetas, colores y tallas en común.
+- Para corregirlas: en el panel, sección **Modelos**:
+  - **Editar** en un modelo: categoría, etiquetas, precio, precio por mayor, colores o tallas agotadas, y ocultar.
+  - **Varios a la vez**: marca las casillas ☐ (o «Seleccionar todos los que se ven») y usa la barra: asignar categoría, agregar o quitar una etiqueta, poner precio, agotar, marcar disponible, ocultar o mostrar.
+  - El filtro **Categoría automática** te muestra los que aún no revisaste.
+
+## Precios y agotados
+
+- El precio aparece en la tarjeta y en la ficha (el precio por mayor, debajo). El pedido suma el total.
+- Los colores y tallas agotados se ven tachados y no se pueden elegir. Un modelo completamente agotado muestra «Agotado» y no se puede agregar.
+- La moneda es **S/** por defecto. Para cambiarla, agrega `moneda: "US$",` dentro de `config.js`.
 
 ## Cambiar algo después
 
-- **Productos y fotos:** desde **Administrar**, en el mismo sitio.
+- **Productos:** edita tu Google Sheets y pulsa **Sincronizar** en el panel.
+- **Fotos:** desde el panel, secciones **Fotos** o **Modelos**.
 - **Configuración** (WhatsApp, administradores): edita `config.js` en GitHub con el lápiz ✏️ → **Commit changes**. Cloudflare publica solo en 1–2 minutos. Si agregas un administrador, agrégalo también en las **Reglas** de Firestore.
 - **Dominio propio:** en Cloudflare Pages → tu proyecto → **Custom domains**. Luego agrégalo en Firebase (paso 6).
 
@@ -121,6 +161,10 @@ Volver a subir la hoja **actualiza** los productos y **conserva sus fotos**.
 | «Tu correo no está autorizado en las reglas» al guardar | Tu correo no está en las Reglas de Firestore (paso 1.3) |
 | «Cloudinary rechazó la foto» | Revisa el Cloud name y que el preset sea **Unsigned** |
 | Fotos HEIC del iPhone no se suben | Súbelas desde Safari, o conviértelas a JPG |
+| «No pude leer la hoja» | Comparte la hoja como «Cualquier persona con el enlace → Lector» |
+| «No pude leer los ajustes» en el panel | Pega las reglas nuevas de `firestore.rules` en Firebase |
+| Una foto de Drive no se importa | El archivo debe estar compartido con «Cualquier persona con el enlace» |
+| Un modelo no aparece en el catálogo | Revisa si está **Oculto** en el panel o con `oculto: sí` en la hoja |
 | «Demasiados productos para una sola ficha» | Una marca admite unos 1.500 productos; divídela en dos marcas |
 
 ## Archivos
@@ -129,6 +173,7 @@ Volver a subir la hoja **actualiza** los productos y **conserva sus fotos**.
 |---|---|
 | `index.html` | La página |
 | `app.js` | El funcionamiento del catálogo |
+| `admin.js` | El panel de administración (solo se carga para administradores) |
 | `config.js` | **Tus datos de conexión** (lo único que editas) |
 | `data.json` | Datos iniciales de Jacky Form (120 modelos, sin fotos) |
 | `firestore.rules` | Reglas de seguridad para pegar en Firebase |

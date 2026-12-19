@@ -104,6 +104,9 @@ header .wrap{display:flex;align-items:center;gap:12px;height:68px}
 <section class="wrap filters" id="modelos">
  <p class="lbl">Marcas</p>
  <div class="chips" id="brands"></div>
+ <p class="lbl" style="margin-top:12px">Tipo de prenda</p>
+ <div class="chips" id="tipos"></div>
+ <div id="tagsRow" hidden><p class="lbl" style="margin-top:12px">Características</p><div class="chips" id="tags"></div></div>
  <p class="lbl" style="margin-top:12px">Líneas</p>
  <div class="chips" id="cats"></div>
  <div class="frow">
@@ -113,7 +116,7 @@ header .wrap{display:flex;align-items:center;gap:12px;height:68px}
  <div class="bar">
   <div><h2 id="count">Modelos</h2><span class="note" id="dbnote"></span></div>
   <div style="display:flex;gap:8px;align-items:center"><button class="clear" id="reset" hidden>Quitar filtros</button>
-  <select id="sort" aria-label="Ordenar"><option value="cat">Orden del catálogo</option><option value="name">Nombre A–Z</option><option value="code">Código</option></select></div>
+  <select id="sort" aria-label="Ordenar"><option value="cat">Orden del catálogo</option><option value="name">Nombre A–Z</option><option value="price">Precio: menor a mayor</option><option value="code">Código</option></select></div>
  </div>
 </section>
 
@@ -132,6 +135,12 @@ header .wrap{display:flex;align-items:center;gap:12px;height:68px}
 .card .sw{display:flex;gap:4px;flex-wrap:wrap;margin-top:auto}
 .card .sw .dot{width:14px;height:14px}
 .card .sz{font-size:13px;color:var(--mute)}
+.card .price{font-weight:600;color:var(--wine);font-size:16px}
+.card .tag.out{left:auto;right:10px;background:var(--ink);color:var(--bg)}
+.opt.off{opacity:.45;text-decoration:line-through;cursor:not-allowed}
+.pprice{margin:0;font:600 26px "Cormorant Garamond",serif;color:var(--wine)}.pprice small{display:block;font:500 13px Jost,sans-serif;color:var(--mute)}
+.outmsg{margin:0;display:inline-block;background:var(--ink);color:var(--bg);font-size:13px;font-weight:600;padding:3px 10px;border-radius:999px;width:max-content}
+.tagl{display:flex;gap:6px;flex-wrap:wrap}.tg{border:1px solid var(--line);background:var(--bg);border-radius:999px;font-size:13px;padding:0 10px;min-height:32px;color:var(--mute)}.tg:hover{border-color:var(--wine);color:var(--wine)}
 .empty{grid-column:1/-1;text-align:center;padding:60px 0;color:var(--mute)}
 #more{height:1px}
 @media(max-width:520px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.card h3{font-size:18px}.card .bd{padding:10px}}
@@ -172,11 +181,12 @@ dialog::backdrop{background:rgba(30,8,15,.6)}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .msg{font-size:14px;color:var(--wine);min-height:20px;margin:0}
 .rel{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px}
-.rel button{flex:none;width:96px;border:0;background:none;padding:0;text-align:left;font-size:12px;color:var(--mute)}
+.rel b{display:block;font-weight:500;color:var(--ink)}.rel em{display:block;font-style:normal}
+.rel button{flex:none;width:110px;border:0;background:none;padding:0;text-align:left;font-size:12px;color:var(--mute)}
 .rel img,.rel .ph0{width:96px;height:120px;object-fit:cover;border-radius:10px;display:block;margin-bottom:4px;background:var(--blush)}
 @media(max-width:760px){.pd{grid-template-columns:1fr}.pd .media{position:relative}.pd .info{padding:20px}}
 </style>
-<dialog id="dlg" aria-label="Ficha del producto"><button class="x" data-close aria-label="Cerrar">×</button><div id="pd"></div></dialog>
+<dialog id="dlg" aria-label="Ficha del producto"><button class="x" data-close aria-label="Cerrar">×</button><div id="pd" class="pd"></div></dialog>
 
 <style>
 #book{max-width:100vw;width:100vw;max-height:100vh;height:100vh;border-radius:0;background:#160c10;color:#f6e9eb;display:none;flex-direction:column}
@@ -224,81 +234,13 @@ textarea{width:100%;border:1px solid var(--line);border-radius:12px;background:v
  <div id="items"></div>
  <div class="ft">
   <p class="lbl" style="margin:0">Resumen para enviar con tu pedido</p>
+  <b id="ctot"></b>
   <textarea id="sum" readonly aria-label="Resumen del pedido" style="height:110px"></textarea>
   <div class="row"><a class="btn" id="wa" hidden target="_blank" rel="noopener">Enviar por WhatsApp</a><button class="btn" id="copy">Copiar pedido</button><button class="btn ghost" id="empty">Vaciar</button></div>
   <p class="msg" id="cmsg"></p>
  </div>
 </dialog>
 
-<style>
-#admin{max-width:min(900px,96vw)}
-#admin .hd{display:flex;align-items:center;justify-content:space-between;padding:18px 24px 0}
-#admin .hd h2{font-size:32px}
-#admin .hd .x{position:static;float:none;margin:0}
-.tabs{display:flex;gap:6px;padding:14px 24px 0;border-bottom:1px solid var(--line);overflow-x:auto}
-.tabs button{border:0;background:none;min-height:44px;padding:0 14px;border-bottom:3px solid transparent;font-weight:500;color:var(--mute);flex:none}
-.tabs button[aria-selected=true]{color:var(--wine);border-color:var(--wine)}
-.pane{padding:20px 24px 28px;display:flex;flex-direction:column;gap:14px}
-.pane[hidden]{display:none}
-.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;counter-reset:s}
-.steps div{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:14px;color:var(--mute)}
-.steps b{display:block;color:var(--ink);font-weight:600;margin-bottom:2px}
-.drop{border:2px dashed var(--line);border-radius:16px;padding:26px;text-align:center;color:var(--mute);background:var(--bg)}
-.drop.over{border-color:var(--wine);color:var(--wine)}
-.drop input{display:none}
-.tbl{max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:12px}
-.tbl table{border-collapse:collapse;width:100%;font-size:13px}
-.tbl th,.tbl td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
-.tbl th{position:sticky;top:0;background:var(--card);font-weight:600}
-.okc{color:var(--ok)}.badc{color:var(--bad)}
-.prog{height:10px;border-radius:999px;background:var(--line);overflow:hidden}
-.prog i{display:block;height:100%;width:0;background:var(--wine);transition:width .2s}
-.adm-sel{height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 12px;font-size:16px}
-.chk{display:flex;gap:8px;align-items:center;font-size:14px;min-height:44px}
-.chk input{width:20px;height:20px;accent-color:var(--wine)}
-.brow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
-.danger{border-color:var(--bad);color:var(--bad);background:transparent}
-.danger.go{background:var(--bad);color:#fff}
-</style>
-<dialog id="admin" aria-label="Administrar catálogo">
- <div class="hd"><h2>Administrar catálogo</h2><button class="x" data-close aria-label="Cerrar">×</button></div>
- <div class="tabs" role="tablist">
-  <button role="tab" data-tab="t1" aria-selected="true">1 · Productos desde hoja</button>
-  <button role="tab" data-tab="t2" aria-selected="false">2 · Fotos</button>
-  <button role="tab" data-tab="t3" aria-selected="false">Marcas</button>
- </div>
-
- <div class="pane" id="t1">
-  <div class="steps">
-   <div><b>Descarga la plantilla</b>Una fila por producto. Ábrela en Excel o Google Sheets.</div>
-   <div><b>Llena los datos</b>Marca, código y nombre son obligatorios. Para un conjunto, pon el mismo valor en «conjunto».</div>
-   <div><b>Súbela o pégala</b>Sube el .xlsx / .csv, o copia las celdas y pégalas abajo.</div>
-  </div>
-  <div class="row"><button class="btn ghost" id="tplDl">Descargar plantilla .xlsx</button><button class="btn ghost" id="expDl">Exportar productos actuales</button></div>
-  <label class="drop" id="sheetDrop"><input type="file" id="sheetFile" accept=".xlsx,.xls,.csv,.tsv,.ods"><b style="color:var(--ink)">Elige o suelta tu hoja aquí</b><br>.xlsx, .xls, .csv u .ods</label>
-  <div><p class="lbl">O pega aquí las celdas copiadas de Excel / Google Sheets (con la fila de títulos)</p><textarea id="sheetPaste" style="height:90px" placeholder="marca	codigo	nombre	linea	conjunto	descripcion	tallas	colores"></textarea></div>
-  <div id="sheetPrev"></div>
- </div>
-
- <div class="pane" id="t2" hidden>
-  <div class="steps">
-   <div><b>Nombra cada foto con el código</b>10370.jpg · varias fotos: 10370_2.jpg, 10370_3.jpg</div>
-   <div><b>Elige la marca</b>Así no se cruzan códigos iguales de marcas distintas.</div>
-   <div><b>Suéltalas todas juntas</b>Se reducen y convierten a WebP antes de subir a Cloudinary: cargan rápido en cualquier celular.</div>
-  </div>
-  <div class="row"><label class="lbl" for="imgBrand" style="margin:0">Marca</label><select id="imgBrand" class="adm-sel"></select>
-   <label class="chk"><input type="checkbox" id="imgReplace">Reemplazar las fotos que ya tengan</label></div>
-  <label class="drop" id="imgDrop"><input type="file" id="imgFile" accept="image/*" multiple><b style="color:var(--ink)">Elige o suelta las fotos aquí</b><br>JPG, PNG, WebP o HEIC · puedes seleccionar cientos a la vez</label>
-  <div id="imgPrev"></div>
- </div>
-
- <div class="pane" id="t3" hidden>
-  <p class="note" style="margin:0">Las marcas se crean solas al subir productos. Aquí puedes ver cuántos productos y fotos tiene cada una, o quitar una marca completa.</p>
-  <div id="brandList"></div>
-  <div class="row" id="seedRow" hidden><button class="btn ghost" id="seedJF">Cargar Jacky Form inicial (120 modelos)</button></div>
-  <div class="brow" style="border:0"><span class="note" id="who"></span><button class="btn ghost" id="logout">Cerrar sesión</button></div>
- </div>
-</dialog>
 
 <script src="config.js"></script>
 <script type="module" src="app.js"></script>
