@@ -8,10 +8,10 @@
 <meta name="description" content="Catálogo multimarca de lencería y ropa interior 2026: busca por marca, línea, color y talla, y arma tu pedido.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Jost:ital,wght@0,300;0,400;0,500;0,600;1,300&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f8efec,#1b1114);--card:light-dark(#fffaf8,#26181c);--ink:light-dark(#2b151b,#f6e9eb);--mute:light-dark(#7a5d64,#c3a8ae);--line:light-dark(#ead7d3,#3d2a2f);--wine:light-dark(#7b1d3a,#e48aa6);--gold:light-dark(#9c7228,#dcb56c);--blush:light-dark(#f1dcd8,#33222a);--on:light-dark(#fff,#1b1114);--ok:light-dark(#2f7a4f,#7fd1a0);--bad:light-dark(#b3261e,#ff9a8f)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light;--bg:#ffffff;--card:#ffffff;--soft:#f7f3f0;--ink:#1a1a1a;--mute:#6f6b6d;--line:#ebe6e3;--wine:#1a1a1a;--rose:#c13a6b;--gold:#c13a6b;--blush:#f7f1ee;--on:#fff;--ok:#2f7a4f;--bad:#b3261e}
+
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Jost,system-ui,sans-serif;overflow-x:clip}
@@ -155,9 +155,10 @@ header .wrap{display:flex;align-items:center;gap:12px;height:68px}
 .gbar button[aria-pressed=true]{color:var(--wine);border-bottom-color:var(--wine)}
 @media(max-width:760px){header .wrap{flex-wrap:wrap;height:auto;padding-block:10px}.search{order:3;max-width:none;flex-basis:100%}.hidesm{display:none}.cartb{margin-left:auto}}
 </style>
+<div class="promo"><div class="wrap"><span>Catálogo interno 2026</span><span class="sep">·</span><span>Arma tu selección y envíala por WhatsApp</span></div></div>
 <header>
  <div class="wrap">
-  <a class="logo" href="#">Catálogo 2026<small>Multimarca · lencería y ropa interior</small></a>
+  <a class="logo" href="#">Catálogo<span>2026</span><small>Multimarca · lencería y ropa interior</small></a>
   <label class="search"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Buscar marca, modelo o código" aria-label="Buscar"></label>
   <button class="btn ghost" id="login" hidden><span class="hidesm">Ingresar</span><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></button>
   <button class="btn ghost" id="openAdmin" hidden><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="hidesm">Administrar</span></button>
@@ -196,6 +197,7 @@ header .wrap{display:flex;align-items:center;gap:12px;height:68px}
 <section class="hero">
  <div class="wrap">
   <div>
+   <p class="kicker">Colección multimarca</p>
    <h1>Catálogo <i>2026</i></h1>
    <p>Todas nuestras marcas en un solo lugar. Elige una marca, explora cada modelo con sus tallas y colores, y arma tu selección para el pedido.</p>
    <div style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn" href="#modelos">Ver modelos</a><button class="btn ghost" id="openBook" hidden>Hojear catálogo Jacky Form</button></div>
@@ -368,6 +370,119 @@ textarea{width:100%;border:1px solid var(--line);border-radius:12px;background:v
 </dialog>
 
 
+<style id="tema">
+/* ===== Tema claro, limpio y profesional ===== */
+body{font:16px/1.6 Jost,system-ui,sans-serif;background:#fff;color:var(--ink);-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:Jost,system-ui,sans-serif;letter-spacing:-.01em}
+:focus-visible{outline:2px solid var(--rose)}
+.btn{border-radius:999px;font-weight:500;letter-spacing:.02em;transition:background .2s,color .2s,border-color .2s}
+.btn:not(.ghost):hover{background:#000}
+.btn.ghost{border-color:var(--line);color:var(--ink)}.btn.ghost:hover{border-color:var(--ink)}
+.promo{background:#111;color:#f3f0ee;font-size:12px;letter-spacing:.14em;text-transform:uppercase}
+.promo .wrap{display:flex;justify-content:center;gap:10px;min-height:34px;align-items:center;text-align:center}
+.promo .sep{opacity:.5}
+@media(max-width:620px){.promo .sep,.promo span:last-child{display:none}}
+header{background:#fff;backdrop-filter:none;border-bottom:1px solid var(--line)}
+.logo{font:600 21px/1 Jost,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:var(--ink)}
+.logo span{color:var(--rose);margin-left:.4em;font-weight:500}
+.logo small{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin-top:6px}
+.search{background:var(--soft);border-color:transparent;border-radius:999px}
+.search:focus-within{background:#fff;border-color:var(--ink)}
+.cartb b{background:var(--rose)}
+.gbar{border-top:1px solid var(--line)}
+.gbar button{font:500 13px Jost,sans-serif;letter-spacing:.14em;color:#3d3a3b;padding:0 20px}
+.gbar button[aria-pressed=true],.gbar button.hov{color:var(--ink);border-bottom-color:var(--ink)}
+.gbar .gof,.gbar .gof[aria-pressed=true]{color:var(--rose);border-bottom-color:transparent}.gbar .gof[aria-pressed=true]{border-bottom-color:var(--rose)}
+.mega{box-shadow:0 30px 50px -30px rgba(0,0,0,.25)}
+.mega .mh{color:var(--ink);letter-spacing:.12em;font-size:12px}
+.mega button{font-size:14.5px;color:#454244}.mega button:hover{color:var(--rose);text-decoration:none}
+.mega .mall{color:var(--rose)}
+/* portada */
+.hero{background:linear-gradient(120deg,#f7efe9 0%,#f3e6e2 55%,#efe2dd 100%);color:var(--ink)}
+.hero .wrap{min-height:min(440px,52vh);padding-block:44px}
+.kicker{margin:0 0 10px;font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--rose);font-weight:500}
+.hero h1{font-weight:300;font-size:clamp(42px,6vw,76px);letter-spacing:-.02em}
+.hero h1 i{color:var(--rose);font-style:normal;font-weight:400}
+.hero p{color:#4d494b;font-size:17px}
+.hero .btn{background:var(--ink);color:#fff;border-color:var(--ink);padding:0 26px;min-height:48px;text-transform:uppercase;letter-spacing:.12em;font-size:13px}
+.hero .btn.ghost{background:transparent;color:var(--ink);border-color:var(--ink)}
+.stats{gap:0;margin-top:34px}
+.stats>div{padding:0 26px;border-left:1px solid rgba(0,0,0,.12)}.stats>div:first-child{padding-left:0;border-left:0}
+.stats b{font:300 36px/1 Jost,sans-serif;color:var(--ink)}
+.stats span{color:var(--mute);font-size:12px;letter-spacing:.12em;text-transform:uppercase}
+.bt{border-radius:6px;background:#e9dcd6}
+.bt span{font:500 18px/1.1 Jost,sans-serif;letter-spacing:.06em;text-transform:uppercase;background:linear-gradient(transparent,rgba(0,0,0,.55))}
+.bt span small{color:#f1e9e6;text-transform:none;letter-spacing:0}
+.bw{background:rgba(255,255,255,.75);border:1px solid rgba(0,0,0,.06);color:var(--ink);border-radius:8px;transition:background .2s,transform .2s}
+.bw:hover{background:#fff;transform:translateY(-2px)}
+.bw b{font:500 15px/1.2 Jost,sans-serif;letter-spacing:.08em;text-transform:uppercase}
+.bw small{color:var(--mute)}
+.bw.more{border-style:dashed;background:transparent}
+/* listado */
+.shop{padding-top:34px}
+.ctitle{font-weight:400;font-size:clamp(28px,3.4vw,40px)}
+.crumbs{font-size:13px}.crumbs button{text-decoration:none}.crumbs button:hover{color:var(--rose)}
+.cintro{font-size:15px}
+.shop .bar{border-top:0;padding:8px 0 14px;border-bottom:1px solid var(--line)}
+.count{font-weight:500;font-size:14px;letter-spacing:.04em}
+.bar select{border-radius:6px;font-size:14px;background:#fff}
+.fgrp summary{font-weight:500;font-size:13px;letter-spacing:.14em;text-transform:uppercase}
+.fopt{font-size:14.5px;color:#3d3a3b}
+.fopt input{accent-color:var(--ink)}
+.fopt:hover{background:var(--soft)}
+.fsz{border-radius:6px;font-weight:500}
+.fsz.on{background:var(--ink);border-color:var(--ink)}.fsz.on em{color:#cfcacb}
+.fn{background:var(--rose)}
+.achip{border-color:var(--ink);background:#fff;color:var(--ink);font-weight:500;font-size:13px}
+.clear,.fmore{color:var(--ink)}
+.grid{gap:28px 20px;grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+.card{border:0;border-radius:0;background:transparent;overflow:visible}
+.card:hover{transform:none;box-shadow:none}
+.card .ph{border-radius:4px;background:var(--soft)}
+.card .ph img{transition:opacity .35s,transform .6s ease}
+@media(hover:hover){.card:hover .ph img:not(.alt){transform:scale(1.035)}}
+.card .tag{background:#fff;color:var(--ink);font-size:10.5px;font-weight:500;letter-spacing:.1em;text-transform:uppercase;border-radius:2px;padding:4px 8px}
+.card .tag.of{background:var(--rose);color:#fff}
+.card .tag.out{background:#111;color:#fff}
+.card .bd{padding:12px 2px 0;gap:4px}
+.cd{color:var(--mute);font-size:11.5px;font-weight:500;letter-spacing:.1em;text-transform:uppercase}
+.card h3{font-size:15.5px;font-weight:500;line-height:1.35;letter-spacing:0}
+.card h3 span{color:var(--rose)!important}
+.card .sz{font-size:12.5px}
+.card .sw{margin-top:6px}
+.card .sw .dot{width:13px;height:13px}
+.card .dot.pick.on{outline-color:var(--ink)}
+.empty{font-size:15px}
+/* ficha */
+dialog{border-radius:10px}
+dialog::backdrop{background:rgba(17,17,17,.55)}
+.pd .media{background:var(--soft)}
+.it2 h2{font-weight:400}
+.opt{border-radius:6px}
+.opt[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink);color:var(--ink)}
+.ofmsg{background:var(--rose);border-radius:2px;font-size:12px;letter-spacing:.1em;text-transform:uppercase}
+.glink{color:var(--ink)}
+.rel img,.rel .ph0{border-radius:4px}
+.gt tr.mine td{background:var(--soft)}
+/* pie */
+footer{background:var(--soft);color:#4d494b;border-top:1px solid var(--line)}
+footer b{font:600 16px Jost,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:var(--ink)}
+.sugg{border-radius:10px}
+.sugg .schips .sopt{color:var(--ink);background:#fff}
+.sugg .sall{color:var(--rose)}
+.card .tag.of{top:auto;bottom:10px;left:10px;right:auto}
+.ofmsg{align-self:flex-start}
+dialog .x,dialog [data-close]{outline-color:var(--ink)}
+@media(max-width:760px){
+ .logo{font-size:16px;letter-spacing:.14em}.logo small{display:none}
+ header .wrap{gap:8px}
+ .hero .wrap{padding-block:28px;min-height:0}
+ .hero h1{font-size:40px}
+ .stats>div{padding:0 16px}.stats b{font-size:28px}
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 12px}
+ .card h3{font-size:14px}
+}
+</style>
 <script src="config.js"></script>
 <script type="module" src="app.js"></script>
 </body>

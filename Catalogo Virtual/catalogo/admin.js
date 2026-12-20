@@ -1315,4 +1315,29 @@ const CSS = `#panel{position:fixed;inset:0;z-index:50;background:var(--bg);displ
   #panel .grid2{grid-template-columns:1fr}#panel .drawer{width:100vw;border-left:0}
 }
 
+
+/* ===== tema claro del panel ===== */
+#panel{background:#f6f4f2;font-family:Jost,system-ui,sans-serif}
+#panel .pt,#panel .kpis b,#panel .brandp b,#panel .hello,#panel .dtl b{font-family:Jost,system-ui,sans-serif!important;letter-spacing:-.01em}
+#panel .pnav{background:#fff;color:#3d3a3b;border-right:1px solid var(--line)}
+#panel .brandp b{color:var(--ink)!important;font-weight:600!important;font-size:20px!important;letter-spacing:.16em!important;text-transform:uppercase}
+#panel .brandp span{color:var(--mute)!important;letter-spacing:.08em}
+#panel .pnav [data-tab]:hover{background:var(--soft)}
+#panel .pnav [data-tab][aria-current=page]{background:var(--ink);color:#fff}
+#panel .nb{background:var(--rose);color:#fff}
+#panel .pnav [data-tab][aria-current=page] .nb{background:#fff;color:var(--ink)}
+#panel .sfoot .btn{color:var(--ink)!important;border-color:var(--line)!important}#panel .who{color:var(--mute)!important}
+#panel .pt{color:var(--ink)!important;font-weight:500!important}
+#panel .card,#panel .kpis div,#panel .step,#panel .mcard,#panel .task{border-radius:10px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+#panel .kpis b{font-weight:300!important;color:var(--ink)}
+#panel .step em{background:var(--soft);color:var(--ink)}
+#panel .lnk,#panel .lnkb,#panel .catok,#panel .qm .cl{color:var(--rose)}
+#panel .btn{border-radius:999px}
+#panel textarea,#panel .inp,#panel .sel{background:#fff;border-radius:8px}
+#panel .task.first{border-left-color:var(--rose)}
+#panel .fchip[aria-pressed=true],#panel .cchip[aria-pressed=true]{background:var(--ink);border-color:var(--ink)}
+#panel .tchip[aria-pressed=true]{background:#fbeef3;border-color:var(--rose);color:var(--rose)}
+#panel .prog i,#panel .bar i{background:var(--rose)}
+#panel .mcard.act{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+@media(max-width:860px){#panel .pnav{border-right:0;border-top:1px solid var(--line)}}
 `;
