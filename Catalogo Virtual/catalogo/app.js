@@ -57,7 +57,9 @@ const save = () => { try { localStorage.setItem('jf-cart', JSON.stringify(cart))
 
 // ---------- datos ----------
 function setProducts(list) {
-  ALL = list.map(p => ({ ...p, _id: docId(p.marca, p.codigo), colores: p.colores || [], desc: p.desc || [], imgs: (p.imgs || []).filter(i => imgUrl(i.t)) }));
+  const FERR = /#(REF!|N\/A|VALUE!|DIV\/0!|NAME\?|ERROR!|NUM!|NULL!|SPILL!|CALC!)/gi;
+  const fix = p => { if (!FERR.test(p.nombre || '')) return p; FERR.lastIndex = 0; const n = String(p.nombre).replace(FERR, '').trim(); return { ...p, nombre: n || `${autoCat({ nombre: '', tipoHoja: p.tipoHoja })} ${p.sinCodigo ? '' : p.codigo}`.trim() } };
+  ALL = list.map(fix).map(p => ({ ...p, _id: docId(p.marca, p.codigo), colores: p.colores || [], desc: p.desc || [], imgs: (p.imgs || []).filter(i => imgUrl(i.t)) }));
   for (const p of ALL) { p._cat = catOf(p); p._tags = tagsOf(p); p._gen = genOf(p) }
   const bo = Object.fromEntries(Object.values(BR).map(b => [b.nombre, b.orden ?? 999]));
   ALL.sort((a, b) => (bo[a.marca] ?? 999) - (bo[b.marca] ?? 999) || a.marca.localeCompare(b.marca, 'es') || (a.orden ?? 1e9) - (b.orden ?? 1e9) || String(a.codigo).localeCompare(String(b.codigo)));
@@ -322,7 +324,7 @@ const api = {
 };
 async function openAdmin() {
   if (!isAdmin) return;
-  ADMp ??= import('./admin.js?v=13').then(m => { m.init(api); return m }); ADM = await ADMp;
+  ADMp ??= import('./admin.js?v=15').then(m => { m.init(api); return m }); ADM = await ADMp;
   ADM.open(); if (location.hash !== '#admin') history.replaceState(null, '', '#admin');
 }
 

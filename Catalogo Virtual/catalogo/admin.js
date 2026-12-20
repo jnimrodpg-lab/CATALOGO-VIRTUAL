@@ -380,6 +380,12 @@ function vHoja() {
     <div class="row"><button class="btn" data-act="sync" ${sheets.length ? '' : 'disabled'}>Leer hoja y ver cambios</button><label class="up ghostb">o sube un archivo .xlsx / .csv<input type="file" id="sheetFile" accept=".xlsx,.xls,.csv,.tsv,.ods"></label></div>
     <div id="diff">${S.diff ? diffHTML(S.diff) : ''}</div>
   </div>
+  <details class="card fresh"><summary><b>🔄 Volver a cargar desde cero</b> <span class="note">· borra lo anterior y deja solo lo que hay en la hoja</span></summary>
+    <p class="note">Úsalo cuando la información anterior esté mal (por ejemplo, modelos duplicados o datos de una hoja vieja). Se borran <b>todas</b> las marcas y modelos que no estén en tu hoja, y lo que hayas editado a mano en los modelos (categorías, etiquetas, ofertas). Se conservan los textos y guías de tallas de cada marca. Antes verás el resumen y tendrás que confirmarlo.</p>
+    <label class="lbl" for="freshUrls">Enlaces de la hoja (puedes cambiarlos aquí)</label>
+    <textarea id="freshUrls" rows="2">${e(sheets.join('\n'))}</textarea>
+    <div class="row"><button class="btn dangerb" data-act="freshRead">Leer la hoja para empezar de cero</button></div>
+  </details>
   <details class="card"><summary><b>Columnas de la hoja</b></summary>
     <table class="tbl"><tr><th>Columna</th><th>Ejemplo</th></tr>
     <tr><td><b>marca</b> *</td><td>Jacky Form</td></tr><tr><td><b>codigo</b> *</td><td>10370</td></tr><tr><td><b>nombre</b> *</td><td>Strapless de encaje</td></tr>
@@ -560,6 +566,10 @@ const SIZE_RX = /^(xxs|xs|s|m|l|xl|xxl|xxxl|[2-5]xl|\d{1,3}[a-h]?|u|unica|única
 const SZ_ORDER = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '2XL', 'XXXL', '3XL', '4XL', '5XL'];
 const sortSizes = a => [...a].sort((x, y) => { const nx = parseFloat(x), ny = parseFloat(y); if (!isNaN(nx) && !isNaN(ny)) return nx - ny || x.localeCompare(y); if (!isNaN(nx)) return 1; if (!isNaN(ny)) return -1; const ix = SZ_ORDER.indexOf(x), iy = SZ_ORDER.indexOf(y); return (ix < 0 ? 99 : ix) - (iy < 0 ? 99 : iy) || x.localeCompare(y) });
 const isImgUrl = u => /^https:\/\//i.test(u) && (/drive\.google\.com\/(file\/d\/|open\?id=|uc\?)/i.test(u) || /\.(jpe?g|png|webp|avif|gif)(\?|$)/i.test(u) || /res\.cloudinary\.com|dropbox\.com/i.test(u));
+// Errores de fórmula de Google Sheets (#REF!, #N/A…): se tratan como celda vacía
+const ERR_RX = /#(REF!|N\/A|VALUE!|DIV\/0!|NAME\?|ERROR!|NUM!|NULL!|SPILL!|CALC!)/gi;
+let ERRS = [];
+const cell = (v, where) => { const t = String(v ?? '').trim(); if (!ERR_RX.test(t)) return t; ERR_RX.lastIndex = 0; if (where) ERRS.push(where); return t.replace(ERR_RX, '').replace(/\s+/g, ' ').trim() };
 const flatK = v => A.norm(v).replace(/[^a-z0-9]+/g, '');
 const GENERIC_COLOR = /^(color|colores|varios|surtido|unico|único|-|n\/a)$/i;
 // Hoja de inventario: una fila por talla y color (columnas tipo Sku, Variante, «Talla S Negro»). Se agrupa por marca + código.
@@ -575,7 +585,7 @@ function inventoryRows(aoa, src, head, nk) {
   const cName = cSz > 0 ? cSz - 1 : col('nombre'), cCol = cSz >= 0 ? cSz + 1 : col('color');
   const groups = new Map(), bad = [];
   body.forEach((r, i) => {
-    const g = j => j < 0 ? '' : String(r[j] ?? '').trim();
+    const g = j => j < 0 ? '' : cell(r[j], `${String(r[cMarca] ?? '').trim()} ${String(r[cCod] ?? '').trim()}`.trim() || `fila ${i + 2}`);
     const marca = g(cMarca); let codigo = noD(g(cCod)), sinCod = false;
     let nombre = '', talla = '', color = '';
     const vr = g(cVar);
@@ -635,7 +645,7 @@ function rowsFromAoa(aoa, src) {
   if (miss.length) return { err: `${src}: faltan las columnas ${miss.join(', ')}.` };
   const rows = [], bad = [];
   aoa.slice(1).forEach((r, i) => {
-    const g = k => idx[k] === undefined ? '' : String(r[idx[k]] ?? '').trim();
+    const g = k => idx[k] === undefined ? '' : cell(r[idx[k]], `${String(r[idx.marca] ?? '').trim()} ${String(r[idx.codigo] ?? '').trim()}`.trim() || `fila ${i + 2}`);
     const rawN = g('nombre'), rawC = g('codigo');
     const p = {
       marca: g('marca'), codigo: noD(rawC), nombre: noD(rawN), linea: g('linea'), conjunto: g('conjunto'),
@@ -721,7 +731,9 @@ function diffHTML(d) {
   const list = (arr, f) => arr.length ? `<p class="note">${arr.slice(0, 40).map(f).join(', ')}${arr.length > 40 ? '…' : ''}</p>` : '';
   const nothing = !tot('nuevos') && !tot('cambios') && !tot('fotos') && !(d.prune && tot('quitar'));
   const qFoto = d.brands.reduce((a, b) => a + b.quitar.filter(p => p.imgs?.length).length, 0);
+  if (d.fresh) return freshHTML(d);
   return `${d.errs.map(x => `<p class="bad">${e(x)}</p>`).join('')}
+  ${d.ferr?.length ? `<p class="warnbox"><b>Tu hoja tiene errores de fórmula (#REF!, #N/A…)</b> en ${plural(d.ferr.length, 'modelo', 'modelos')}: ${d.ferr.slice(0, 8).map(e).join(', ')}${d.ferr.length > 8 ? '…' : ''}. Esas celdas se toman como vacías (si falta el nombre, uso el tipo de prenda y el código). Para que salga bien el nombre, corrige la fórmula en tu hoja: suele pasar cuando se borra una columna o una pestaña de la que dependía.</p>` : ''}
   ${d.badSz?.length ? `<p class="warnbox"><b>Revisa la columna de tallas:</b> en ${plural(d.badSz.length, 'modelo', 'modelos')} hay valores que no parecen tallas (por ejemplo «${e(d.badSz[0].tallas)}» en ${e(d.badSz[0].codigo)}). No se mostrarán en el filtro de tallas. Suele pasar cuando los títulos de las columnas están corridos.</p>` : ''}
   ${(() => { const sc = d.brands.flatMap(b => b.rows.filter(r => r.sinCodigo).map(r => b.marca)); if (!sc.length) return ''; const bs = [...new Set(sc)]; return `<p class="warnbox">${plural(sc.length, 'modelo no tiene', 'modelos no tienen')} código en tu hoja (${bs.slice(0, 6).map(e).join(', ')}${bs.length > 6 ? '…' : ''}). Los agrupé por su nombre para que no se pierdan. Si les pones código en la hoja, quedarán mejor identificados.</p>` })()}
   ${d.inv ? `<p class="okbox">Tu hoja tiene una fila por talla y color (${d.inv.toLocaleString('es')} filas). Las agrupé en <b>${d.nModels.toLocaleString('es')} modelos</b>, cada uno con sus tallas y colores. Los nombres con «(D)» se unen a su modelo y se marcan como descontinuados.</p>` : ''}
@@ -738,7 +750,7 @@ function diffHTML(d) {
 }
 async function runSync(fromFile) {
   const out = $('#diff'); if (out) out.innerHTML = '<p class="note">Leyendo…</p>';
-  const rows = [], bad = [], errs = []; let inv = 0;
+  const rows = [], bad = [], errs = []; let inv = 0; ERRS = [];
   try {
     if (fromFile) {
       let aoa; if (/\.(csv|tsv|txt)$/i.test(fromFile.name)) aoa = parseText(await fromFile.text());
@@ -751,8 +763,60 @@ async function runSync(fromFile) {
       }
     }
   } catch (err) { errs.push(err.message) }
-  S.diff = computeDiff(rows, bad, errs); S.diff.fromFile = !!fromFile; S.diff.inv = inv; S.diff.nModels = rows.length;
+  S.diff = computeDiff(rows, bad, errs); S.diff.fromFile = !!fromFile; S.diff.ferr = [...new Set(ERRS)]; S.diff.inv = inv; S.diff.nModels = rows.length;
   if (S.tab !== 'hoja') { S.tab = 'hoja'; refresh() } else $('#diff').innerHTML = diffHTML(S.diff);
+}
+// ---------- volver a cargar desde cero ----------
+function freshHTML(d) {
+  const rowsN = d.brands.reduce((a, b) => a + b.rows.length, 0), inSheet = new Set(d.brands.map(b => b.marca));
+  const goneB = brands().filter(b => !inSheet.has(b)), now = A.ALL.length;
+  const goneM = A.ALL.filter(p => !inSheet.has(p.marca) || !d.brands.find(b => b.marca === p.marca).rows.some(r => String(r.codigo) === String(p.codigo))).length;
+  const withPh = A.ALL.filter(p => p.imgs?.length && inSheet.has(p.marca) && d.brands.find(b => b.marca === p.marca).rows.some(r => String(r.codigo) === String(p.codigo))).length;
+  return `${d.errs.map(x => `<p class="bad">${e(x)}</p>`).join('')}
+  ${d.ferr?.length ? `<p class="warnbox">Tu hoja tiene errores de fórmula (#REF!…) en ${plural(d.ferr.length, 'modelo', 'modelos')}: ${d.ferr.slice(0, 8).map(e).join(', ')}${d.ferr.length > 8 ? '…' : ''}.</p>` : ''}
+  <div class="freshbox">
+    <h4>Así quedará el catálogo</h4>
+    <ul class="fsum">
+      <li><b>${plural(inSheet.size, 'marca', 'marcas')}</b> y <b>${plural(rowsN, 'modelo', 'modelos')}</b>, tal como están en tu hoja${d.inv ? ` (${d.inv.toLocaleString('es')} filas agrupadas por modelo)` : ''}.</li>
+      <li>Se borran <b>${plural(goneM, 'modelo', 'modelos')}</b> de los ${now.toLocaleString('es')} actuales${goneB.length ? ` y ${plural(goneB.length, 'marca completa', 'marcas completas')}: ${goneB.slice(0, 8).map(e).join(', ')}${goneB.length > 8 ? '…' : ''}` : ''}.</li>
+      <li>Se pierden las categorías, etiquetas y ofertas que editaste a mano en los modelos (si tu hoja las trae, se toman de la hoja). Los textos y guías de tallas de las marcas se conservan.</li>
+    </ul>
+    <label class="chk"><input type="checkbox" id="fKeepPh" checked>Conservar las fotos de los ${plural(withPh, 'modelo', 'modelos')} que siguen en la hoja</label>
+    <label class="chk"><input type="checkbox" id="fBackup" checked>Descargar antes una copia de seguridad (.json) de todo lo actual</label>
+    ${d.brands.some(b => b.fotos.length) ? `<label class="chk"><input type="checkbox" id="fFotos">Importar también las fotos de los enlaces de la hoja</label>` : ''}
+    <label class="lbl" for="fConfirm">Para confirmar escribe <b>BORRAR</b></label>
+    <div class="row"><input class="inp" id="fConfirm" autocomplete="off" placeholder="BORRAR" style="max-width:200px"><button class="btn dangerb" data-act="freshGo" disabled>Borrar y cargar desde cero</button><button class="lnkb" data-act="freshCancel">Cancelar</button></div>
+    <p class="note" id="fMsg"></p><div class="prog" id="fProg" hidden><i></i></div>
+  </div>`;
+}
+async function freshRead() {
+  const urls = $('#freshUrls').value.split(/\s+/).map(s => s.trim()).filter(Boolean);
+  if (!urls.length) return toast('Pega el enlace de tu hoja', true);
+  const badU = urls.filter(u => !sheetUrls(u).length); if (badU.length) return toast('Este enlace no es de Google Sheets: ' + badU[0], true);
+  try { await A.setAjustes({ sheets: urls }); S.aj.sheets = urls } catch (err) { return toast(A.errMsg(err), true) }
+  await runSync(); if (S.diff) { S.diff.fresh = true; $('#diff').innerHTML = diffHTML(S.diff); $('#diff').scrollIntoView({ behavior: 'smooth', block: 'start' }) }
+}
+async function freshGo() {
+  const d = S.diff; if (!d?.fresh || $('#fConfirm').value.trim().toUpperCase() !== 'BORRAR') return;
+  const keep = $('#fKeepPh').checked, backup = $('#fBackup').checked, fotosOn = !!$('#fFotos')?.checked;
+  const msg = $('#fMsg'), btn = root.querySelector('[data-act=freshGo]'); btn.disabled = true; setSave('saving');
+  if (backup) { const data = Object.fromEntries(Object.entries(A.BR).map(([k, v]) => [k, v])); const blob = new Blob([JSON.stringify({ fecha: new Date().toISOString(), marcas: data }, null, 1)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `copia-catalogo-${new Date().toISOString().slice(0, 10)}.json`; document.body.append(a); a.click(); a.remove() }
+  const errs = [], inSheet = new Set(d.brands.map(b => b.marca));
+  for (const b of brands().filter(b => !inSheet.has(b))) { msg.textContent = `Borrando ${b}…`; try { await A.deleteBrand(b) } catch (err) { errs.push(`${b}: ${A.errMsg(err)}`) } }
+  const order = [...inSheet].sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' }));
+  for (const b of d.brands) {
+    msg.textContent = `Cargando ${b.marca}…`;
+    const old = new Map(prodsOf(b.marca).map(p => [String(p.codigo), p]));
+    const list = b.rows.map(r => { const p = mergeRow(undefined, r); const o = old.get(String(r.codigo)); if (keep && o?.imgs?.length) p.imgs = o.imgs; return p });
+    try { await A.saveBrand(b.marca, list, { orden: order.indexOf(b.marca) + 1 }) } catch (err) { errs.push(`${b.marca}: ${A.errMsg(err)}`) }
+  }
+  if (fotosOn) { const fotos = d.brands.flatMap(b => b.fotos.map(([c, u, col]) => [b.marca, c, u, col])); const pr = $('#fProg'); pr.hidden = false;
+    const fe = await pool(fotos, 4, async ([marca, c, u, col]) => { const im = await importRemote(u); queueImg(marca, c, { ...im, src: u, ...(col ? { c: col } : {}) }, false) }, (n, t) => { pr.firstChild.style.width = (n / t * 100) + '%'; msg.textContent = `Importando fotos ${n} de ${t}…` });
+    await flushImgs(); if (fe.length) errs.push(`${fe.length} fotos no se pudieron importar`) }
+  try { await A.setAjustes({ lastSync: Date.now() }); S.aj.lastSync = Date.now() } catch (err) { }
+  setSave(errs.length ? 'err' : 'ok'); S.diff = null;
+  msg.innerHTML = errs.length ? `<span class="bad">${e(errs.join(' · '))}</span>` : '';
+  if (!errs.length) { $('#diff').innerHTML = `<p class="ok">✓ Catálogo cargado desde cero: ${plural(d.brands.length, 'marca', 'marcas')} y ${plural(d.brands.reduce((a, b) => a + b.rows.length, 0), 'modelo', 'modelos')}.</p>`; toast('Listo: el catálogo quedó igual que tu hoja') }
 }
 async function applyDiff() {
   const d = S.diff; if (!d) return; d.prune = !!$('#dPrune')?.checked; d.fotosOn = !!$('#dFotos')?.checked;
@@ -1004,6 +1068,9 @@ function bind() {
     else if (D.driveImp) driveImport(D.driveImp);
     else if (D.act === 'hideDsc') { const by = {}; A.ALL.filter(p => p.descontinuado && !p.oculto).forEach(p => (by[p.marca] ??= []).push(String(p.codigo))); const before = Object.entries(by).map(([b, cs]) => [b, prodsOf(b).filter(p => cs.includes(String(p.codigo))).map(p => JSON.parse(JSON.stringify(p)))]); const n = Object.values(by).flat().length; Promise.all(Object.entries(by).map(([b, cs]) => mutate(b, ps => ps.map(p => cs.includes(String(p.codigo)) ? { ...p, oculto: true } : p)))).then(() => { refresh(); toast(`${plural(n, 'modelo ocultado', 'modelos ocultados')}`, false, () => Promise.all(before.map(([b, l]) => restore(b, l))).then(refresh)) }).catch(err => toast(A.errMsg(err), true)) }
     else if (D.act === 'apply') applyDiff();
+    else if (D.act === 'freshRead') freshRead();
+    else if (D.act === 'freshGo') freshGo();
+    else if (D.act === 'freshCancel') { S.diff = null; $('#diff').innerHTML = '' }
     else if (D.act === 'tpl') xlsxSave('plantilla-catalogo.xlsx', TPL);
     else if (D.act === 'exp') xlsxSave('productos-catalogo.xlsx', toAoa(A.ALL));
     else if (D.act === 'seed') { t.disabled = true; try { await mutate('Jacky Form', () => A.SEED.filter(p => p.marca === 'Jacky Form').map(({ marca, ...p }) => p)); toast('Jacky Form cargada') } catch (err) { t.disabled = false; toast(A.errMsg(err), true) } }
@@ -1022,6 +1089,7 @@ function bind() {
     }
   });
   root.addEventListener('submit', ev => { if (ev.target.id === 'nmForm') { ev.preventDefault(); createModel() } });
+  root.addEventListener('input', ev => { if (ev.target.id === 'fConfirm') { const b = root.querySelector('[data-act=freshGo]'); if (b) b.disabled = ev.target.value.trim().toUpperCase() !== 'BORRAR' } });
   root.addEventListener('input', ev => { const f = ev.target.dataset?.f; if (f && ev.target.closest('#drawer')) queueField(f, ev.target.value) });
   root.addEventListener('focusout', ev => { if (ev.target.dataset?.f) flushFields() });
   root.addEventListener('change', async ev => { const t = ev.target; if (!t.dataset?.bguia || !t.files?.[0]) return; const b = t.dataset.bguia, cur = A.BR[A.slug(b)]; if (!cur) return; setSave('saving');
@@ -1123,6 +1191,10 @@ const CSS = `#panel{position:fixed;inset:0;z-index:50;background:var(--bg);displ
 #panel .pill.ofp{background:#c2410c22;color:#c2410c}
 #panel .bguia{display:flex;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap}
 #panel .bguia img{height:48px;border-radius:6px;border:1px solid var(--line)}
+#panel .fresh summary{cursor:pointer;list-style:none}
+#panel .freshbox{border:2px solid #b42318;border-radius:14px;padding:14px 16px;margin-top:12px;background:color-mix(in srgb,#b42318 7%,var(--card))}
+#panel .freshbox h4{margin:0 0 6px}
+#panel .fsum{margin:0 0 10px;padding-left:20px}#panel .fsum li{margin:4px 0}
 #panel .pill.dscp{background:#8a6d3b22;color:#8a6d3b}#panel .genl{color:var(--mute)}
 #panel .chk{display:flex;gap:8px;align-items:center;font-size:14px;min-height:44px}#panel .chk input{width:20px;height:20px;accent-color:var(--wine)}
 #panel .ol{margin:0;padding-left:20px;color:var(--mute);font-size:15px}

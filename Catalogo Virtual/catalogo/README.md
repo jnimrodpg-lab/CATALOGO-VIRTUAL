@@ -172,6 +172,14 @@ Las fotos que subes (caminos A y modelo por modelo) se reducen a WebP antes de s
 - **Guía de tallas:** en cada ficha, junto a «Talla», hay un enlace a una tabla de medidas según el tipo de prenda y el público, con las tallas del modelo resaltadas. Si una marca tiene su propia tabla, súbela como foto en **Panel → Marcas**.
 - **Precios:** el catálogo es de uso interno y no muestra precios. Si algún día los quieres, agrega `precios: true,` en `config.js`.
 
+## Volver a cargar desde cero
+
+En **Panel → Hoja de Google → 🔄 Volver a cargar desde cero** puedes vaciar el catálogo y dejar solo lo que hay en tu hoja (útil si quedaron datos viejos o duplicados):
+1. Revisa o cambia el enlace y pulsa **Leer la hoja para empezar de cero**.
+2. Verás cuántas marcas y modelos quedarán y cuántos se borrarán.
+3. Elige si **conservas las fotos** de los modelos que siguen en la hoja (recomendado) y si descargas una **copia de seguridad**.
+4. Escribe **BORRAR** y confirma. Los textos y guías de tallas de las marcas se conservan.
+
 ## Cómo navegan tus clientes
 
 - **Menú desplegable:** al pasar el cursor por Mujer, Varón, Niñas o Niños (o tocarlo en el celular) se abre un menú con los tipos de prenda agrupados (Brasieres, Calzones, Fajas y bodies, Ropa y más), las características más comunes y las marcas. Se arma solo con tus modelos.
