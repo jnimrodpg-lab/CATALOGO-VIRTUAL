@@ -21,6 +21,12 @@ service cloud.firestore {
       allow read, write: if esAdmin();
     }
 
+    // Estado público de la web (temporada Año Nuevo, etc.): todos pueden ver, solo los administradores cambian.
+    match /publico/{doc} {
+      allow read: if true;
+      allow write: if esAdmin();
+    }
+
     // Todo lo demás queda cerrado.
     match /{document=**} {
       allow read, write: if false;

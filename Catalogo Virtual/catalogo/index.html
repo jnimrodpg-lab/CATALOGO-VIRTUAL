@@ -167,6 +167,7 @@ header .wrap{display:flex;align-items:center;gap:12px;height:68px}
  <nav class="gbar" id="gbar" aria-label="Público" hidden><div class="wrap"></div></nav>
  <div class="mega" id="mega" hidden></div>
 </header>
+<div class="tband" id="tband" hidden></div>
 
 <style>
 .hero{background:var(--wine);color:#fff;overflow:hidden}
@@ -473,6 +474,15 @@ footer b{font:600 16px Jost,sans-serif;letter-spacing:.16em;text-transform:upper
 .card .tag.of{top:auto;bottom:10px;left:10px;right:auto}
 .ofmsg{align-self:flex-start}
 dialog .x,dialog [data-close]{outline-color:var(--ink)}
+.gbar .gtp{color:#8a6500}.gbar .gtp[aria-pressed=true]{color:#8a6500;border-bottom-color:#f2c230}
+.tband{background:linear-gradient(90deg,#fff6cf,#ffe680 50%,#fff2b8);border-bottom:1px solid #f0d77a;color:#3a2f00}
+.tband .wrap{display:flex;align-items:center;justify-content:center;gap:12px;min-height:48px;flex-wrap:wrap;text-align:center;padding-block:6px}
+.tband b{font-weight:600;letter-spacing:.14em;text-transform:uppercase;font-size:13px}
+.tband .tsp{color:#c99700;font-size:18px}
+.tband .tsub{font-size:14px;color:#5c4a00}
+.tband button{border:1px solid #3a2f00;background:#3a2f00;color:#fff8d6;border-radius:999px;padding:0 16px;min-height:34px;font:500 13px Jost,sans-serif;letter-spacing:.06em}
+.tband button:hover{background:#000}
+@media(max-width:760px){.tband .tsub{display:none}}
 @media(max-width:760px){
  .logo{font-size:16px;letter-spacing:.14em}.logo small{display:none}
  header .wrap{gap:8px}

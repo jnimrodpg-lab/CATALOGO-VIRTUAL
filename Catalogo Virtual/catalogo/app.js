@@ -14,8 +14,8 @@ const CONFIG_OK = filled(C.firebase);
 const CLD_OK = C.cloudinary && filled({ a: C.cloudinary.cloudName, b: C.cloudinary.uploadPreset });
 const ADMINS = (C.admins || []).map(e => String(e).trim().toLowerCase());
 
-const FAM = [['Blanco', /^blanco|perla|marfil|crudo/i, '#f7f5f2'], ['Negro', /^negro/i, '#111'], ['Arena y nude', /arena|beige|nude|piel|melón|camel|champ/i, '#ecd2b4'], ['Vino', /^vino|conche|guinda|burdeo/i, '#6d1f2e'], ['Rosa', /rosa|rosado|azalea|fucsia/i, '#ecb3c8'], ['Rojo y coral', /rojo|coral|naranja/i, '#d83a3a'], ['Azul y celeste', /azul|celeste|turquesa|marino/i, '#3d5d9a'], ['Verde', /verde|v\. ?pino|esmeralda|aqua|pera|menta/i, '#2f6b5c'], ['Marrón', /mocca|cocoa|marr|chocolate|café/i, '#7b5444'], ['Gris y melange', /plomo|melange|gris/i, '#a9a8a6'], ['Lila', /lila|morado|lavanda|violeta/i, '#9b7fc4']];
-const NAMED = { blanco: '#f4f2ef', negro: '#111111', arena: '#f1dcc0', beige: '#dcb99d', nude: '#e7c3a8', piel: '#e9c4a6', 'vino oscuro': '#5c1d2a', vino: '#6d1f2e', rojo: '#d32f2f', 'palo rosa': '#e6b3c3', rosado: '#f2b8cf', rosa: '#f0a6c0', 'azul marino': '#1f2f55', azul: '#2f56a6', celeste: '#9ccbe8', verde: '#2f7a5c', 'v. pino': '#1f4d45', 'verde pino': '#1f4d45', mocca: '#8a6a58', cocoa: '#6b4a3a', plomo: '#8d8d8d', gris: '#9a9a9a', melange: '#bdbcb8', perla: '#f2ece2', lila: '#b89ad8', morado: '#6b3d9a', coral: '#f07a63', 'pasión coral': '#ef6f5e', turquesa: '#33b5b0', fucsia: '#d6247a', naranja: '#f08a2b', amarillo: '#f3cf3f', dorado: '#c9a14a', melón: '#f6b48a' };
+const FAM = [['Blanco', /^blanco|perla|marfil|crudo/i, '#f7f5f2'], ['Negro', /^negro/i, '#111'], ['Arena y nude', /arena|beige|nude|piel|melón|camel|champ/i, '#ecd2b4'], ['Vino', /^vino|conche|guinda|burdeo/i, '#6d1f2e'], ['Rosa', /rosa|rosado|azalea|fucsia/i, '#ecb3c8'], ['Rojo y coral', /rojo|coral|naranja/i, '#d83a3a'], ['Azul y celeste', /azul|celeste|turquesa|marino/i, '#3d5d9a'], ['Verde', /verde|v\. ?pino|esmeralda|aqua|pera|menta/i, '#2f6b5c'], ['Marrón', /mocca|cocoa|marr|chocolate|café/i, '#7b5444'], ['Gris y melange', /plomo|melange|gris/i, '#a9a8a6'], ['Lila', /lila|morado|lavanda|violeta/i, '#9b7fc4'], ['Amarillo', /amarill|mostaza|dorado|limón|limon|canario|oro\b/i, '#f2c230']];
+const NAMED = { blanco: '#f4f2ef', negro: '#111111', arena: '#f1dcc0', beige: '#dcb99d', nude: '#e7c3a8', piel: '#e9c4a6', 'vino oscuro': '#5c1d2a', vino: '#6d1f2e', rojo: '#d32f2f', 'palo rosa': '#e6b3c3', rosado: '#f2b8cf', rosa: '#f0a6c0', 'azul marino': '#1f2f55', azul: '#2f56a6', celeste: '#9ccbe8', verde: '#2f7a5c', 'v. pino': '#1f4d45', 'verde pino': '#1f4d45', mocca: '#8a6a58', cocoa: '#6b4a3a', plomo: '#8d8d8d', gris: '#9a9a9a', melange: '#bdbcb8', perla: '#f2ece2', lila: '#b89ad8', morado: '#6b3d9a', coral: '#f07a63', 'pasión coral': '#ef6f5e', turquesa: '#33b5b0', fucsia: '#d6247a', naranja: '#f08a2b', amarillo: '#f3cf3f', mostaza: '#d9a520', canario: '#ffe14d', limón: '#e8e35a', dorado: '#c9a14a', melón: '#f6b48a' };
 const colHex = n => { const k = norm(n).trim(); for (const [a, b] of Object.entries(NAMED)) if (norm(a) === k) return b; for (const [a, b] of Object.entries(NAMED)) if (k.startsWith(norm(a))) return b; return '#c9bfc2' };
 const SZO = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
 // Solo valores que parecen tallas (S, XL, 34, 36B, 6, ÚNICA…): así un dato mal leído de la hoja no llena los filtros de basura
@@ -23,6 +23,17 @@ const SZ_OK = /^(XXS|XS|S|M|L|XL|XXL|XXXL|[2-6]XL|\d{1,3}(\.5)?[A-H]{0,2}|U|UNIC
 // Catálogo interno: los precios solo se muestran si config.js tiene precios: true
 const SHOWP = !!(window.CATALOGO_CONFIG || {}).precios;
 const ofL = p => p.oferta ? (typeof p.oferta === 'string' && p.oferta.trim() ? p.oferta.trim() : 'Oferta') : '';
+// ---------- estado de la web: temporada (ej. Año Nuevo) ----------
+const TDEF = { activa: false, nombre: 'Año Nuevo', clave: 'año nuevo', amarillos: true };
+const tcfg = () => ({ ...TDEF, ...(WEB.temporada || {}) });
+// ¿por qué entra un modelo? 'manual' | 'etiqueta' | 'amarillo' | ''
+function tempWhy(p, t = tcfg()) {
+  if (p.temp === true) return 'manual'; if (p.temp === false) return '';
+  const k = norm(t.clave || '').trim(); if (k && norm(p.estado || '').includes(k)) return 'etiqueta';
+  if (t.amarillos && (p.colores || []).some(c => FAM.find(f => f[1].test(c.n))?.[0] === 'Amarillo')) return 'amarillo';
+  return '';
+}
+const inTemp = p => tcfg().activa && !!tempWhy(p);
 const codeL = p => p.sinCodigo ? '' : String(p.codigo);
 const sizes = p => String(p.tallas || '').split(/[-–,;/ ]+/).map(s => s.trim().toUpperCase()).filter(s => SZ_OK.test(s));
 const fams = p => FAM.filter(f => (p.colores || []).some(c => f[1].test(c.n))).map(f => f[0]);
@@ -49,7 +60,8 @@ const money = n => (n || n === 0) && !isNaN(+n) ? `${MON} ${(+n).toFixed(2)}` : 
 const outC = (p, c) => p.agotado || (p.agotadoColores || []).some(x => norm(x) === norm(c));
 const outS = (p, s) => p.agotado || (p.agotadoTallas || []).some(x => String(x).toUpperCase() === String(s).toUpperCase());
 
-let ALL = [], P = [], G = [], V = [], GV = [], SP = {}, PG = [], SEED = [], BR = {}, st = { of: false, gen: (() => { try { return localStorage.getItem('cat-gen') || '' } catch (e) { return '' } })(), q: '', sort: 'cat' }, F = newF(), shown = 36;
+let WEB = {};
+let ALL = [], P = [], G = [], V = [], GV = [], SP = {}, PG = [], SEED = [], BR = {}, st = { tp: false, of: false, gen: (() => { try { return localStorage.getItem('cat-gen') || '' } catch (e) { return '' } })(), q: '', sort: 'cat' }, F = newF(), shown = 36;
 function newF() { return { marca: new Set(), tipo: new Set(), talla: new Set(), color: new Set(), tag: new Set(), linea: new Set() } }
 let FS = null, user = null, isAdmin = false;
 let cart = []; try { cart = JSON.parse(localStorage.getItem('jf-cart') || '[]') } catch (e) { }
@@ -78,8 +90,10 @@ function regen() {
   const have = GENS.filter(g => P.some(p => p._gen === g[0]));
   if (st.gen && !have.some(g => g[0] === st.gen)) st.gen = '';
   const nOf = P.filter(p => p.oferta).length; if (!nOf) st.of = false;
-  $('#gbar').hidden = have.length < 2 && !nOf;
-  $('#gbar .wrap').innerHTML = `<button data-gen="" aria-pressed="${!st.gen && !st.of}">Todo</button>` + have.map(([k, l]) => `<button data-gen="${esc(k)}" aria-pressed="${st.gen === k && !st.of}">${esc(l)}</button>`).join('') + (nOf ? `<button data-ofertas class="gof" aria-pressed="${st.of}">Ofertas</button>` : '');
+  const t = tcfg(), nTp = t.activa ? P.filter(inTemp).length : 0; if (!nTp) st.tp = false;
+  $('#gbar').hidden = have.length < 2 && !nOf && !nTp;
+  const tb = $('#tband'); tb.hidden = !nTp || st.tp; if (nTp) tb.innerHTML = `<div class="wrap"><span class="tsp">✦</span><b>Especial ${esc(t.nombre)}</b><span class="tsub">${t.amarillos ? 'Prendas amarillas y más para recibir el año' : 'Selección de temporada'}</span><button data-temp>Ver ${nTp} ${nTp === 1 ? 'modelo' : 'modelos'} →</button></div>`;
+  $('#gbar .wrap').innerHTML = `<button data-gen="" aria-pressed="${!st.gen && !st.of && !st.tp}">Todo</button>` + have.map(([k, l]) => `<button data-gen="${esc(k)}" aria-pressed="${st.gen === k && !st.of && !st.tp}">${esc(l)}</button>`).join('') + (nTp ? `<button data-temp class="gtp" aria-pressed="${st.tp}">✦ ${esc(t.nombre)}</button>` : '') + (nOf ? `<button data-ofertas class="gof" aria-pressed="${st.of}">Ofertas</button>` : '');
   V = st.gen ? P.filter(p => p._gen === st.gen) : P;
   GV = st.gen ? G.filter(g => g.items.some(p => p._gen === st.gen)) : G;
   const brands = [...new Set(V.map(p => p.marca))];
@@ -114,6 +128,7 @@ const nF = () => Object.values(F).reduce((a, x) => a + x.size, 0);
 function okP(p, except, q = norm(st.q.trim())) {
   if (st.gen && p._gen !== st.gen) return false;
   if (st.of && !p.oferta) return false;
+  if (st.tp && !inTemp(p)) return false;
   if (q && !p._s.includes(q)) return false;
   for (const [k] of GROUPS) { if (k === except || !F[k].size) continue; if (!valsOf[k](p).some(v => F[k].has(v))) return false }
   return true;
@@ -153,12 +168,13 @@ function heading(n, nb) {
   const tipos = [...F.tipo], fam = tipos.length > 1 && FAMT.find(f => tipos.every(t => f[1].includes(t)) && V.filter(p => f[1].includes(p._cat)).every(p => F.tipo.has(p._cat)))?.[0];
   const tipoL = fam || (tipos.length === 1 ? plu(tipos[0]) : tipos.length ? 'Varios tipos' : '');
   const marca = F.marca.size === 1 ? [...F.marca][0] : '';
-  const crumbs = [['Inicio', 'home']]; if (st.of) crumbs.push(['Ofertas', 'gen']); if (genL) crumbs.push([genL, 'gen']); if (tipoL) crumbs.push([tipoL, 'tipo']); if (marca) crumbs.push([marca, 'marca']);
+  const crumbs = [['Inicio', 'home']]; if (st.tp) crumbs.push([tcfg().nombre, 'gen']); if (st.of) crumbs.push(['Ofertas', 'gen']); if (genL) crumbs.push([genL, 'gen']); if (tipoL) crumbs.push([tipoL, 'tipo']); if (marca) crumbs.push([marca, 'marca']);
   $('#crumbs').innerHTML = crumbs.map(([l, k], i) => i === crumbs.length - 1 && crumbs.length > 1 ? `<span aria-current="page">${esc(l)}</span>` : `<button data-crumb="${k}">${esc(l)}</button>`).join('<i>/</i>');
   const gWord = { Mujer: 'de mujer', Varón: 'de varón', Niñas: 'para niñas', Niños: 'para niños' }[genL] || '';
   let title = tipoL ? `${tipoL}${gWord ? ' ' + gWord : ''}` : genL ? (genL === 'Mujer' ? 'Todo para mujer' : genL === 'Varón' ? 'Todo para varón' : `Todo ${gWord}`) : 'Todos los modelos';
   if (marca) title = tipoL || genL ? `${title} · ${marca}` : marca;
-  if (st.of) title = tipoL || marca ? `Ofertas · ${[tipoL, marca].filter(Boolean).join(' · ')}` : 'Ofertas';
+  if (st.tp) title = tipoL || marca ? `${tcfg().nombre} · ${[tipoL, marca].filter(Boolean).join(' · ')}` : `Especial ${tcfg().nombre}`;
+  else if (st.of) title = tipoL || marca ? `Ofertas · ${[tipoL, marca].filter(Boolean).join(' · ')}` : 'Ofertas';
   if (st.q.trim()) title = `Resultados para «${st.q.trim()}»`;
   $('#ctitle').textContent = title;
   const bdoc = marca && Object.values(BR).find(b => b.nombre === marca);
@@ -180,16 +196,16 @@ function megaHTML(gen) {
 }
 function openMega(gen, el) { const m = $('#mega'); const h = megaHTML(gen); if (!h) return closeMega(); m.innerHTML = `<div class="wrap">${h}</div>`; m.hidden = false; m.dataset.gen = gen; document.querySelectorAll('#gbar [data-gen]').forEach(b => b.classList.toggle('hov', b === el)) }
 function closeMega() { $('#mega').hidden = true; document.querySelectorAll('#gbar .hov').forEach(b => b.classList.remove('hov')) }
-function goShop(gen, fn) { closeMega(); st.of = false; st.gen = gen; try { localStorage.setItem('cat-gen', gen) } catch (e) { } F = newF(); st.q = ''; $('#q').value = ''; fn?.(); regen(); $('#modelos').scrollIntoView({ behavior: 'smooth' }) }
+function goShop(gen, fn) { closeMega(); st.of = false; st.tp = false; st.gen = gen; try { localStorage.setItem('cat-gen', gen) } catch (e) { } F = newF(); st.q = ''; $('#q').value = ''; fn?.(); regen(); $('#modelos').scrollIntoView({ behavior: 'smooth' }) }
 const uniqC = g => { const m = new Map(); g.items.forEach(p => p.colores.forEach(c => { if (!m.has(norm(c.n))) m.set(norm(c.n), c) })); return [...m.values()] };
 const safeHex = h => /^#[0-9a-f]{3,8}$/i.test(h || '') ? h : '';
 const imgTag = (im, alt) => im ? `<img loading="lazy" decoding="async" src="${esc(imgUrl(im.t))}" ${im.w ? `width="${+im.w}" height="${+im.h}"` : ''} alt="${esc(alt)}" onload="this.classList.add('in')">` : '';
 function card(g) {
   const multi = new Set(V.map(p => p.marca)).size > 1;
-  return `<button class="card" data-g="${esc(g.id)}"><div class="ph" style="${safeHex(g.img?.bg) ? `background:${g.img.bg}` : ''}">${g.img ? imgTag(g.img, g.title) + (g.img2 ? `<img class="alt" loading="lazy" decoding="async" src="${esc(imgUrl(g.img2.t))}" alt="" aria-hidden="true">` : '') : '<span class="noimg">Foto pendiente</span>'}<span class="tag">${g.items.length > 1 ? 'Conjunto · ' : ''}${esc(multi ? g.marca : g.cat)}</span>${g.out ? '<span class="tag out">Agotado</span>' : g.disc ? '<span class="tag out dsc">Descontinuado</span>' : ''}${g.of && !g.out ? `<span class="tag of">${esc(g.of)}</span>` : ''}</div><div class="bd"><span class="cd">${[...g.items.map(codeL).filter(Boolean), multi ? g.cat : ''].filter(Boolean).map(esc).join(' · ')}</span><h3>${g.items.map(p => esc(p.nombre)).join(' <span style="color:var(--gold)">+</span> ')}</h3>${g.items.some(p => sizes(p).length) ? `<span class="sz">Tallas ${[...new Set(g.items.map(p => sizes(p).join('-')).filter(Boolean))].map(esc).join(' / ')}</span>` : ''}<div class="sw">${uniqC(g).map(c => { const im = g.cimg[norm(c.n)]; return im ? `<span class="dot pick" role="button" tabindex="0" data-gc="${esc(imgUrl(im.t))}" title="Ver ${esc(c.n)}" aria-label="Ver color ${esc(c.n)}" style="background:${safeHex(c.h) || colHex(c.n)}"></span>` : `<span class="dot" title="${esc(c.n)}" style="background:${safeHex(c.h) || colHex(c.n)}"></span>` }).join('')}</div>${SHOWP && isFinite(g.price) ? `<span class="price">${g.items.length > 1 ? 'desde ' : ''}${money(g.price)}</span>` : ''}</div></button>`;
+  return `<button class="card" data-g="${esc(g.id)}"><div class="ph" style="${safeHex(g.img?.bg) ? `background:${g.img.bg}` : ''}">${g.img ? imgTag(st.tp ? (Object.entries(g.cimg).find(([k]) => /amarill|mostaza|dorado|canario/.test(k))?.[1] || g.img) : g.img, g.title) + (g.img2 ? `<img class="alt" loading="lazy" decoding="async" src="${esc(imgUrl(g.img2.t))}" alt="" aria-hidden="true">` : '') : '<span class="noimg">Foto pendiente</span>'}<span class="tag">${g.items.length > 1 ? 'Conjunto · ' : ''}${esc(multi ? g.marca : g.cat)}</span>${g.out ? '<span class="tag out">Agotado</span>' : g.disc ? '<span class="tag out dsc">Descontinuado</span>' : ''}${g.of && !g.out ? `<span class="tag of">${esc(g.of)}</span>` : ''}</div><div class="bd"><span class="cd">${[...g.items.map(codeL).filter(Boolean), multi ? g.cat : ''].filter(Boolean).map(esc).join(' · ')}</span><h3>${g.items.map(p => esc(p.nombre)).join(' <span style="color:var(--gold)">+</span> ')}</h3>${g.items.some(p => sizes(p).length) ? `<span class="sz">Tallas ${[...new Set(g.items.map(p => sizes(p).join('-')).filter(Boolean))].map(esc).join(' / ')}</span>` : ''}<div class="sw">${uniqC(g).map(c => { const im = g.cimg[norm(c.n)]; return im ? `<span class="dot pick" role="button" tabindex="0" data-gc="${esc(imgUrl(im.t))}" title="Ver ${esc(c.n)}" aria-label="Ver color ${esc(c.n)}" style="background:${safeHex(c.h) || colHex(c.n)}"></span>` : `<span class="dot" title="${esc(c.n)}" style="background:${safeHex(c.h) || colHex(c.n)}"></span>` }).join('')}</div>${SHOWP && isFinite(g.price) ? `<span class="price">${g.items.length > 1 ? 'desde ' : ''}${money(g.price)}</span>` : ''}</div></button>`;
 }
 function render(keep) {
-  facets(); const r = list(), n = r.reduce((a, g) => a + g.items.length, 0);
+  facets(); const r = list(), n = r.reduce((a, g) => a + g.items.filter(p => okP(p)).length, 0);
   if (!keep) shown = 36;
   $('#count').textContent = `${n} ${n === 1 ? 'modelo' : 'modelos'}`;
   $('#fapply').textContent = `Ver ${n} ${n === 1 ? 'modelo' : 'modelos'}`;
@@ -286,6 +302,7 @@ async function initFirebase() {
     setProducts(Object.values(BR).flatMap(b => (b.productos || []).map(p => ({ ...p, marca: b.nombre }))));
     if (!routed) { routed = true; route() }
   }, err => { clearTimeout(tm); $('#dbnote').textContent = ' · no se pudo leer la base de datos (' + (err.code || 'error') + '). Revisa las reglas de Firestore.' });
+  fsm.onSnapshot(fsm.doc(fb.db, 'publico', 'web'), d => { WEB = d.exists() ? d.data() || {} : {}; if (P.length) regen(); ADM?.refresh() }, () => { });
   au.onAuthStateChanged(fb.auth, u => {
     user = u; isAdmin = !!(u && u.emailVerified && ADMINS.includes(String(u.email).toLowerCase()));
     $('#login').hidden = !!u; $('#openAdmin').hidden = !isAdmin;
@@ -316,6 +333,10 @@ const api = {
   get P() { return P }, get ALL() { return ALL }, get BR() { return BR }, get SEED() { return SEED }, get user() { return user },
   C, CLD_OK, esc, norm, slug, docId, colHex, safeHex, imgUrl, sizes, autoCat, autoTags, catOf, tagsOf, CATS_BASE, GENS, genOf, autoGen, normGen, money, TAGS_BASE: TAG_RX.map(t => t[0]),
   saveBrand, errMsg,
+  getWeb() { return WEB },
+  setWebState(v) { WEB = v || {} },
+  async setWeb(v) { if (window.__FAKE_WEBST) { WEB = { ...WEB, ...v }; window.__FAKE_WEBST.set(WEB); regen(); ADM?.refresh(); return } await FS.setDoc(FS.doc(fb.db, 'publico', 'web'), v, { merge: true }) },
+  tempWhy, tcfg, TDEF,
   async getAjustes() { if (window.__FAKE_AJ) return window.__FAKE_AJ.get(); const s = await FS.getDoc(FS.doc(fb.db, 'ajustes', 'general')); return s.exists() ? s.data() : {} },
   async setAjustes(v) { if (window.__FAKE_AJ) return window.__FAKE_AJ.set(v); await FS.setDoc(FS.doc(fb.db, 'ajustes', 'general'), v, { merge: true }) },
   async deleteBrand(nombre) { await FS.deleteDoc(FS.doc(fb.db, 'marcas', slug(nombre))) },
@@ -324,7 +345,7 @@ const api = {
 };
 async function openAdmin() {
   if (!isAdmin) return;
-  ADMp ??= import('./admin.js?v=16').then(m => { m.init(api); return m }); ADM = await ADMp;
+  ADMp ??= import('./admin.js?v=18').then(m => { m.init(api); return m }); ADM = await ADMp;
   ADM.open(); if (location.hash !== '#admin') history.replaceState(null, '', '#admin');
 }
 
@@ -334,13 +355,14 @@ document.addEventListener('click', e => {
   if (dot) { e.preventDefault(); e.stopPropagation(); pickColor(dot); return }
   if (!e.target.closest('#sugg,#q')) hideSugg();
   const t = e.target.closest('button,a'); if (!t) return; const D = t.dataset;
-  if (D.ofertas !== undefined) { closeMega(); st.of = true; st.gen = ''; F = newF(); st.q = ''; $('#q').value = ''; regen(); $('#modelos').scrollIntoView({ behavior: 'smooth' }); return }
+  if (D.temp !== undefined) { closeMega(); st.tp = true; st.of = false; st.gen = ''; F = newF(); st.q = ''; $('#q').value = ''; regen(); $('#modelos').scrollIntoView({ behavior: 'smooth' }); return }
+  if (D.ofertas !== undefined) { closeMega(); st.of = true; st.tp = false; st.gen = ''; F = newF(); st.q = ''; $('#q').value = ''; regen(); $('#modelos').scrollIntoView({ behavior: 'smooth' }); return }
   if (D.gen !== undefined) { if (matchMedia('(hover: none)').matches && ($('#mega').hidden || $('#mega').dataset.gen !== D.gen)) { openMega(D.gen, t); return } goShop(D.gen) }
   else if (D.brand !== undefined) { F.marca = new Set(D.brand ? [D.brand] : []); render(); $('#modelos').scrollIntoView({ behavior: 'smooth' }) }
   else if (D.tipoGo !== undefined) { const v = D.tipoGo; $('#dlg').close(); F = newF(); st.q = ''; $('#q').value = ''; (ALL.some(p => p._cat === v) ? F.tipo : F.tag).add(v); render(); $('#modelos').scrollIntoView({ behavior: 'smooth' }) }
   else if (D.fmore) { facetOpen[D.fmore] = !facetOpen[D.fmore]; facets() }
   else if (D.unf) { F[D.unf].delete(D.v); render(true) }
-  else if (D.crumb) { if (D.crumb === 'home') { F = newF(); st.q = ''; $('#q').value = ''; if (st.of) { st.of = false; regen(); return } if (st.gen) { st.gen = ''; try { localStorage.setItem('cat-gen', '') } catch (e) { } regen(); return } } else if (D.crumb === 'gen') F = newF(); else if (D.crumb === 'tipo') { F.marca.clear(); F.talla.clear(); F.color.clear(); F.tag.clear(); F.linea.clear() } render() }
+  else if (D.crumb) { if (D.crumb === 'home') { F = newF(); st.q = ''; $('#q').value = ''; if (st.of || st.tp) { st.of = false; st.tp = false; regen(); return } if (st.gen) { st.gen = ''; try { localStorage.setItem('cat-gen', '') } catch (e) { } regen(); return } } else if (D.crumb === 'gen') F = newF(); else if (D.crumb === 'tipo') { F.marca.clear(); F.talla.clear(); F.color.clear(); F.tag.clear(); F.linea.clear() } render() }
   else if (D.mtipo) goShop(D.mgen, () => F.tipo.add(D.mtipo))
   else if (D.mfam) goShop(D.mgen, () => { const L = D.mgen ? P.filter(p => p._gen === D.mgen) : P; for (const p of L) if (famOf(p._cat) === D.mfam) F.tipo.add(p._cat) })
   else if (D.mtag) goShop(D.mgen, () => F.tag.add(D.mtag))
@@ -398,7 +420,7 @@ try {
   const d = await (await fetch('data.json')).json();
   SP = d.spots || {}; PG = d.pages || []; SEED = d.seed || [];
 } catch (e) { }
-if (window.__FAKE_FB) { await window.__FAKE_FB({ setBR: v => { BR = v; setProducts(Object.values(BR).flatMap(b => (b.productos || []).map(p => ({ ...p, marca: b.nombre })))) }, setFS: (f, db) => { FS = f; fb.db = db }, setAdmin: () => { isAdmin = true; $('#openAdmin').hidden = false; render(true); if (location.hash === '#admin') openAdmin() } }) }
+if (window.__FAKE_FB) { await window.__FAKE_FB({ setWebState: v => { WEB = v || {} }, setBR: v => { BR = v; setProducts(Object.values(BR).flatMap(b => (b.productos || []).map(p => ({ ...p, marca: b.nombre })))) }, setFS: (f, db) => { FS = f; fb.db = db }, setAdmin: () => { isAdmin = true; $('#openAdmin').hidden = false; render(true); if (location.hash === '#admin') openAdmin() } }) }
 else if (CONFIG_OK) {
   $('#login').hidden = false;
   initFirebase().catch(e => { $('#demo').hidden = false; $('#demo').textContent = 'No se pudo conectar con Firebase: ' + (e.message || e) + '. Mostrando la copia de Jacky Form.'; setProducts(SEED) });

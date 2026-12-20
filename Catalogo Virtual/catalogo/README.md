@@ -172,6 +172,19 @@ Las fotos que subes (caminos A y modelo por modelo) se reducen a WebP antes de s
 - **Guía de tallas:** en cada ficha, junto a «Talla», hay un enlace a una tabla de medidas según el tipo de prenda y el público, con las tallas del modelo resaltadas. Si una marca tiene su propia tabla, súbela como foto en **Panel → Marcas**.
 - **Precios:** el catálogo es de uso interno y no muestra precios. Si algún día los quieres, agrega `precios: true,` en `config.js`.
 
+## Estado de la web: Año Nuevo (u otra temporada)
+
+En **Panel → Inicio → Estado de la web** activas una temporada. Al activarla aparece en el catálogo una pestaña **✦ Año Nuevo** y una franja amarilla con el acceso directo; al apagarla desaparecen.
+
+Entran en la pestaña:
+- los modelos cuya columna **Estado** (columna C de tu hoja) contenga el texto que elijas (por defecto «año nuevo»; por ejemplo «Subido, Año Nuevo»);
+- si marcas la casilla, los modelos que tengan **color amarillo** (amarillo, mostaza, dorado, canario…), mostrando su foto amarilla si la tiene;
+- los que agregues a mano desde la ficha del modelo o en grupo («Agregar a la temporada»). También puedes quitar uno a mano.
+
+Puedes cambiar el nombre de la pestaña (por ejemplo «Navidad» o «Día de la Madre») y el texto a buscar, y reutilizarlo para otras campañas.
+
+**Importante:** esta función usa una regla nueva de Firestore. Copia otra vez `firestore.rules` en Firebase → Firestore → Reglas → Publicar.
+
 ## Volver a cargar desde cero
 
 En **Panel → Hoja de Google → 🔄 Volver a cargar desde cero** puedes vaciar el catálogo y dejar solo lo que hay en tu hoja (útil si quedaron datos viejos o duplicados):
