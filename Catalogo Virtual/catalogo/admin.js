@@ -99,6 +99,8 @@ function estadoHTML() {
       <label class="fld"><span>Texto a buscar en la columna «Estado» (C) de tu hoja</span><input class="inp" data-web="clave" maxlength="40" value="${e(t.clave)}"></label>
       <label class="chk"><input type="checkbox" data-web="amarillos" ${t.amarillos ? 'checked' : ''}>Incluir también los modelos que tienen color amarillo</label>
     </div>
+    ${A.webErr?.() ? `<p class="warnbox"><b>Falta un paso:</b> la web no puede leer este estado (${e(A.webErr())}). Copia el archivo <b>firestore.rules</b> de la última actualización en Firebase → Firestore Database → Reglas y pulsa <b>Publicar</b>. Mientras tanto, la pestaña no aparece en el catálogo.</p>` : ''}
+    ${t.activa && !tot ? `<p class="warnbox">Está activo, pero <b>ningún modelo entra</b>, así que la pestaña no se muestra. Sincroniza tu hoja (para leer la columna Estado) o agrega modelos a mano.</p>` : ''}
     <p class="ecount"><b>${plural(tot, 'modelo entra', 'modelos entran')}</b> en la pestaña: ${c('etiqueta')} por la etiqueta «${e(t.clave)}», ${c('amarillo')} por color amarillo${c('manual') ? `, ${c('manual')} agregados a mano` : ''}. <button class="lnkb" data-go="productos" data-fil="temp">Ver cuáles</button></p>
   </div>`;
 }
@@ -1121,7 +1123,7 @@ function bind() {
     try { const { im } = await uploadOne(t.files[0]); await A.saveBrand(b, cur.productos || [], { orden: cur.orden, guia: im.f }); setSave('ok'); toast('Guía de tallas guardada'); refresh() } catch (err) { setSave('err'); toast(A.errMsg ? A.errMsg(err) : err.message, true) } });
   root.addEventListener('change', async ev => { const t = ev.target, k = t.dataset?.web; if (!k) return;
     const cur = A.tcfg(), v = t.type === 'checkbox' ? t.checked : t.value.trim() || A.TDEF[k];
-    setSave('saving'); try { await A.setWeb({ temporada: { ...cur, [k]: v } }); setSave('ok'); if (k === 'activa') toast(v ? `${cur.nombre} activado: ya se ve la pestaña en el catálogo` : `${cur.nombre} apagado`) } catch (err) { setSave('err'); toast(A.errMsg(err), true) } });
+    setSave('saving'); try { await A.setWeb({ temporada: { ...cur, [k]: v } }); setSave('ok'); refresh(); if (k === 'activa') toast(v ? `${cur.nombre} activado: ya se ve la pestaña en el catálogo` : `${cur.nombre} apagado`) } catch (err) { setSave('err'); toast(/permission/i.test(String(err?.code || err?.message)) ? 'Sin permiso: actualiza las reglas de Firestore (archivo firestore.rules) y vuelve a intentarlo' : A.errMsg(err), true); t.checked = !!cur[k] } });
   root.addEventListener('change', async ev => { const t = ev.target; if (!t.dataset?.bdesc) return; const b = t.dataset.bdesc, cur = A.BR[A.slug(b)]; if (!cur) return; setSave('saving'); try { await A.saveBrand(b, cur.productos || [], { orden: cur.orden, desc: t.value.trim() }); setSave('ok'); toast('Texto guardado') } catch (err) { setSave('err'); toast(A.errMsg(err), true) } });
   root.addEventListener('keydown', ev => {
     const t = ev.target;
