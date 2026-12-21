@@ -181,9 +181,34 @@ Entran en la pestaña:
 - si marcas la casilla, los modelos que tengan **color amarillo** (amarillo, mostaza, dorado, canario…), mostrando su foto amarilla si la tiene;
 - los que agregues a mano desde la ficha del modelo o en grupo («Agregar a la temporada»). También puedes quitar uno a mano.
 
+**Fotos propias de la temporada:** cada modelo puede tener fotos solo para la pestaña Año Nuevo. En la vista normal se sigue viendo su foto principal; en la pestaña Año Nuevo se ve la foto de temporada. Se agregan en la ficha del modelo (sección ✦ Año Nuevo: «Agregar», «Usar una existente», ordenar ‹ › y quitar ✕) o en bloque en **Fotos**, marcando «Subir como fotos de la pestaña Año Nuevo». Si un modelo no tiene foto de temporada, se usa su foto amarilla o la principal. Dentro de la pestaña, el **amarillo va primero** entre los colores y viene seleccionado.
+
 Puedes cambiar el nombre de la pestaña (por ejemplo «Navidad» o «Día de la Madre») y el texto a buscar, y reutilizarlo para otras campañas.
 
 **Importante:** esta función usa una regla nueva de Firestore. Copia otra vez `firestore.rules` en Firebase → Firestore → Reglas → Publicar.
+
+## Stock de Bsale (Disponible / No disponible)
+
+El catálogo muestra cada **SKU** (color + talla) como disponible o no disponible según el stock de la sucursal **TIENDAS PG** en Bsale, y se actualiza **con cada venta**. Las tallas y colores sin stock salen tachados; si un modelo no tiene stock en nada, sale «No disponible».
+
+Funciona así: el SKU de tu hoja (columna **Sku**, por ejemplo `JF10026TS-Aza`) debe ser el mismo **código de la variante** en Bsale.
+
+### Instalación (una sola vez)
+
+1. **GitHub:** sube la carpeta `functions` a la **raíz del repositorio** (al mismo nivel que `Catalogo Virtual`), con `api/stock.js` y `api/bsale-webhook.js` dentro. Si en Cloudflare pusiste *Root directory* = `Catalogo Virtual/catalogo`, va dentro de esa carpeta.
+2. **Token de Bsale:** pídelo en Bsale (Configuración → API, o a ayuda@bsale.app). No lo compartas por chat.
+3. **Cuenta de servicio de Firebase** (para que las ventas escriban el stock): Firebase → ⚙ Configuración del proyecto → **Cuentas de servicio** → **Generar nueva clave privada**. Se descarga un archivo .json; ábrelo con el Bloc de notas y copia todo su contenido.
+4. **Cloudflare:** tu proyecto → **Settings → Variables and Secrets → Add**, tipo **Secret**, en *Production*:
+   - `BSALE_TOKEN` = tu token de Bsale
+   - `FIREBASE_SERVICE_ACCOUNT` = todo el contenido del .json
+   - (opcional, tipo Text) `BSALE_SUCURSAL` = `TIENDAS PG` (es el valor por defecto)
+   Luego ve a **Deployments** y pulsa **Retry deployment** en el último, para que tome las variables.
+5. **Comprueba:** abre `https://TU-SITIO.pages.dev/api/bsale-webhook`. Debe decir `"bsale":true,"firebase":true`.
+6. **Firestore:** copia otra vez `firestore.rules` en Firebase → Firestore → Reglas → Publicar.
+7. **Panel → Inicio → Stock de Bsale → «Sincronizar todo el stock ahora»** (carga el stock completo la primera vez).
+8. **Avisos de Bsale por cada venta:** escribe a **ayuda@bsale.app** pidiendo activar el webhook del tópico **Stock** (acciones POST y PUT) hacia `https://TU-SITIO.pages.dev/api/bsale-webhook`, indicando tu RUC o cpnId. Desde ahí, cada venta actualiza el catálogo en segundos.
+
+Si algún SKU de tu hoja no existe en Bsale, el panel te lo indica y ese SKU se muestra como disponible. Puedes volver a pulsar «Sincronizar todo el stock» cuando quieras (por ejemplo, después de un inventario).
 
 ## Volver a cargar desde cero
 

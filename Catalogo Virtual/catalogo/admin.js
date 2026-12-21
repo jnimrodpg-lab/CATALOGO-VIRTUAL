@@ -87,6 +87,40 @@ const strip = p => { const { _id, _s, _cat, _tags, _gen, marca, ...r } = p; retu
 function patch(brand, code, fn) { return mutate(brand, ps => ps.map(p => String(p.codigo) === String(code) ? fn({ ...p }) : p)).catch(err => { toast(A.errMsg(err), true); throw err }) }
 
 // ======================= Inicio =======================
+// ---------- stock de Bsale ----------
+const SK = { busy: false, msg: '' };
+function stockHTML() {
+  const st = A.stock(), P = A.ALL, withSku = P.filter(p => p.skus && Object.keys(p.skus).length), nSku = withSku.reduce((a, p) => a + Object.keys(p.skus).length, 0);
+  const off = withSku.filter(p => A.stockOf(p) === false).length, known = st.map ? Object.keys(st.map).length : 0;
+  return `<div class="card stockc">
+    <div class="row sb"><div><b class="eh">Stock de Bsale · TIENDAS PG</b><p class="note" style="margin:2px 0 0">Cada SKU (color + talla) se muestra como Disponible o No disponible. Se actualiza solo con cada venta${st.at ? ` · última actualización ${ago(st.at)}` : ''}.</p></div>
+      <button class="btn" data-act="stockFull" ${SK.busy ? 'disabled' : ''}>${SK.busy ? '<span class="spin"></span> Sincronizando…' : 'Sincronizar todo el stock ahora'}</button></div>
+    <div class="kpis sm"><div><b>${nSku.toLocaleString('es')}</b><span>SKU en tu hoja</span></div><div><b>${known.toLocaleString('es')}</b><span>SKU con stock leído</span></div><div><b>${off}</b><span>modelos no disponibles</span></div></div>
+    ${!nSku ? '<p class="warnbox">Tus modelos aún no tienen SKU guardados. Sincroniza tu hoja (columna <b>Sku</b>) para vincular cada talla y color con Bsale.</p>' : ''}
+    ${SK.msg ? `<p class="${SK.err ? 'warnbox' : 'note'}">${SK.msg}</p>` : ''}
+    ${nSku && known ? (() => { const miss = withSku.flatMap(p => Object.keys(p.skus)).filter(k => st.map[k.trim().toUpperCase()] === undefined); return miss.length ? `<p class="note">${plural(miss.length, 'SKU de tu hoja no aparece', 'SKU de tu hoja no aparecen')} en Bsale (se muestran como disponibles): ${miss.slice(0, 6).map(e).join(', ')}${miss.length > 6 ? '…' : ''}</p>` : '' })() : ''}
+  </div>`;
+}
+async function stockFull() {
+  SK.busy = true; SK.err = false; SK.msg = 'Leyendo el stock de Bsale…'; refresh();
+  const map = {}; let offset = 0, n = 0;
+  try {
+    for (let i = 0; i < 400; i++) {
+      let j;
+      if (window.__FAKE_BSALE) j = await window.__FAKE_BSALE(offset, A.ALL);
+      else { const tok = await A.user?.getIdToken?.(); const r = await fetch(`/api/stock?offset=${offset}`, { headers: tok ? { authorization: 'Bearer ' + tok } : {} }).catch(() => null);
+        if (!r) throw new Error('Sin conexión');
+        if (r.status === 404 || !(r.headers.get('content-type') || '').includes('json')) throw new Error('Falta subir la carpeta «functions» a GitHub (mira la guía, sección Stock de Bsale)');
+        j = await r.json(); if (!r.ok || j.error) throw new Error(j.error || 'Bsale no respondió') }
+      for (const it of j.items || []) { const k = String(it.sku || '').trim().toUpperCase(); if (k) map[k] = Math.max(map[k] ?? 0, it.disp ? 1 : 0) }
+      n += (j.items || []).length; SK.msg = `Leyendo el stock de Bsale… ${n.toLocaleString('es')} SKU`; const el = root.querySelector('.stockc'); if (el) el.outerHTML = stockHTML();
+      if (j.next == null) break; offset = j.next;
+    }
+    await A.saveStock(map);
+    SK.msg = `✓ Stock actualizado: ${Object.keys(map).length.toLocaleString('es')} SKU de TIENDAS PG, ${Object.values(map).filter(v => !v).length.toLocaleString('es')} no disponibles.`;
+  } catch (err) { SK.err = true; SK.msg = e(err.message || String(err)) }
+  SK.busy = false; refresh();
+}
 // ---------- estado de la web (temporada) ----------
 function estadoHTML() {
   const t = A.tcfg(), P = A.ALL, why = P.map(p => A.tempWhy(p, t));
@@ -101,6 +135,7 @@ function estadoHTML() {
     </div>
     ${A.webErr?.() ? `<p class="warnbox"><b>Falta un paso:</b> la web no puede leer este estado (${e(A.webErr())}). Copia el archivo <b>firestore.rules</b> de la última actualización en Firebase → Firestore Database → Reglas y pulsa <b>Publicar</b>. Mientras tanto, la pestaña no aparece en el catálogo.</p>` : ''}
     ${t.activa && !tot ? `<p class="warnbox">Está activo, pero <b>ningún modelo entra</b>, así que la pestaña no se muestra. Sincroniza tu hoja (para leer la columna Estado) o agrega modelos a mano.</p>` : ''}
+    <p class="ecount">${(() => { const inn = P.filter(p => A.tempWhy(p, t)); const wf = inn.filter(p => (p.imgsT || []).length).length; return inn.length ? `Fotos de temporada: <b>${wf} de ${inn.length}</b> modelos tienen foto propia (los demás muestran su foto amarilla o la principal). Agrégalas en la ficha de cada modelo o en <b>Fotos</b> marcando «Subir como fotos de ${e(t.nombre)}».` : '' })()}</p>
     <p class="ecount"><b>${plural(tot, 'modelo entra', 'modelos entran')}</b> en la pestaña: ${c('etiqueta')} por la etiqueta «${e(t.clave)}», ${c('amarillo')} por color amarillo${c('manual') ? `, ${c('manual')} agregados a mano` : ''}. <button class="lnkb" data-go="productos" data-fil="temp">Ver cuáles</button></p>
   </div>`;
 }
@@ -119,6 +154,7 @@ function vInicio() {
   $('#v-inicio').innerHTML = `
   <p class="hello">Hola${A.user?.displayName ? ', ' + e(A.user.displayName.split(' ')[0]) : ''} 👋</p>
   ${estadoHTML()}
+  ${stockHTML()}
   <div class="tasks">${tasks.map(([t, d, acts], i) => `<div class="task${i === 0 ? ' first' : ''}"><div><b>${e(t)}</b><p>${e(d)}</p></div><div class="row">${acts.map(([l, tab, act, fil], j) => `<button class="btn${j ? ' ghost' : ''}" ${tab ? `data-go="${tab}"` : ''} ${act ? `data-act="${act}"` : ''} ${fil ? `data-fil="${fil}"` : ''}>${e(l)}</button>`).join('')}</div></div>`).join('')}
   ${!n.foto && !n.auto && (!SHOWP || !n.precio) && P.length ? '<div class="task done"><b>✓ Todo al día</b><p>Todos los modelos tienen foto y categoría.</p></div>' : ''}</div>
   <div class="kpis">
@@ -135,7 +171,7 @@ function vInicio() {
 const busy = {};
 const allCats = () => [...new Set([...A.CATS_BASE, ...A.ALL.map(p => A.catOf(p))])].sort((a, b) => a.localeCompare(b, 'es'));
 const allTags = () => [...new Set([...A.TAGS_BASE, ...A.ALL.flatMap(p => A.tagsOf(p))])].sort((a, b) => a.localeCompare(b, 'es'));
-const FILS = [['', 'Todos', () => true], ['nofoto', 'Sin foto', p => !p.imgs.length], ['auto', 'Por revisar', p => !p.categoria], ...(SHOWP ? [['noprecio', 'Sin precio', p => !p.precio]] : []), ['oferta', 'En oferta', p => p.oferta], ['temp', '✦ Temporada', p => !!A.tempWhy(p)], ['agotado', 'Agotados', p => p.agotado || p.agotadoColores?.length || p.agotadoTallas?.length], ['dsc', 'Descontinuados', p => p.descontinuado || p.descColores?.length || p.descTallas?.length], ['oculto', 'Ocultos', p => p.oculto]];
+const FILS = [['', 'Todos', () => true], ['nofoto', 'Sin foto', p => !p.imgs.length], ['auto', 'Por revisar', p => !p.categoria], ...(SHOWP ? [['noprecio', 'Sin precio', p => !p.precio]] : []), ['oferta', 'En oferta', p => p.oferta], ['temp', '✦ Temporada', p => !!A.tempWhy(p)], ['nodisp', 'No disponibles (Bsale)', p => A.stockOf(p) === false], ['agotado', 'Agotados', p => p.agotado || p.agotadoColores?.length || p.agotadoTallas?.length], ['dsc', 'Descontinuados', p => p.descontinuado || p.descColores?.length || p.descTallas?.length], ['oculto', 'Ocultos', p => p.oculto]];
 function vProductos() {
   const v = $('#v-productos');
   if (!v.dataset.built) {
@@ -194,7 +230,7 @@ function drawRows() {
         <span class="mth">${im ? `<img src="${e(A.imgUrl(im.t))}" alt="" loading="lazy">` : svg(ICO.fotos, 'ico mute')}${busy[c] ? '<span class="spin"></span>' : ''}${p.imgs.length > 1 ? `<em>${p.imgs.length}</em>` : ''}</span>
         <span class="mtx"><span class="cd">${e(c)}</span><b>${e(p.nombre)}</b>
           <span class="mmeta"><span class="${auto ? 'catauto' : 'catok'}">${e(A.catOf(p))}${auto ? ' ?' : ''}</span> <span class="genl">· ${e(A.GENS.find(g => g[0] === A.genOf(p))?.[1] || '')}</span>${p.precio ? ` · ${e(A.money(p.precio))}` : ' · <span class="mute">sin precio</span>'}</span>
-          <span class="pills">${p.agotado ? '<span class="pill out">Agotado</span>' : nOut ? `<span class="pill out">${nOut} agotado${nOut > 1 ? 's' : ''}</span>` : ''}${p.oferta ? '<span class="pill ofp">Oferta</span>' : ''}${A.tempWhy(p) ? '<span class="pill tpp">✦</span>' : ''}${p.descontinuado ? '<span class="pill dscp">Descontinuado</span>' : (p.descColores?.length || p.descTallas?.length) ? `<span class="pill dscp">${(p.descColores?.length || 0) + (p.descTallas?.length || 0)} desc.</span>` : ''}${p.oculto ? '<span class="pill hidp">Oculto</span>' : ''}</span></span>
+          <span class="pills">${p.agotado ? '<span class="pill out">Agotado</span>' : nOut ? `<span class="pill out">${nOut} agotado${nOut > 1 ? 's' : ''}</span>` : ''}${p.oferta ? '<span class="pill ofp">Oferta</span>' : ''}${A.tempWhy(p) ? '<span class="pill tpp">✦</span>' : ''}${A.stockOf(p) === false ? '<span class="pill hidp">No disponible</span>' : ''}${p.descontinuado ? '<span class="pill dscp">Descontinuado</span>' : (p.descColores?.length || p.descTallas?.length) ? `<span class="pill dscp">${(p.descColores?.length || 0) + (p.descTallas?.length || 0)} desc.</span>` : ''}${p.oculto ? '<span class="pill hidp">Oculto</span>' : ''}</span></span>
       </button>
     </div>` }).join('') || `<div class="empty2">${inB.length ? 'Ningún modelo coincide con ese filtro.' : 'Esta marca aún no tiene modelos.'}<br><button class="btn" data-act="new">+ Nuevo modelo</button></div>`;
   drawBulk();
@@ -248,7 +284,7 @@ async function bulkGo() {
 function restore(b, before) { const m = new Map(before.map(p => [String(p.codigo), p])); return mutate(b, ps => { const have = new Set(ps.map(p => String(p.codigo))); return [...ps.map(p => m.get(String(p.codigo)) || p), ...before.filter(p => !have.has(String(p.codigo)))] }).then(() => toast('Cambios deshechos')) }
 
 // ======================= Modelos: editor lateral =======================
-function openDrawer(brand, code) { flushFields(); S.dr = { brand, code: String(code) }; S.active = String(code); root.querySelector('#drawer').hidden = false; root.classList.add('dopen'); drawDrawer(); root.querySelectorAll('.mcard').forEach(r => r.classList.toggle('act', r.dataset.code === String(code))); setTimeout(() => $('#drawer .dbody').scrollTop = 0) }
+function openDrawer(brand, code) { flushFields(); S.tpick = false; S.dr = { brand, code: String(code) }; S.active = String(code); root.querySelector('#drawer').hidden = false; root.classList.add('dopen'); drawDrawer(); root.querySelectorAll('.mcard').forEach(r => r.classList.toggle('act', r.dataset.code === String(code))); setTimeout(() => $('#drawer .dbody').scrollTop = 0) }
 function newModel() { flushFields(); S.dr = { brand: S.brand || brands()[0] || '', isNew: true }; root.querySelector('#drawer').hidden = false; root.classList.add('dopen'); drawDrawer(); setTimeout(() => $('#nmCode')?.focus(), 50) }
 function closeDrawer() { flushFields(); S.dr = null; const d = root.querySelector('#drawer'); if (d) d.hidden = true; root.classList.remove('dopen'); root.querySelectorAll('.mcard.act').forEach(r => r.classList.remove('act')) }
 function navDrawer(dir) { const l = S.tab === 'productos' && S.dr?.brand === S.brand ? visible() : A.ALL.filter(p => p.marca === S.dr.brand); const i = l.findIndex(p => String(p.codigo) === S.dr.code); const n = l[i + dir]; if (n) openDrawer(n.marca, n.codigo) }
@@ -299,7 +335,16 @@ function drawDrawer() {
         <div class="chipset">${[...new Set([...tags, ...allTags()])].slice(0, 26).map(t => `<button class="tchip" data-tgl="${e(t)}" aria-pressed="${tags.includes(t)}">${e(t)}</button>`).join('')}<input class="inp mini" list="dlTags" placeholder="+ Nueva" data-tagnew aria-label="Nueva etiqueta"></div></section>
 
       <section class="dsec"><h4>✦ ${e(A.tcfg().nombre)}</h4>
-        ${(() => { const w = A.tempWhy(p); return `<label class="switch"><input type="checkbox" data-sw="temp" ${w ? 'checked' : ''}><i></i><span>${w === 'manual' ? 'Incluido a mano' : w === 'etiqueta' ? `Incluido por la etiqueta «${e(A.tcfg().clave)}» de tu hoja` : w === 'amarillo' ? 'Incluido por tener color amarillo' : p.temp === false ? 'Quitado a mano' : 'No está en la temporada'}</span></label>${p.temp !== undefined ? '<button class="lnkb" data-temp-auto>Volver a automático</button>' : ''}` })()}</section>
+        ${(() => { const w = A.tempWhy(p); return `<label class="switch"><input type="checkbox" data-sw="temp" ${w ? 'checked' : ''}><i></i><span>${w === 'manual' ? 'Incluido a mano' : w === 'etiqueta' ? `Incluido por la etiqueta «${e(A.tcfg().clave)}» de tu hoja` : w === 'amarillo' ? 'Incluido por tener color amarillo' : p.temp === false ? 'Quitado a mano' : 'No está en la temporada'}</span></label>${p.temp !== undefined ? '<button class="lnkb" data-temp-auto>Volver a automático</button>' : ''}` })()}
+        <p class="lbl" style="margin-top:10px">Fotos para la pestaña ${e(A.tcfg().nombre)} <span class="note">· en la vista normal se sigue viendo la foto principal de arriba</span></p>
+        <div class="dphotos tphotos" id="tPhotos">${(p.imgsT || []).map((im, i, a) => `<figure><img src="${e(A.imgUrl(im.t))}" alt="">${i ? '' : `<span class="main tmain">✦ ${e(A.tcfg().nombre)}</span>`}
+          <div class="fbar"><button data-tmove="-1" data-i="${i}" ${i ? '' : 'disabled'} aria-label="Mover a la izquierda">‹</button><button data-tdel="${i}" aria-label="Quitar foto de temporada">✕</button><button data-tmove="1" data-i="${i}" ${i < a.length - 1 ? '' : 'disabled'} aria-label="Mover a la derecha">›</button></div></figure>`).join('')}
+          ${busy[c + '|T'] ? '<figure class="up"><span class="spin"></span></figure>' : ''}
+          <label class="addph tadd">${svg('<path d="M12 5v14M5 12h14"/>')}<span>Agregar</span><input type="file" accept="image/*" multiple data-tadd></label>
+          ${(p.imgs || []).length ? `<button class="addph tcopy" data-tcopy title="Elegir una de las fotos normales">${svg('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>')}<span>Usar una existente</span></button>` : ''}
+        </div>
+        ${S.tpick ? `<div class="tpick"><p class="note">Toca la foto que quieres usar en ${e(A.tcfg().nombre)}:</p><div class="dphotos">${p.imgs.map((im, i) => `<button class="tpk" data-tpick="${i}"><img src="${e(A.imgUrl(im.t))}" alt="Foto ${i + 1}"></button>`).join('')}</div></div>` : ''}
+        ${!(p.imgsT || []).length ? `<p class="note">Sin fotos propias: en la pestaña se usa la foto amarilla si la tiene, o la principal.</p>` : ''}</section>
       <section class="dsec"><h4>Oferta</h4>
         <label class="switch"><input type="checkbox" data-sw="oferta" ${p.oferta ? 'checked' : ''}><i></i><span>${p.oferta ? 'En oferta: sale en «Ofertas» con su etiqueta' : 'No está en oferta'}</span></label>
         ${p.oferta ? `<label class="fld"><span>Texto de la etiqueta (opcional)</span><input class="inp" data-f="oferta" maxlength="30" value="${e(typeof p.oferta === 'string' ? p.oferta : '')}" placeholder="Oferta · 2x1 · Liquidación · -20%"></label>` : ''}</section>
@@ -308,6 +353,7 @@ function drawDrawer() {
         <label class="fld"><span>Por mayor</span><input class="inp" data-f="precioMay" type="number" min="0" step="0.01" inputmode="decimal" value="${p.precioMay ?? ''}" placeholder="Opcional"></label></div></section>` : ''}
 
       <section class="dsec"><h4>Disponibilidad</h4>
+        ${p.skus && Object.keys(p.skus).length ? (() => { const st = A.stock(), ks = Object.entries(p.skus), cs = [...new Set(ks.map(([, v]) => v[0]))], ts = A.sizes ? [...new Set(ks.map(([, v]) => v[1]))] : []; const cell = (c, t) => { const k = ks.find(([, v]) => v[0] === c && v[1] === t)?.[0]; if (!k) return '<td class="na">·</td>'; const v = st.map?.[k.trim().toUpperCase()]; return `<td title="${e(k)}" class="${v === undefined ? 'unk' : v ? 'yes' : 'no'}">${v === undefined ? '?' : v ? '✓' : '✕'}</td>` }; return `<p class="lbl">Stock en Bsale (TIENDAS PG) por SKU ${st.at ? `<span class="note">· ${ago(st.at)}</span>` : '<span class="note">· aún sin leer</span>'}</p><div class="sktw"><table class="skt"><thead><tr><th></th>${ts.map(t => `<th>${e(t || '—')}</th>`).join('')}</tr></thead><tbody>${cs.map(c => `<tr><th>${e(c || 'Único')}</th>${ts.map(t => cell(c, t)).join('')}</tr>`).join('')}</tbody></table></div>` })() : ''}
         <label class="switch"><input type="checkbox" data-sw="agotado" ${p.agotado ? '' : 'checked'}><i></i><span>${p.agotado ? 'Agotado por completo' : 'Disponible'}</span></label>
         ${!p.agotado && p.colores?.length ? `<p class="lbl">Toca un color o talla para marcarlo agotado:</p><div class="chipset">${p.colores.map(x => `<button class="ochip${(p.agotadoColores || []).includes(x.n) ? ' off' : ''}" data-oc="${e(x.n)}"><span class="dot" style="background:${A.safeHex(x.h) || A.colHex(x.n)}"></span>${e(x.n)}</button>`).join('')}</div>` : ''}
         ${!p.agotado && szs.length ? `<div class="chipset">${szs.map(z => `<button class="ochip${(p.agotadoTallas || []).includes(z) ? ' off' : ''}" data-os="${e(z)}">${e(z)}</button>`).join('')}</div>` : ''}
@@ -374,6 +420,10 @@ async function drawerClick(t, D) {
   else if (D.ds !== undefined) await patch(b, c, x => { const s = new Set(x.descTallas || []); s.has(D.ds) ? s.delete(D.ds) : s.add(D.ds); return { ...x, descTallas: [...s] } }).then(rerender);
   else if (D.oc !== undefined) await patch(b, c, x => { const s = new Set(x.agotadoColores || []); s.has(D.oc) ? s.delete(D.oc) : s.add(D.oc); return { ...x, agotadoColores: [...s] } }).then(rerender);
   else if (D.os !== undefined) await patch(b, c, x => { const s = new Set(x.agotadoTallas || []); s.has(D.os) ? s.delete(D.os) : s.add(D.os); return { ...x, agotadoTallas: [...s] } }).then(rerender);
+  else if (D.tmove !== undefined) { const i = +D.i, j = i + +D.tmove; await patch(b, c, x => { const im = [...(x.imgsT || [])];[im[i], im[j]] = [im[j], im[i]]; return { ...x, imgsT: im } }).then(rerender) }
+  else if (D.tdel !== undefined) { const before = JSON.parse(JSON.stringify(p.imgsT || [])); await patch(b, c, x => { const im = [...(x.imgsT || [])]; im.splice(+D.tdel, 1); return { ...x, imgsT: im } }).then(rerender); toast('Foto de temporada quitada', false, () => patch(b, c, x => ({ ...x, imgsT: before })).then(rerender)) }
+  else if (D.tcopy !== undefined) { S.tpick = !S.tpick; rerender() }
+  else if (D.tpick !== undefined) { const im = p.imgs[+D.tpick]; S.tpick = false; if (im) await patch(b, c, x => ({ ...x, imgsT: [...(x.imgsT || []), im] })).then(rerender) }
   else if (D.pmove !== undefined) { const i = +D.i, j = i + +D.pmove; await patch(b, c, x => { const im = [...x.imgs];[im[i], im[j]] = [im[j], im[i]]; return { ...x, imgs: im } }).then(rerender) }
   else if (D.pdel !== undefined) { const before = JSON.parse(JSON.stringify(p.imgs)); await patch(b, c, x => { const im = [...x.imgs]; im.splice(+D.pdel, 1); return { ...x, imgs: im } }).then(rerender); toast('Foto quitada', false, () => patch(b, c, x => ({ ...x, imgs: before })).then(rerender)) }
   else if (D.rmcol !== undefined) { const i = +D.rmcol; await patch(b, c, x => { const cs = [...(x.colores || [])]; const [r] = cs.splice(i, 1); return { ...x, colores: cs, agotadoColores: (x.agotadoColores || []).filter(n => n !== r?.n) } }).then(rerender) }
@@ -437,7 +487,8 @@ function vFotos() {
       <div class="step"><em>3</em><b>Listo</b><span>Se reducen a WebP y suben de 4 en 4 mientras sigues trabajando</span></div>
     </div>
     <div class="row"><label class="lbl" for="fBrand" style="margin:0">Marca por defecto</label><select class="bsel sel" id="fBrand"></select>
-      <label class="chk"><input type="checkbox" id="fReplace">Reemplazar las fotos que ya tengan</label></div>
+      <label class="chk"><input type="checkbox" id="fReplace">Reemplazar las fotos que ya tengan</label>
+      <label class="chk"><input type="checkbox" id="fTemp">Subir como fotos de la pestaña <b>✦ ${e(A.tcfg().nombre)}</b> (no cambian la foto normal)</label></div>
     <div class="drop" id="fDrop" tabindex="0">
       <b>Suelta aquí fotos, carpetas o un .zip</b><span>También puedes pegar una imagen con Ctrl + V</span>
       <div class="row center"><label class="btn">Elegir fotos<input type="file" id="fFiles" accept="image/*,.zip" multiple></label><label class="btn ghost">Elegir carpeta<input type="file" id="fDir" webkitdirectory multiple></label></div>
@@ -622,11 +673,12 @@ function inventoryRows(aoa, src, head, nk) {
     color = noD(color); talla = noD(talla).toUpperCase(); nombre = noD(nombre);
     if (!marca || !codigo) { bad.push(`${src} fila ${i + 2}`); return }
     const k = A.norm(marca) + '|' + codigo.toLowerCase();
-    const m = groups.get(k) || { sinCod, vinc: {}, marca, codigo, names: {}, tallas: new Map(), colores: new Map(), gens: {}, cats: {}, fotos: [], rows: 0, dRows: 0, precio: null, precioMay: null, orden: i + 1 };
+    const m = groups.get(k) || { sinCod, skus: {}, vinc: {}, marca, codigo, names: {}, tallas: new Map(), colores: new Map(), gens: {}, cats: {}, fotos: [], rows: 0, dRows: 0, precio: null, precioMay: null, orden: i + 1 };
     m.rows++; if (d) m.dRows++;
     if (nombre) m.names[nombre] = (m.names[nombre] || 0) + 1;
     if (talla) { const t = m.tallas.get(talla) || { n: 0, d: 0 }; t.n++; if (d) t.d++; m.tallas.set(talla, t) }
     if (color && !GENERIC_COLOR.test(color)) { const ck = A.norm(color); const c = m.colores.get(ck) || { n: color, rows: 0, d: 0 }; c.rows++; if (d) c.d++; m.colores.set(ck, c) }
+    { const sk = g(cSku) || g(cSku2); if (sk && !/^https?:/i.test(sk)) m.skus[sk] = [GENERIC_COLOR.test(color) ? '' : color, talla] }
     for (const j of [cSku, cSku2, cImgC]) { const v = g(j); if (v && v.length >= 4 && !/^https?:/i.test(v) && !/^#/.test(v)) { const f = flatK(v); if (f && f !== A.norm(codigo).replace(/[^a-z0-9]/g, '')) m.vinc[f] = GENERIC_COLOR.test(color) ? '' : color } }
     if (cEst >= 0) for (const x of g(cEst).split(/\s*[,;|]\s*/)) if (x) (m.est ??= new Set()).add(x);
     if (cOf >= 0) { const ov = g(cOf); if (ov && !/^(no|0|false|-)$/i.test(ov)) m.of = /^(s[ií]|x|1|true|oferta)$/i.test(ov) ? (m.of || true) : ov.slice(0, 30) }
@@ -646,6 +698,7 @@ function inventoryRows(aoa, src, head, nk) {
       _fotos: m.fotos, _fotoC: m.fotoC || {}, _has: { genero: 1, descontinuado: 1 } };
     if (Object.keys(m.vinc).length) p.vinc = m.vinc;
     if (m.sinCod) p.sinCodigo = true;
+    if (Object.keys(m.skus).length) p.skus = m.skus;
     if (cOf >= 0) { p.oferta = m.of || false; p._has.oferta = 1 }
     if (cEst >= 0) { p._has.estado = 1; if (m.est?.size) p.estado = [...m.est].join(', ').slice(0, 120) }
     const ag = A.autoGen({ nombre, tipoHoja }), sg = A.normGen(top(m.gens));
@@ -726,14 +779,14 @@ function rowsFromAoa(aoa, src) {
   }
   return { rows: res, bad };
 }
-const sig = p => JSON.stringify([p.estado || '', p.oferta || false, !!p.sinCodigo, p.vinc || {}, p.genero || '', !!p.descontinuado, p.descColores || [], p.descTallas || [], p.tipoHoja || '', p.nombre, p.linea || '', p.conjunto || '', p.desc || [], p.tallas || '', (p.colores || []).map(c => [c.n, c.h]), +p.orden || 0, p.categoria || '', p.etiquetas ?? null, p.precio ?? null, p.precioMay ?? null, !!p.agotado, p.agotadoColores || [], p.agotadoTallas || [], !!p.oculto]);
+const sig = p => JSON.stringify([p.skus || {}, p.estado || '', p.oferta || false, !!p.sinCodigo, p.vinc || {}, p.genero || '', !!p.descontinuado, p.descColores || [], p.descTallas || [], p.tipoHoja || '', p.nombre, p.linea || '', p.conjunto || '', p.desc || [], p.tallas || '', (p.colores || []).map(c => [c.n, c.h]), +p.orden || 0, p.categoria || '', p.etiquetas ?? null, p.precio ?? null, p.precioMay ?? null, !!p.agotado, p.agotadoColores || [], p.agotadoTallas || [], !!p.oculto]);
 // Une la fila de la hoja con lo guardado: las celdas vacías de las columnas opcionales conservan lo que pusiste en el panel
-const OPTF = { categoria: ['categoria'], etiquetas: ['etiquetas'], precio: ['precio'], precio_mayor: ['precioMay'], agotado: ['agotado', 'agotadoColores', 'agotadoTallas'], oculto: ['oculto'], genero: ['genero'], descontinuado: ['descontinuado', 'descColores', 'descTallas'], oferta: ['oferta'], estado: ['estado'], temp: ['temp'] };
+const OPTF = { categoria: ['categoria'], etiquetas: ['etiquetas'], precio: ['precio'], precio_mayor: ['precioMay'], agotado: ['agotado', 'agotadoColores', 'agotadoTallas'], oculto: ['oculto'], genero: ['genero'], descontinuado: ['descontinuado', 'descColores', 'descTallas'], oferta: ['oferta'], estado: ['estado'], temp: ['temp'], imgsT: ['imgsT'] };
 function mergeRow(o, r) {
   const { _fotos, _fotoC, _has, marca, ...base } = r; const out = { ...base, imgs: o?.imgs || [] }; if (o?.pag) out.pag = o.pag;
   // se conservan el tono de los colores ya conocidos, la descripción y la línea si la hoja no las trae
   if (o?.colores?.length) out.colores = (base.colores || []).map(c => { const k = o.colores.find(x => A.norm(x.n) === A.norm(c.n)); return k ? { n: c.n, h: k.h } : c });
-  if (!base.desc?.length && o?.desc?.length) out.desc = o.desc; if (!base.vinc && o?.vinc) out.vinc = o.vinc; if (!base.linea && o?.linea) out.linea = o.linea;
+  if (!base.desc?.length && o?.desc?.length) out.desc = o.desc; if (!base.vinc && o?.vinc) out.vinc = o.vinc; if (!base.skus && o?.skus) out.skus = o.skus; if (!base.linea && o?.linea) out.linea = o.linea;
   if (!base.conjunto) out.conjunto = o?.conjunto || base.codigo;
   if (out.tipoHoja === undefined || out.tipoHoja === '') delete out.tipoHoja;
   for (const [k, fs] of Object.entries(OPTF)) for (const f of fs) { if (_has[k]) { if (base[f] === null || base[f] === undefined) delete out[f] } else { delete out[f]; if (o && o[f] !== undefined) out[f] = o[f] } }
@@ -833,7 +886,7 @@ async function freshGo() {
   for (const b of d.brands) {
     msg.textContent = `Cargando ${b.marca}…`;
     const old = new Map(prodsOf(b.marca).map(p => [String(p.codigo), p]));
-    const list = b.rows.map(r => { const p = mergeRow(undefined, r); const o = old.get(String(r.codigo)); if (keep && o?.imgs?.length) p.imgs = o.imgs; return p });
+    const list = b.rows.map(r => { const p = mergeRow(undefined, r); const o = old.get(String(r.codigo)); if (keep && o?.imgs?.length) p.imgs = o.imgs; if (keep && o?.imgsT?.length) p.imgsT = o.imgsT; if (o?.temp !== undefined) p.temp = o.temp; return p });
     try { await A.saveBrand(b.marca, list, { orden: order.indexOf(b.marca) + 1 }) } catch (err) { errs.push(`${b.marca}: ${A.errMsg(err)}`) }
   }
   if (fotosOn) { const fotos = d.brands.flatMap(b => b.fotos.map(([c, u, col]) => [b.marca, c, u, col])); const pr = $('#fProg'); pr.hidden = false;
@@ -915,13 +968,13 @@ async function importRemote(u) { const url = await cld(driveDirect(u), 'remota')
 
 // fotos pendientes de guardar, agrupadas por marca (se guardan juntas cada pocos segundos)
 const pend = {}; let flushT = null;
-function queueImg(marca, code, im, replace, n = 1) { ((pend[marca] ??= {})[code] ??= { replace, list: [] }).list.push({ n, im }); clearTimeout(flushT); flushT = setTimeout(flushImgs, 1200) }
+function queueImg(marca, code, im, replace, n = 1, field = 'imgs') { ((pend[marca] ??= {})[code + '\u0001' + field] ??= { code: String(code), field, replace, list: [] }).list.push({ n, im }); clearTimeout(flushT); flushT = setTimeout(flushImgs, 1200) }
 async function flushImgs() {
   clearTimeout(flushT); const jobs = Object.entries(pend); for (const k of Object.keys(pend)) delete pend[k];
   await Promise.all(jobs.map(([marca, codes]) => mutate(marca, prods => prods.map(p => {
-    const a = codes[String(p.codigo)]; if (!a) return p;
-    const neu = a.list.sort((x, y) => x.n - y.n).map(x => x.im);
-    return { ...p, imgs: a.replace ? neu : [...(p.imgs || []), ...neu] };
+    const as = Object.values(codes).filter(x => x.code === String(p.codigo)); if (!as.length) return p;
+    const q = { ...p }; for (const a of as) { const neu = a.list.sort((x, y) => x.n - y.n).map(x => x.im); q[a.field] = a.replace ? neu : [...(q[a.field] || []), ...neu] }
+    return q;
   })).catch(err => toast('No se guardaron fotos de ' + marca + ': ' + A.errMsg(err), true))));
 }
 async function pool(items, n, fn, onP) { let i = 0, done = 0; const errs = []; await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (i < items.length) { const it = items[i++]; try { await fn(it) } catch (err) { errs.push([it, err]) } onP?.(++done, items.length) } })); return errs }
@@ -1004,7 +1057,7 @@ async function bulk(files) {
   files = (await expandZips(files)).filter(isImg).sort((a, b) => (a._path || a.webkitRelativePath || a.name).localeCompare(b._path || b.webkitRelativePath || b.name, 'es', { numeric: true }));
   if (!files.length) return;
   if (S.tab !== 'fotos') { S.tab = 'fotos'; refresh() }
-  const def = $('#fBrand').value, replace = $('#fReplace').checked, run = ++bulkRun;
+  const def = $('#fBrand').value, replace = $('#fReplace').checked, fld = $('#fTemp')?.checked ? 'imgsT' : 'imgs', run = ++bulkRun;
   IDX = null; const plan = files.map((f, i) => ({ f, i: run + '-' + i, ...matchFile(f, def) }));
   const ok = plan.filter(x => x.hits.length), no = plan.filter(x => !x.hits.length);
   const firstReplace = new Set();
@@ -1019,7 +1072,7 @@ async function bulk(files) {
       try {
         row.querySelector('.qs').textContent = '⬆️';
         const { im, bytes } = await uploadOne(x.f); orig += x.f.size; out += bytes;
-        for (const p of x.hits) { const key = x.brand + '|' + p.codigo; const rep = replace && !firstReplace.has(key); firstReplace.add(key); queueImg(x.brand, String(p.codigo), x.color ? { ...im, c: x.color } : im, rep, x.n) }
+        for (const p of x.hits) { const key = x.brand + '|' + p.codigo; const rep = replace && !firstReplace.has(key); firstReplace.add(key); queueImg(x.brand, String(p.codigo), x.color ? { ...im, c: x.color } : im, rep, x.n, fld) }
         row.querySelector('.qs').textContent = '✅';
       } catch (err) { row.querySelector('.qs').textContent = '❌'; row.querySelector('.qm').insertAdjacentHTML('beforeend', ` <span class="bad">${e(err.message)}</span>`) }
     }, () => { done++; sum() });
@@ -1027,13 +1080,13 @@ async function bulk(files) {
   };
   await go(ok);
 }
-async function addTo(code, files, brand = S.brand) {
+async function addTo(code, files, brand = S.brand, field = 'imgs') {
   const b = brand; code = String(code); files = files.filter(isImg); if (!files.length) return;
   const redraw = () => { drawRows(); if (S.dr && S.dr.code === code && S.dr.brand === b) drawDrawer() };
-  busy[code] = (busy[code] || 0) + files.length; redraw();
-  const errs = await pool(files, 2, async f => { const { im } = await uploadOne(f); queueImg(b, code, im, false) }, () => { busy[code]--; });
-  await flushImgs(); delete busy[code]; redraw();
-  if (errs.length) toast(`${errs.length} foto(s) no se subieron: ${errs[0][1].message}`, true); else toast(`${plural(files.length, 'foto agregada', 'fotos agregadas')} a ${code}`);
+  const bk = code + (field === 'imgsT' ? '|T' : ''); busy[bk] = (busy[bk] || 0) + files.length; redraw();
+  const errs = await pool(files, 2, async f => { const { im } = await uploadOne(f); queueImg(b, code, im, false, 1, field) }, () => { busy[bk]--; });
+  await flushImgs(); delete busy[bk]; redraw();
+  if (errs.length) toast(`${errs.length} foto(s) no se subieron: ${errs[0][1].message}`, true); else toast(`${plural(files.length, field === 'imgsT' ? 'foto de temporada agregada' : 'foto agregada', field === 'imgsT' ? 'fotos de temporada agregadas' : 'fotos agregadas')} a ${code}`);
 }
 
 // ======================= utilidades =======================
@@ -1095,6 +1148,7 @@ function bind() {
     else if (D.act === 'hideDsc') { const by = {}; A.ALL.filter(p => p.descontinuado && !p.oculto).forEach(p => (by[p.marca] ??= []).push(String(p.codigo))); const before = Object.entries(by).map(([b, cs]) => [b, prodsOf(b).filter(p => cs.includes(String(p.codigo))).map(p => JSON.parse(JSON.stringify(p)))]); const n = Object.values(by).flat().length; Promise.all(Object.entries(by).map(([b, cs]) => mutate(b, ps => ps.map(p => cs.includes(String(p.codigo)) ? { ...p, oculto: true } : p)))).then(() => { refresh(); toast(`${plural(n, 'modelo ocultado', 'modelos ocultados')}`, false, () => Promise.all(before.map(([b, l]) => restore(b, l))).then(refresh)) }).catch(err => toast(A.errMsg(err), true)) }
     else if (D.act === 'apply') applyDiff();
     else if (D.act === 'freshRead') freshRead();
+    else if (D.act === 'stockFull') stockFull();
     else if (D.act === 'freshGo') freshGo();
     else if (D.act === 'freshCancel') { S.diff = null; $('#diff').innerHTML = '' }
     else if (D.act === 'tpl') xlsxSave('plantilla-catalogo.xlsx', TPL);
@@ -1139,6 +1193,7 @@ function bind() {
     if (t.classList.contains('bsel')) S.brand = t.value;
     if (t.dataset.sw && S.dr) { const k = t.dataset.sw; patch(S.dr.brand, S.dr.code, x => k === 'agotado' ? { ...x, agotado: !t.checked } : k === 'desc' ? { ...x, descontinuado: t.checked } : k === 'oferta' ? { ...x, oferta: t.checked ? (x.oferta || true) : false } : k === 'temp' ? { ...x, temp: t.checked } : { ...x, oculto: !t.checked }).then(drawDrawer) }
     if (t.dataset.dadd !== undefined && t.files.length && S.dr) { addTo(S.dr.code, [...t.files], S.dr.brand); t.value = '' }
+    if (t.dataset.tadd !== undefined && t.files.length && S.dr) { addTo(S.dr.code, [...t.files], S.dr.brand, 'imgsT'); t.value = '' }
     if (t.dataset.catother !== undefined && t.value.trim() && S.dr) { const v = cap(t.value); t.value = ''; patch(S.dr.brand, S.dr.code, x => ({ ...x, categoria: v })).then(drawDrawer) }
   });
   // búsqueda global de modelos
@@ -1234,6 +1289,12 @@ const CSS = `#panel{position:fixed;inset:0;z-index:50;background:var(--bg);displ
 #panel .switch.big span{font-weight:600}
 #panel .pill.tpp{background:#fff1b8;color:#7a5a00}
 @media(max-width:860px){#panel .egrid{grid-template-columns:1fr}}
+#panel .tphotos{background:#fffbea;border:1px dashed #f0d77a;padding:8px;border-radius:12px}
+#panel .dphotos .tmain{background:#f2c230;color:#3a2f00}
+#panel .tpick{margin-top:8px}#panel .tpk{border:2px solid transparent;padding:0;border-radius:10px;overflow:hidden;width:72px;height:90px;background:none}#panel .tpk:hover{border-color:var(--ink)}#panel .tpk img{width:100%;height:100%;object-fit:cover}
+#panel button.addph{background:#fff;font:inherit}
+#panel .kpis.sm{grid-template-columns:repeat(3,1fr);margin:0}#panel .kpis.sm div{padding:10px 14px}#panel .kpis.sm b{font-size:26px}
+#panel .sktw{overflow-x:auto;margin-bottom:10px}#panel .skt{border-collapse:collapse;font-size:13px}#panel .skt th,#panel .skt td{padding:4px 8px;text-align:center;border-bottom:1px solid var(--line)}#panel .skt tbody th{text-align:left;font-weight:500}#panel .skt .yes{color:#2f7a4f;font-weight:600}#panel .skt .no{color:#b3261e;font-weight:600;background:#fbe9e7}#panel .skt .unk,#panel .skt .na{color:var(--mute)}
 #panel .pill.dscp{background:#8a6d3b22;color:#8a6d3b}#panel .genl{color:var(--mute)}
 #panel .chk{display:flex;gap:8px;align-items:center;font-size:14px;min-height:44px}#panel .chk input{width:20px;height:20px;accent-color:var(--wine)}
 #panel .ol{margin:0;padding-left:20px;color:var(--mute);font-size:15px}

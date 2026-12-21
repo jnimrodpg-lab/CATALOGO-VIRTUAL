@@ -27,6 +27,13 @@ service cloud.firestore {
       allow write: if esAdmin();
     }
 
+    // Stock por SKU (Bsale, sucursal principal): todos pueden ver, solo los administradores cambian.
+    // Las ventas lo actualizan desde Cloudflare con una cuenta de servicio.
+    match /stock/{doc} {
+      allow read: if true;
+      allow write: if esAdmin();
+    }
+
     // Todo lo demás queda cerrado.
     match /{document=**} {
       allow read, write: if false;
