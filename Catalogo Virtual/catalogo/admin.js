@@ -465,6 +465,7 @@ function vHoja() {
     <tr><td>linea</td><td>Sensual</td></tr><tr><td>categoria</td><td>Brasier, Tanga, Faja… (vacío = automática por el nombre)</td></tr><tr><td>etiquetas</td><td>Encaje; Sin aro; Algodón</td></tr><tr><td>precio · precio_mayor</td><td>59.90 · 45</td></tr><tr><td>agotado</td><td>«sí» (todo) · «Negro; XL» (colores o tallas) · «no»</td></tr><tr><td>oculto</td><td>«sí» lo esconde del catálogo</td></tr><tr><td>conjunto</td><td>10370 (mismo valor en las prendas que van juntas)</td></tr>
     <tr><td>descripcion</td><td>Copa sin realce | Varillas laterales</td></tr><tr><td>tallas</td><td>32-34-36-38 · S-M-L</td></tr>
     <tr><td>colores</td><td>Blanco; Negro; Vino Oscuro #5c1d2a</td></tr><tr><td>orden</td><td>1, 2, 3…</td></tr>
+    <tr><td>sku</td><td>Solo en hojas de una fila por talla y color: el código de la variante, igual que en Bsale (ej. JF10026TS-Aza). Sirve para el stock Disponible / No disponible.</td></tr>
     <tr><td>oferta</td><td>«sí» o un texto corto para la etiqueta: 2x1, Liquidación, -20% (vacío = sin oferta)</td></tr>
     <tr><td>genero</td><td>Mujer · Varón · Niña · Niño (vacío = automático por el nombre)</td></tr>
     <tr><td>descontinuado</td><td>«sí» (todo el modelo) · «Coral; XL» (colores o tallas). También vale escribir «(D)» en el nombre o en el color.</td></tr>
@@ -710,7 +711,7 @@ function inventoryRows(aoa, src, head, nk) {
     if (m.precioMay !== null) { p.precioMay = m.precioMay; p._has.precio_mayor = 1 }
     return p;
   });
-  return { rows, bad, inv: body.length };
+  return { rows, bad, inv: body.length, skuN: rows.reduce((a, p) => a + Object.keys(p.skus || {}).length, 0), skuCol: cSku >= 0 ? String(aoa[0][cSku]).trim() : cSku2 >= 0 ? String(aoa[0][cSku2]).trim() : '' };
 }
 function rowsFromAoa(aoa, src) {
   aoa = aoa.filter(r => r && r.some(c => String(c ?? '').trim()));
@@ -815,7 +816,8 @@ function diffHTML(d) {
   ${d.ferr?.length ? `<p class="warnbox"><b>Tu hoja tiene errores de fórmula (#REF!, #N/A…)</b> en ${plural(d.ferr.length, 'modelo', 'modelos')}: ${d.ferr.slice(0, 8).map(e).join(', ')}${d.ferr.length > 8 ? '…' : ''}. Esas celdas se toman como vacías (si falta el nombre, uso el tipo de prenda y el código). Para que salga bien el nombre, corrige la fórmula en tu hoja: suele pasar cuando se borra una columna o una pestaña de la que dependía.</p>` : ''}
   ${d.badSz?.length ? `<p class="warnbox"><b>Revisa la columna de tallas:</b> en ${plural(d.badSz.length, 'modelo', 'modelos')} hay valores que no parecen tallas (por ejemplo «${e(d.badSz[0].tallas)}» en ${e(d.badSz[0].codigo)}). No se mostrarán en el filtro de tallas. Suele pasar cuando los títulos de las columnas están corridos.</p>` : ''}
   ${(() => { const sc = d.brands.flatMap(b => b.rows.filter(r => r.sinCodigo).map(r => b.marca)); if (!sc.length) return ''; const bs = [...new Set(sc)]; return `<p class="warnbox">${plural(sc.length, 'modelo no tiene', 'modelos no tienen')} código en tu hoja (${bs.slice(0, 6).map(e).join(', ')}${bs.length > 6 ? '…' : ''}). Los agrupé por su nombre para que no se pierdan. Si les pones código en la hoja, quedarán mejor identificados.</p>` })()}
-  ${d.inv ? `<p class="okbox">Tu hoja tiene una fila por talla y color (${d.inv.toLocaleString('es')} filas). Las agrupé en <b>${d.nModels.toLocaleString('es')} modelos</b>, cada uno con sus tallas y colores. Los nombres con «(D)» se unen a su modelo y se marcan como descontinuados.</p>` : ''}
+  ${d.inv ? `<p class="okbox">Tu hoja tiene una fila por talla y color (${d.inv.toLocaleString('es')} filas). Las agrupé en <b>${d.nModels.toLocaleString('es')} modelos</b>, cada uno con sus tallas y colores. Los nombres con «(D)» se unen a su modelo y se marcan como descontinuados.</p>
+  ${d.skuN ? `<p class="okbox">✓ <b>${d.skuN.toLocaleString('es')} SKU</b> leídos de la columna «${e(d.skuCol)}»: cada uno queda vinculado a su color y talla para el stock de Bsale.</p>` : `<p class="warnbox">No encontré SKU en tu hoja: agrega o revisa la columna <b>Sku</b> (un código por fila, el mismo de Bsale).</p>`}` : ''}
   ${d.bad.length ? `<p class="warn">${d.bad.length} filas sin marca, código o nombre se omiten (${e(d.bad.slice(0, 5).join(', '))}${d.bad.length > 5 ? '…' : ''}).</p>` : ''}
   ${d.dup.length ? `<p class="warn">Códigos repetidos (se usa la última fila): ${e(d.dup.slice(0, 8).join(', '))}</p>` : ''}
   <div class="dgrid">${d.brands.map(b => `<div class="dcard"><b>${e(b.marca)}</b>
@@ -829,20 +831,20 @@ function diffHTML(d) {
 }
 async function runSync(fromFile) {
   const out = $('#diff'); if (out) out.innerHTML = '<p class="note">Leyendo…</p>';
-  const rows = [], bad = [], errs = []; let inv = 0; ERRS = [];
+  const rows = [], bad = [], errs = []; let inv = 0, skuN = 0, skuCol = ''; ERRS = [];
   try {
     if (fromFile) {
       let aoa; if (/\.(csv|tsv|txt)$/i.test(fromFile.name)) aoa = parseText(await fromFile.text());
       else { const X = await loadX(); const wb = X.read(await fromFile.arrayBuffer()); aoa = X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false, defval: '' }) }
-      const r = rowsFromAoa(aoa, fromFile.name); if (r.err) errs.push(r.err); else { rows.push(...r.rows); bad.push(...r.bad); inv += r.inv || 0 }
+      const r = rowsFromAoa(aoa, fromFile.name); if (r.err) errs.push(r.err); else { rows.push(...r.rows); bad.push(...r.bad); inv += r.inv || 0; skuN += r.skuN || 0; if (r.skuCol) skuCol = r.skuCol }
     } else {
       for (const [i, u] of (S.aj.sheets || []).entries()) {
-        try { const r = rowsFromAoa(parseText(await fetchSheet(u) + '\n'), `Hoja ${i + 1}`); if (r.err) errs.push(r.err); else { rows.push(...r.rows); bad.push(...r.bad); inv += r.inv || 0 } }
+        try { const r = rowsFromAoa(parseText(await fetchSheet(u) + '\n'), `Hoja ${i + 1}`); if (r.err) errs.push(r.err); else { rows.push(...r.rows); bad.push(...r.bad); inv += r.inv || 0; skuN += r.skuN || 0; if (r.skuCol) skuCol = r.skuCol } }
         catch (err) { errs.push(`Hoja ${i + 1}: ${err.message}`) }
       }
     }
   } catch (err) { errs.push(err.message) }
-  S.diff = computeDiff(rows, bad, errs); S.diff.fromFile = !!fromFile; S.diff.ferr = [...new Set(ERRS)]; S.diff.inv = inv; S.diff.nModels = rows.length;
+  S.diff = computeDiff(rows, bad, errs); S.diff.fromFile = !!fromFile; S.diff.ferr = [...new Set(ERRS)]; S.diff.inv = inv; S.diff.nModels = rows.length; S.diff.skuN = skuN; S.diff.skuCol = skuCol;
   if (S.tab !== 'hoja') { S.tab = 'hoja'; refresh() } else $('#diff').innerHTML = diffHTML(S.diff);
 }
 // ---------- volver a cargar desde cero ----------
