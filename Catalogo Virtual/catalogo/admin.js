@@ -45,7 +45,7 @@ export function init(api) {
   bind(); loadAjustes();
 }
 export function open() { root.hidden = false; document.documentElement.style.overflow = 'hidden'; if (!S.brand) S.brand = brands()[0] || ''; refresh() }
-function close() { flushFields(); closeDrawer(); root.hidden = true; document.documentElement.style.overflow = ''; A.closed() }
+export function close() { flushFields(); closeDrawer(); root.hidden = true; document.documentElement.style.overflow = ''; A.closed() }
 export function refresh() {
   if (!root || root.hidden) return;
   root.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-current', b.dataset.tab === S.tab ? 'page' : 'false'));
@@ -153,10 +153,6 @@ function vInicio() {
   ].filter(Boolean);
   $('#v-inicio').innerHTML = `
   <p class="hello">Hola${A.user?.displayName ? ', ' + e(A.user.displayName.split(' ')[0]) : ''} 👋</p>
-  ${estadoHTML()}
-  ${stockHTML()}
-  <div class="tasks">${tasks.map(([t, d, acts], i) => `<div class="task${i === 0 ? ' first' : ''}"><div><b>${e(t)}</b><p>${e(d)}</p></div><div class="row">${acts.map(([l, tab, act, fil], j) => `<button class="btn${j ? ' ghost' : ''}" ${tab ? `data-go="${tab}"` : ''} ${act ? `data-act="${act}"` : ''} ${fil ? `data-fil="${fil}"` : ''}>${e(l)}</button>`).join('')}</div></div>`).join('')}
-  ${!n.foto && !n.auto && (!SHOWP || !n.precio) && P.length ? '<div class="task done"><b>✓ Todo al día</b><p>Todos los modelos tienen foto y categoría.</p></div>' : ''}</div>
   <div class="kpis">
     <div><b>${brands().length}</b><span>marcas</span></div>
     <div><b>${P.length}</b><span>modelos</span></div>
@@ -164,6 +160,9 @@ function vInicio() {
     <div><b>${n.out}</b><span>con agotados</span></div>
     <div><b>${n.hid}</b><span>ocultos</span></div>
   </div>
+  <div class="tasks">${tasks.map(([t, d, acts], i) => `<div class="task${i === 0 ? ' first' : ''}"><div><b>${e(t)}</b><p>${e(d)}</p></div><div class="row">${acts.map(([l, tab, act, fil], j) => `<button class="btn${j ? ' ghost' : ''}" ${tab ? `data-go="${tab}"` : ''} ${act ? `data-act="${act}"` : ''} ${fil ? `data-fil="${fil}"` : ''}>${e(l)}</button>`).join('')}</div></div>`).join('')}
+  ${!n.foto && !n.auto && (!SHOWP || !n.precio) && P.length ? '<div class="task done"><b>✓ Todo al día</b><p>Todos los modelos tienen foto y categoría.</p></div>' : ''}</div>
+  <div class="hgrid">${estadoHTML()}${stockHTML()}</div>
   ${S.ajErr ? `<p class="bad">No pude leer los ajustes: ${e(S.ajErr)} Revisa que las reglas de Firestore incluyan «ajustes» (ver README).</p>` : ''}`;
 }
 
@@ -345,6 +344,12 @@ function drawDrawer() {
         </div>
         ${S.tpick ? `<div class="tpick"><p class="note">Toca la foto que quieres usar en ${e(A.tcfg().nombre)}:</p><div class="dphotos">${p.imgs.map((im, i) => `<button class="tpk" data-tpick="${i}"><img src="${e(A.imgUrl(im.t))}" alt="Foto ${i + 1}"></button>`).join('')}</div></div>` : ''}
         ${!(p.imgsT || []).length ? `<p class="note">Sin fotos propias: en la pestaña se usa la foto amarilla si la tiene, o la principal.</p>` : ''}</section>
+      <section class="dsec"><h4>Conjuntos</h4>
+        ${(() => { const ss = A.setsOf(p); return ss.length ? `<div class="cjl">${ss.map(g => `<div class="cji">${g.img ? `<img src="${e(A.imgUrl(g.img.t))}" alt="">` : '<span class="ph0"></span>'}<span><b>${g.items.map(x => e(x.codigo)).join(' + ')}</b><small>${e(g.nombre || g.items.map(x => x.nombre).join(' + '))}</small><small class="note">${g.pid ? `creado en el panel · ${plural(g.setImgs.length, 'foto propia', 'fotos propias')}` : 'viene de tu hoja (columna conjunto) o de las fotos'}</small></span>
+          <span class="cja">${g.pid ? `<label class="lnkb">+ Foto<input type="file" accept="image/*" multiple hidden data-cjimg="${e(g.pid)}"></label><button class="lnkb" data-cjdel="${e(g.pid)}">Quitar</button>` : ''}</span></div>`).join('')}</div>` : '<p class="note">Este modelo no forma conjunto todavía.</p>' })()}
+        <div class="row"><input class="inp" id="cjNew" list="dlCodes" placeholder="Código de la otra prenda (ej. 10251)" style="flex:1;min-width:180px"><button class="btn ghost sm" data-cjadd>Crear conjunto</button></div>
+        <datalist id="dlCodes">${prodsOf(S.dr.brand).filter(x => String(x.codigo) !== String(c)).slice(0, 2000).map(x => `<option value="${e(x.codigo)}">${e(x.nombre)}</option>`).join('')}</datalist>
+        <p class="note">Puedes crear varios: un código puede estar en más de un conjunto. Para varias prendas, sepáralas con coma (10251, 10040).</p></section>
       <section class="dsec"><h4>Oferta</h4>
         <label class="switch"><input type="checkbox" data-sw="oferta" ${p.oferta ? 'checked' : ''}><i></i><span>${p.oferta ? 'En oferta: sale en «Ofertas» con su etiqueta' : 'No está en oferta'}</span></label>
         ${p.oferta ? `<label class="fld"><span>Texto de la etiqueta (opcional)</span><input class="inp" data-f="oferta" maxlength="30" value="${e(typeof p.oferta === 'string' ? p.oferta : '')}" placeholder="Oferta · 2x1 · Liquidación · -20%"></label>` : ''}</section>
@@ -420,6 +425,16 @@ async function drawerClick(t, D) {
   else if (D.ds !== undefined) await patch(b, c, x => { const s = new Set(x.descTallas || []); s.has(D.ds) ? s.delete(D.ds) : s.add(D.ds); return { ...x, descTallas: [...s] } }).then(rerender);
   else if (D.oc !== undefined) await patch(b, c, x => { const s = new Set(x.agotadoColores || []); s.has(D.oc) ? s.delete(D.oc) : s.add(D.oc); return { ...x, agotadoColores: [...s] } }).then(rerender);
   else if (D.os !== undefined) await patch(b, c, x => { const s = new Set(x.agotadoTallas || []); s.has(D.os) ? s.delete(D.os) : s.add(D.os); return { ...x, agotadoTallas: [...s] } }).then(rerender);
+  else if (D.cjadd !== undefined) {
+    const codes = $('#cjNew').value.split(/[,;\s]+/).map(x => x.trim()).filter(Boolean);
+    const all = prodsOf(b), bad = codes.filter(x => !all.some(q => String(q.codigo).toLowerCase() === x.toLowerCase())); if (!codes.length) return toast('Escribe el código de la otra prenda', true); if (bad.length) return toast(`No encuentro ${bad.join(', ')} en ${b}`, true);
+    const norm = codes.map(x => String(all.find(q => String(q.codigo).toLowerCase() === x.toLowerCase()).codigo));
+    const list = [...(A.BR[A.slug(b)]?.conjuntos || [])], key = [String(c), ...norm].sort().join('+');
+    if (A.setsOf(p).some(g => g.items.map(x => String(x.codigo)).sort().join('+') === key)) return toast('Ese conjunto ya existe', true);
+    list.push({ id: Date.now().toString(36), codigos: [String(c), ...norm], imgs: [] });
+    setSave('saving'); try { await A.saveSets(b, list); setSave('ok'); toast('Conjunto creado'); rerender() } catch (err) { setSave('err'); toast(A.errMsg(err), true) }
+  }
+  else if (D.cjdel) { const before = [...(A.BR[A.slug(b)]?.conjuntos || [])]; const list = before.filter(x => x.id !== D.cjdel); try { await A.saveSets(b, list); toast('Conjunto quitado', false, () => A.saveSets(b, before).then(rerender)); rerender() } catch (err) { toast(A.errMsg(err), true) } }
   else if (D.tmove !== undefined) { const i = +D.i, j = i + +D.tmove; await patch(b, c, x => { const im = [...(x.imgsT || [])];[im[i], im[j]] = [im[j], im[i]]; return { ...x, imgsT: im } }).then(rerender) }
   else if (D.tdel !== undefined) { const before = JSON.parse(JSON.stringify(p.imgsT || [])); await patch(b, c, x => { const im = [...(x.imgsT || [])]; im.splice(+D.tdel, 1); return { ...x, imgsT: im } }).then(rerender); toast('Foto de temporada quitada', false, () => patch(b, c, x => ({ ...x, imgsT: before })).then(rerender)) }
   else if (D.tcopy !== undefined) { S.tpick = !S.tpick; rerender() }
@@ -462,7 +477,7 @@ function vHoja() {
   <details class="card"><summary><b>Columnas de la hoja</b></summary>
     <table class="tbl"><tr><th>Columna</th><th>Ejemplo</th></tr>
     <tr><td><b>marca</b> *</td><td>Jacky Form</td></tr><tr><td><b>codigo</b> *</td><td>10370</td></tr><tr><td><b>nombre</b> *</td><td>Strapless de encaje</td></tr>
-    <tr><td>linea</td><td>Sensual</td></tr><tr><td>categoria</td><td>Brasier, Tanga, Faja… (vacío = automática por el nombre)</td></tr><tr><td>etiquetas</td><td>Encaje; Sin aro; Algodón</td></tr><tr><td>precio · precio_mayor</td><td>59.90 · 45</td></tr><tr><td>agotado</td><td>«sí» (todo) · «Negro; XL» (colores o tallas) · «no»</td></tr><tr><td>oculto</td><td>«sí» lo esconde del catálogo</td></tr><tr><td>conjunto</td><td>10370 (mismo valor en las prendas que van juntas)</td></tr>
+    <tr><td>linea</td><td>Sensual</td></tr><tr><td>categoria</td><td>Brasier, Tanga, Faja… (vacío = automática por el nombre)</td></tr><tr><td>etiquetas</td><td>Encaje; Sin aro; Algodón</td></tr><tr><td>precio · precio_mayor</td><td>59.90 · 45</td></tr><tr><td>agotado</td><td>«sí» (todo) · «Negro; XL» (colores o tallas) · «no»</td></tr><tr><td>oculto</td><td>«sí» lo esconde del catálogo</td></tr><tr><td>conjunto</td><td>10370 (mismo valor en las prendas que van juntas). Si un código está en varios conjuntos, sepáralos con «;»: 10307-10314; 10306-10307</td></tr>
     <tr><td>descripcion</td><td>Copa sin realce | Varillas laterales</td></tr><tr><td>tallas</td><td>32-34-36-38 · S-M-L</td></tr>
     <tr><td>colores</td><td>Blanco; Negro; Vino Oscuro #5c1d2a</td></tr><tr><td>orden</td><td>1, 2, 3…</td></tr>
     <tr><td>sku</td><td>Solo en hojas de una fila por talla y color: el código de la variante, igual que en Bsale (ej. JF10026TS-Aza). Sirve para el stock Disponible / No disponible.</td></tr>
@@ -1023,6 +1038,8 @@ function matchFile(file, defBrand, force) {
   const inB = l => fbrand ? l.filter(p => p.marca === fbrand) : l;
   const pick = l => { l = inB(l); if (l.length > 1) { const d = l.filter(p => p.marca === defBrand); if (d.length) l = d } return l };
   const res = (hits, color = '', how = '') => ({ brand: hits[0]?.marca || fbrand || defBrand, hits, color, how, n });
+  // 0) conjunto: dos o más códigos de la misma marca en el nombre o la carpeta (10204-10251_1.jpg)
+  for (const cand of [core, ...[...segs].reverse()]) { const toks = [...new Set(A.norm(cand).split(/[^a-z0-9]+/).filter(Boolean))]; const found = toks.map(t => pick(codes.get(t) || [])[0]).filter(Boolean); const br = found[0]?.marca; const same = found.filter(p => p.marca === br); if (same.length >= 2) return { ...res(same, '', 'conjunto'), set: true } }
   // 1) SKU / código de imagen exacto
   for (const cand of [core, base, ...[...segs].reverse()]) { const a = alias.get(flatK(cand)); if (a && (!fbrand || a[0].marca === fbrand)) return res([a[0]], a[1] || colorIn(a[0], base), 'sku') }
   // 2) código del modelo exacto (archivo o carpeta)
@@ -1055,6 +1072,21 @@ async function expandZips(files) {
   return out;
 }
 let bulkRun = 0;
+// fotos de conjuntos: se guardan en el conjunto (se crea si no existe)
+let setQ = {};
+async function flushSets() {
+  const q = setQ; setQ = {};
+  for (const [b, items] of Object.entries(q)) {
+    const list = [...(A.BR[A.slug(b)]?.conjuntos || [])];
+    for (const it of items.sort((x, y) => x.n - y.n)) {
+      const key = [...it.codes].sort().join('+');
+      let c = list.find(x => [...(x.codigos || [])].map(String).sort().join('+') === key);
+      if (!c) { c = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), codigos: it.codes, imgs: [] }; list.push(c) }
+      c.imgs = [...(c.imgs || []), it.im];
+    }
+    try { await A.saveSets(b, list) } catch (err) { toast(A.errMsg(err), true) }
+  }
+}
 async function bulk(files) {
   files = (await expandZips(files)).filter(isImg).sort((a, b) => (a._path || a.webkitRelativePath || a.name).localeCompare(b._path || b.webkitRelativePath || b.name, 'es', { numeric: true }));
   if (!files.length) return;
@@ -1063,7 +1095,7 @@ async function bulk(files) {
   IDX = null; const plan = files.map((f, i) => ({ f, i: run + '-' + i, ...matchFile(f, def) }));
   const ok = plan.filter(x => x.hits.length), no = plan.filter(x => !x.hits.length);
   const firstReplace = new Set();
-  $('#fList').insertAdjacentHTML('afterbegin', plan.map(x => `<div class="qi" id="q${x.i}"><span class="qs">${x.hits.length ? '⏳' : '⚠️'}</span><span class="qn">${e(x.f._path?.slice(1) || x.f.webkitRelativePath || x.f.name)}</span><span class="qm">${x.hits.length ? e(x.brand) + ' · ' + x.hits.map(h => e(h.codigo) + ' ' + e(h.nombre)).join(', ') + (x.color ? ` · <span class="cl">${e(x.color)}</span>` : '') : `<select data-assign="${x.i}" class="sel"><option value="">Asignar a…</option>${prodsOf(x.brand).map(p => `<option value="${e(p.codigo)}">${e(p.codigo)} · ${e(p.nombre)}</option>`).join('')}</select>`}</span></div>`).join(''));
+  $('#fList').insertAdjacentHTML('afterbegin', plan.map(x => `<div class="qi" id="q${x.i}"><span class="qs">${x.hits.length ? '⏳' : '⚠️'}</span><span class="qn">${e(x.f._path?.slice(1) || x.f.webkitRelativePath || x.f.name)}</span><span class="qm">${x.hits.length ? e(x.brand) + ' · ' + (x.set ? '<b>Conjunto</b> ' + x.hits.map(h => e(h.codigo)).join(' + ') : x.hits.map(h => e(h.codigo) + ' ' + e(h.nombre)).join(', ')) + (x.color ? ` · <span class="cl">${e(x.color)}</span>` : '') : `<select data-assign="${x.i}" class="sel"><option value="">Asignar a…</option>${prodsOf(x.brand).map(p => `<option value="${e(p.codigo)}">${e(p.codigo)} · ${e(p.nombre)}</option>`).join('')}</select>`}</span></div>`).join(''));
   for (const x of no) { const s = root.querySelector(`[data-assign="${x.i}"]`); s?.addEventListener('change', () => { const p = prodsOf(x.brand).find(p => String(p.codigo) === s.value); if (!p) return; x.hits = [p]; s.replaceWith(document.createTextNode(x.brand + ' · ' + p.codigo)); go([x]) }) }
   let orig = 0, out = 0, done = 0, total = 0;
   const sum = () => $('#fSum').innerHTML = `<div class="row sb"><b>${done} de ${total} fotos subidas</b><span class="note">${mb(orig)} originales → ${mb(out)}</span></div><div class="prog"><i style="width:${total ? done / total * 100 : 0}%"></i></div>${no.length ? `<p class="warn">${no.length} fotos sin coincidencia: elige a qué modelo van en la lista.</p>` : ''}`;
@@ -1074,11 +1106,12 @@ async function bulk(files) {
       try {
         row.querySelector('.qs').textContent = '⬆️';
         const { im, bytes } = await uploadOne(x.f); orig += x.f.size; out += bytes;
+        if (x.set) { (setQ[x.brand] ??= []).push({ codes: x.hits.map(p => String(p.codigo)), im, n: x.n }) } else
         for (const p of x.hits) { const key = x.brand + '|' + p.codigo; const rep = replace && !firstReplace.has(key); firstReplace.add(key); queueImg(x.brand, String(p.codigo), x.color ? { ...im, c: x.color } : im, rep, x.n, fld) }
         row.querySelector('.qs').textContent = '✅';
       } catch (err) { row.querySelector('.qs').textContent = '❌'; row.querySelector('.qm').insertAdjacentHTML('beforeend', ` <span class="bad">${e(err.message)}</span>`) }
     }, () => { done++; sum() });
-    await flushImgs();
+    await flushImgs(); await flushSets();
   };
   await go(ok);
 }
@@ -1187,7 +1220,7 @@ function bind() {
     if (ev.key === 'Enter' && t.id === 'ncName') { ev.preventDefault(); root.querySelector('[data-addcol]')?.click() }
     if (ev.key === 'Enter' && t.id === 'bVal') { ev.preventDefault(); bulkGo() }
   });
-  root.addEventListener('change', ev => {
+  root.addEventListener('change', async ev => {
     const t = ev.target;
     if (t.id === 'sheetFile' && t.files[0]) { runSync(t.files[0]); t.value = '' }
     if (t.dataset.dassign && t.value) { const [b, k] = t.dataset.dassign.split('|'); const it = DR[b]?.scan?.items[+k]; const p = prodsOf(b).find(p => String(p.codigo) === t.value); if (it && p) { it.hits = [p]; it.color = colorIn(p, it.name); const r = [...root.querySelectorAll('[data-dres]')].find(x => x.dataset.dres === b); if (r) r.outerHTML = driveResHTML(b, DR[b]) } }
@@ -1195,6 +1228,7 @@ function bind() {
     if (t.classList.contains('bsel')) S.brand = t.value;
     if (t.dataset.sw && S.dr) { const k = t.dataset.sw; patch(S.dr.brand, S.dr.code, x => k === 'agotado' ? { ...x, agotado: !t.checked } : k === 'desc' ? { ...x, descontinuado: t.checked } : k === 'oferta' ? { ...x, oferta: t.checked ? (x.oferta || true) : false } : k === 'temp' ? { ...x, temp: t.checked } : { ...x, oculto: !t.checked }).then(drawDrawer) }
     if (t.dataset.dadd !== undefined && t.files.length && S.dr) { addTo(S.dr.code, [...t.files], S.dr.brand); t.value = '' }
+    if (t.dataset.cjimg && t.files.length && S.dr) { const b = S.dr.brand, id = t.dataset.cjimg, files = [...t.files]; t.value = ''; setSave('saving'); try { const ims = []; for (const f of files) ims.push((await uploadOne(f)).im); const list = (A.BR[A.slug(b)]?.conjuntos || []).map(x => x.id === id ? { ...x, imgs: [...(x.imgs || []), ...ims] } : x); await A.saveSets(b, list); setSave('ok'); toast(plural(ims.length, 'foto agregada al conjunto', 'fotos agregadas al conjunto')); drawDrawer() } catch (err) { setSave('err'); toast(A.errMsg(err), true) } }
     if (t.dataset.tadd !== undefined && t.files.length && S.dr) { addTo(S.dr.code, [...t.files], S.dr.brand, 'imgsT'); t.value = '' }
     if (t.dataset.catother !== undefined && t.value.trim() && S.dr) { const v = cap(t.value); t.value = ''; patch(S.dr.brand, S.dr.code, x => ({ ...x, categoria: v })).then(drawDrawer) }
   });
@@ -1297,6 +1331,7 @@ const CSS = `#panel{position:fixed;inset:0;z-index:50;background:var(--bg);displ
 #panel button.addph{background:#fff;font:inherit}
 #panel .kpis.sm{grid-template-columns:repeat(3,1fr);margin:0}#panel .kpis.sm div{padding:10px 14px}#panel .kpis.sm b{font-size:26px}
 #panel .sktw{overflow-x:auto;margin-bottom:10px}#panel .skt{border-collapse:collapse;font-size:13px}#panel .skt th,#panel .skt td{padding:4px 8px;text-align:center;border-bottom:1px solid var(--line)}#panel .skt tbody th{text-align:left;font-weight:500}#panel .skt .yes{color:#2f7a4f;font-weight:600}#panel .skt .no{color:#b3261e;font-weight:600;background:#fbe9e7}#panel .skt .unk,#panel .skt .na{color:var(--mute)}
+#panel .cjl{display:grid;gap:8px;margin-bottom:10px}#panel .cji{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:#fff}#panel .cji img,#panel .cji .ph0{width:44px;height:56px;object-fit:cover;border-radius:6px;background:var(--soft);flex:none}#panel .cji span{display:flex;flex-direction:column;min-width:0;flex:1}#panel .cji small{font-size:12.5px}#panel .cja{flex:none!important;flex-direction:row!important;gap:10px}
 #panel .pill.dscp{background:#8a6d3b22;color:#8a6d3b}#panel .genl{color:var(--mute)}
 #panel .chk{display:flex;gap:8px;align-items:center;font-size:14px;min-height:44px}#panel .chk input{width:20px;height:20px;accent-color:var(--wine)}
 #panel .ol{margin:0;padding-left:20px;color:var(--mute);font-size:15px}
@@ -1406,7 +1441,7 @@ const CSS = `#panel{position:fixed;inset:0;z-index:50;background:var(--bg);displ
 #panel .dangerb2{color:var(--bad);border-color:var(--bad)}#panel .dangerb2.armed{background:var(--bad);color:#fff}
 #panel .toast{display:flex;gap:14px;align-items:center;pointer-events:none}#panel .toast.show{pointer-events:auto}#panel .toast .lnkb{color:#f1cf8c;font-weight:600}
 #panel.dopen .bulk{left:calc((100vw - min(520px,100vw)) / 2)}
-@media(max-width:860px){
+@media(max-width:760px){
   #panel{flex-direction:column-reverse}
   #panel .pnav{width:auto;flex-direction:row;padding:4px 6px calc(4px + env(safe-area-inset-bottom));gap:2px;justify-content:space-around}
   #panel .brandp,#panel .sfoot{display:none}
@@ -1441,5 +1476,41 @@ const CSS = `#panel{position:fixed;inset:0;z-index:50;background:var(--bg);displ
 #panel .tchip[aria-pressed=true]{background:#fbeef3;border-color:var(--rose);color:var(--rose)}
 #panel .prog i,#panel .bar i{background:var(--rose)}
 #panel .mcard.act{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
-@media(max-width:860px){#panel .pnav{border-right:0;border-top:1px solid var(--line)}}
+@media(max-width:760px){#panel .pnav{border-right:0;border-top:1px solid var(--line)}}
+/* ===== tablet: menú lateral angosto con íconos, contenido en dos columnas ===== */
+@media(min-width:761px) and (max-width:1180px){
+  #panel .pnav{width:96px;padding:14px 8px calc(14px + env(safe-area-inset-bottom));gap:6px}
+  #panel .brandp,#panel .who{display:none}
+  #panel .pnav [data-tab]{flex-direction:column;gap:5px;min-height:66px;padding:8px 4px;font-size:12px;justify-content:center;text-align:center;line-height:1.15}
+  #panel .pnav .ico{width:22px;height:22px}
+  #panel .nb{position:absolute;top:6px;right:16px;margin:0;font-size:10px;padding:0 5px}
+  #panel .sfoot{padding:6px 0}#panel .sfoot .btn{padding:0 6px;font-size:12px;min-height:40px}
+  #panel .top{padding:12px 20px}#panel .tt p{display:none}
+  #panel .inner{padding:18px 22px 120px}
+  #panel .drawer{width:min(500px,64vw)}
+  #panel.dopen .bulk{left:calc(96px + (100vw - 96px - min(500px,64vw)) / 2)}
+}
+@media(min-width:761px){
+  #panel .hgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;align-items:start}
+  #panel .hgrid>.card{margin:0;height:100%}
+  #panel .kpis{grid-template-columns:repeat(auto-fit,minmax(124px,1fr))}
+}
+/* tablet horizontal y computadora: la lista sigue visible junto al editor */
+@media(min-width:1024px){
+  #panel.dopen .main{padding-right:min(500px,44vw)}
+  #panel .drawer{width:min(500px,44vw)}
+  #panel.dopen .mlist{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+  #panel.dopen .bulk{left:calc((100vw - min(500px,44vw)) / 2 + 112px)}
+  #panel.dopen .gsearch{display:none}
+  #panel.dopen .toast{left:calc((100vw - min(500px,44vw)) / 2 + 48px)}
+}
+#panel .top .btn{white-space:nowrap}
+@media(pointer:coarse){
+  #panel .btn,#panel .inp,#panel .sel{min-height:46px}
+  #panel .cchip,#panel .tchip,#panel .ochip{min-height:42px;padding:0 15px}
+  #panel .dphotos .fbar button{width:34px;height:34px}
+  #panel .pick input{width:24px;height:24px}
+  #panel .mopen{padding-block:12px}
+}
+#panel .top{padding-top:calc(14px + env(safe-area-inset-top))}
 `;

@@ -172,6 +172,38 @@ Las fotos que subes (caminos A y modelo por modelo) se reducen a WebP antes de s
 - **Guía de tallas:** en cada ficha, junto a «Talla», hay un enlace a una tabla de medidas según el tipo de prenda y el público, con las tallas del modelo resaltadas. Si una marca tiene su propia tabla, súbela como foto en **Panel → Marcas**.
 - **Precios:** el catálogo es de uso interno y no muestra precios. Si algún día los quieres, agrega `precios: true,` en `config.js`.
 
+## Conjuntos
+
+La pestaña **Conjuntos** (arriba, junto a Mujer / Varón / Niñas / Niños) muestra cada conjunto como una tarjeta propia («CONJUNTO · MARCA», con los códigos «10204 · 10251»). Cada prenda sigue teniendo también su tarjeta individual.
+
+Un mismo código puede estar en **varios conjuntos**. Al buscar ese código salen todas las opciones: el modelo solo y cada conjunto del que forma parte. La ficha del modelo muestra «Forma conjunto con» y la tarjeta indica «◇ En N conjuntos».
+
+Hay tres formas de crear conjuntos (puedes combinarlas):
+
+1. **Hoja, columna `conjunto`:** escribe los códigos unidos con guion y separa cada conjunto con `;`. Ejemplo para el 10307: `10307-10314; 10306-10307`. Si pones la misma palabra o número en varias filas (forma antigua), también se agrupan.
+2. **Panel → Modelos → abrir un modelo → Conjuntos:** escribe el código de la otra prenda y pulsa **Crear conjunto**. Desde ahí también puedes ponerle fotos propias (**+ Foto**) o quitarlo.
+3. **Fotos con dos códigos en el nombre:** en Fotos (subida en bloque o .zip), un archivo `10204-10251_1.jpg` o una carpeta `10204-10251/` se guarda como foto del conjunto y lo crea si no existía.
+
+Si un conjunto no tiene fotos propias, usa la foto de la primera prenda.
+
+## Uso en tablet y como app
+
+El catálogo se adapta a tablet en vertical y en horizontal, y también a celular y computadora.
+
+- **App instalable (Android y Windows):**
+  - **Tablet o celular Android (Chrome):** toca el botón **Instalar** arriba, o el menú ⋮ → «Instalar app» / «Agregar a pantalla principal».
+  - **Windows (Chrome o Edge):** botón **Instalar** arriba, o el ícono de instalar en la barra de direcciones. Queda en el menú Inicio y la barra de tareas, en su propia ventana.
+  - Guarda las fotos ya vistas para que carguen rápido aunque el wifi falle. Necesita `manifest.webmanifest`, `sw.js` y la carpeta `icons/` junto a `index.html`.
+- **Botón «atrás» de Android:** cierra lo que esté abierto (foto ampliada, ficha, filtros, selección, editor o panel) en vez de salir del catálogo.
+- **Windows:** la tecla `/` o `Ctrl + K` lleva al buscador; las flechas ← → pasan de modelo dentro de la ficha y `Esc` la cierra.
+- **Modo mostrador** (botón con ícono de pantalla): oculta la portada y los botones de administración, pone fotos grandes y la ficha a pantalla completa con flechas para pasar de modelo. Mientras está activo, la pantalla no se apaga sola. Si nadie lo toca durante 4 minutos, vuelve solo al inicio. Se sale con «Salir del modo mostrador».
+- **Fotos de las tarjetas:** con el dedo se deslizan hacia los lados para ver hasta 4 fotos del modelo. Con mouse, la segunda foto aparece al pasar el cursor.
+- **Ficha:** deslizar la foto cambia de foto; deslizar el texto pasa al modelo anterior o siguiente; arrastrar la foto hacia abajo cierra la ficha. Tocar la foto la amplía: se puede pellizcar o tocar dos veces para acercar.
+- **Tamaño de las fotos:** los tres botones junto a «Orden» cambian entre fotos grandes, normal y compacta. La tablet recuerda la elección.
+- **Filtros:** en pantallas anchas puedes ocultar la barra lateral con «Ocultar filtros» para ver 4 columnas. En vertical, los filtros se abren como panel lateral (se cierra deslizando a la izquierda).
+- **Mi selección fija al costado:** en tablet horizontal o computadora, «Fijar al costado» deja el pedido a la vista mientras sigues agregando.
+- **Panel de administración:** en tablet usa un menú lateral angosto con íconos. En horizontal, la lista de modelos sigue visible junto al editor.
+
 ## Estado de la web: Año Nuevo (u otra temporada)
 
 En **Panel → Inicio → Estado de la web** activas una temporada. Al activarla aparece en el catálogo una pestaña **✦ Año Nuevo** y una franja amarilla con el acceso directo; al apagarla desaparecen.
@@ -278,6 +310,9 @@ La primera vez que sincronices verás «N ya no están»: son las fichas antigua
 | «Demasiados productos para una sola ficha» | Una marca admite unos 1.500 productos; divídela en dos marcas |
 
 ## Archivos
+
+Desde esta versión, además de los 5 archivos de siempre, súbelos también: `manifest.webmanifest`, `sw.js` y la carpeta `icons/` (3 imágenes).
+
 
 | Archivo | Qué es |
 |---|---|
