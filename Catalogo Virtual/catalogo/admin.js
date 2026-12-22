@@ -283,9 +283,9 @@ async function bulkGo() {
 function restore(b, before) { const m = new Map(before.map(p => [String(p.codigo), p])); return mutate(b, ps => { const have = new Set(ps.map(p => String(p.codigo))); return [...ps.map(p => m.get(String(p.codigo)) || p), ...before.filter(p => !have.has(String(p.codigo)))] }).then(() => toast('Cambios deshechos')) }
 
 // ======================= Modelos: editor lateral =======================
-function openDrawer(brand, code) { flushFields(); S.tpick = false; S.dr = { brand, code: String(code) }; S.active = String(code); root.querySelector('#drawer').hidden = false; root.classList.add('dopen'); drawDrawer(); root.querySelectorAll('.mcard').forEach(r => r.classList.toggle('act', r.dataset.code === String(code))); setTimeout(() => $('#drawer .dbody').scrollTop = 0) }
+function openDrawer(brand, code) { flushFields(); flushAllOrd(); S.tpick = false; S.dr = { brand, code: String(code) }; S.active = String(code); root.querySelector('#drawer').hidden = false; root.classList.add('dopen'); drawDrawer(); root.querySelectorAll('.mcard').forEach(r => r.classList.toggle('act', r.dataset.code === String(code))); setTimeout(() => $('#drawer .dbody').scrollTop = 0) }
 function newModel() { flushFields(); S.dr = { brand: S.brand || brands()[0] || '', isNew: true }; root.querySelector('#drawer').hidden = false; root.classList.add('dopen'); drawDrawer(); setTimeout(() => $('#nmCode')?.focus(), 50) }
-function closeDrawer() { flushFields(); S.dr = null; const d = root.querySelector('#drawer'); if (d) d.hidden = true; root.classList.remove('dopen'); root.querySelectorAll('.mcard.act').forEach(r => r.classList.remove('act')) }
+function closeDrawer() { flushFields(); flushAllOrd(); S.dr = null; const d = root.querySelector('#drawer'); if (d) d.hidden = true; root.classList.remove('dopen'); root.querySelectorAll('.mcard.act').forEach(r => r.classList.remove('act')) }
 function navDrawer(dir) { const l = S.tab === 'productos' && S.dr?.brand === S.brand ? visible() : A.ALL.filter(p => p.marca === S.dr.brand); const i = l.findIndex(p => String(p.codigo) === S.dr.code); const n = l[i + dir]; if (n) openDrawer(n.marca, n.codigo) }
 function drawDrawer() {
   const d = root.querySelector('#drawer'); if (!S.dr) return;
@@ -316,8 +316,8 @@ function drawDrawer() {
       <button class="xbtn" data-dclose aria-label="Cerrar">×</button></div>
     <div class="dbody">
       <section class="dsec"><h4>Fotos <span class="note">${p.imgs.length ? 'La primera es la principal' : 'Aún no tiene fotos'}</span></h4>
-        <div class="dphotos" id="dPhotos">${p.imgs.map((im, i) => `<figure><img src="${e(A.imgUrl(im.t))}" alt="">${i ? '' : '<span class="main">Principal</span>'}${im.c ? `<span class="phc">${e(im.c)}</span>` : ''}
-          <div class="fbar"><button data-pmove="-1" data-i="${i}" ${i ? '' : 'disabled'} aria-label="Mover a la izquierda">‹</button><button data-pdel="${i}" aria-label="Quitar foto">✕</button><button data-pmove="1" data-i="${i}" ${i < p.imgs.length - 1 ? '' : 'disabled'} aria-label="Mover a la derecha">›</button></div></figure>`).join('')}
+        <div class="dphotos" id="dPhotos">${workImgs(p, S.dr.brand).map((im, i, a) => `<figure draggable="true" data-fi="${i}" title="Arrastra para cambiar el orden"><img src="${e(A.imgUrl(im.t))}" alt="" draggable="false">${i ? '' : '<span class="main">Principal</span>'}${im.c ? `<span class="phc">${e(im.c)}</span>` : ''}
+          <div class="fbar"><button data-pmove="-1" data-i="${i}" ${i ? '' : 'disabled'} aria-label="Mover a la izquierda">‹</button><button data-pdel="${i}" aria-label="Quitar foto">✕</button><button data-pmove="1" data-i="${i}" ${i < a.length - 1 ? '' : 'disabled'} aria-label="Mover a la derecha">›</button></div></figure>`).join('')}
           ${busy[c] ? '<figure class="up"><span class="spin"></span></figure>' : ''}
           <label class="addph">${svg('<path d="M12 5v14M5 12h14"/>')}<span>Agregar</span><input type="file" accept="image/*" multiple data-dadd></label>
           <label class="addph cam">${svg('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>')}<span>Cámara</span><input type="file" accept="image/*" capture="environment" data-dadd></label>
@@ -336,7 +336,7 @@ function drawDrawer() {
       <section class="dsec"><h4>✦ ${e(A.tcfg().nombre)}</h4>
         ${(() => { const w = A.tempWhy(p); return `<label class="switch"><input type="checkbox" data-sw="temp" ${w ? 'checked' : ''}><i></i><span>${w === 'manual' ? 'Incluido a mano' : w === 'etiqueta' ? `Incluido por la etiqueta «${e(A.tcfg().clave)}» de tu hoja` : w === 'amarillo' ? 'Incluido por tener color amarillo' : p.temp === false ? 'Quitado a mano' : 'No está en la temporada'}</span></label>${p.temp !== undefined ? '<button class="lnkb" data-temp-auto>Volver a automático</button>' : ''}` })()}
         <p class="lbl" style="margin-top:10px">Fotos para la pestaña ${e(A.tcfg().nombre)} <span class="note">· en la vista normal se sigue viendo la foto principal de arriba</span></p>
-        <div class="dphotos tphotos" id="tPhotos">${(p.imgsT || []).map((im, i, a) => `<figure><img src="${e(A.imgUrl(im.t))}" alt="">${i ? '' : `<span class="main tmain">✦ ${e(A.tcfg().nombre)}</span>`}
+        <div class="dphotos tphotos" id="tPhotos">${workImgs(p, S.dr.brand, 'imgsT').map((im, i, a) => `<figure><img src="${e(A.imgUrl(im.t))}" alt="">${i ? '' : `<span class="main tmain">✦ ${e(A.tcfg().nombre)}</span>`}
           <div class="fbar"><button data-tmove="-1" data-i="${i}" ${i ? '' : 'disabled'} aria-label="Mover a la izquierda">‹</button><button data-tdel="${i}" aria-label="Quitar foto de temporada">✕</button><button data-tmove="1" data-i="${i}" ${i < a.length - 1 ? '' : 'disabled'} aria-label="Mover a la derecha">›</button></div></figure>`).join('')}
           ${busy[c + '|T'] ? '<figure class="up"><span class="spin"></span></figure>' : ''}
           <label class="addph tadd">${svg('<path d="M12 5v14M5 12h14"/>')}<span>Agregar</span><input type="file" accept="image/*" multiple data-tadd></label>
@@ -381,7 +381,11 @@ function drawDrawer() {
   $('#ncName').oninput = ev => { const h = A.colHex(ev.target.value); if (h !== '#c9bfc2') $('#ncHex').value = h };
   const ph = $('#dPhotos');
   ph.ondragover = ev => { ev.preventDefault(); ph.classList.add('over') }; ph.ondragleave = () => ph.classList.remove('over');
-  ph.ondrop = ev => { ev.preventDefault(); ph.classList.remove('over'); const fs = [...ev.dataTransfer.files].filter(isImg); if (fs.length) addTo(c, fs, S.dr.brand) };
+  ph.ondragstart = ev => { const f = ev.target.closest('figure[data-fi]'); if (!f) return; S.dragI = +f.dataset.fi; f.classList.add('dragging'); ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', 'foto') };
+  ph.ondragend = () => { S.dragI = null; ph.querySelectorAll('.dragging').forEach(x => x.classList.remove('dragging')) };
+  ph.ondrop = ev => { ev.preventDefault(); ph.classList.remove('over');
+    if (S.dragI != null) { const f = ev.target.closest('figure[data-fi]'), n = workImgs(p, S.dr.brand).length; moveImg(S.dr.brand, c, p, 'imgs', S.dragI, f ? +f.dataset.fi : n - 1); S.dragI = null; return }
+    const fs = [...ev.dataTransfer.files].filter(isImg); if (fs.length) addTo(c, fs, S.dr.brand) };
   $('#dlCats').innerHTML = allCats().map(x => `<option value="${e(x)}">`).join(''); $('#dlTags').innerHTML = allTags().map(x => `<option value="${e(x)}">`).join('');
 }
 // campos de texto: se guardan solos 0,7 s después de dejar de escribir
@@ -415,7 +419,26 @@ async function createModel() {
     S.brand = b; toast('Modelo creado'); if (S.tab !== 'productos') go('productos'); else drawRows(); openDrawer(b, code);
   } catch (err) { }
 }
+// ---------- orden de fotos: se ve al instante y se guarda un momento después (una sola vez) ----------
+const ORD = {};
+const ordKey = (b, c, f) => b + '\u0001' + c + '\u0001' + f;
+function workImgs(p, b, f = 'imgs') { return ORD[ordKey(b, String(p.codigo), f)]?.list || p[f] || [] }
+function moveImg(b, c, p, f, i, j) {
+  const k = ordKey(b, String(c), f), o = ORD[k] ??= { b, c: String(c), f, list: [...(p[f] || [])] };
+  if (i === j || j < 0 || j >= o.list.length || i < 0 || i >= o.list.length) return;
+  const [x] = o.list.splice(i, 1); o.list.splice(j, 0, x);
+  if (!o.pend) { o.pend = true; setSave('saving') } clearTimeout(o.tm); o.tm = setTimeout(() => flushOrd(k), 900); drawDrawer();
+}
+function flushOrd(k) {
+  const o = ORD[k]; if (!o) return Promise.resolve(); clearTimeout(o.tm); delete ORD[k];
+  const id = im => im.f || im.t, want = o.list.map(id), pos = im => { const i = want.indexOf(id(im)); return i < 0 ? 1e9 : i };
+  const pr = patch(o.b, o.c, x => ({ ...x, [o.f]: [...(x[o.f] || [])].sort((a, b) => pos(a) - pos(b)) })).then(() => { if (S.tab === 'productos') drawRows() }, () => drawDrawer());
+  if (o.pend) setSave('ok'); return pr;
+}
+const flushAllOrd = () => Promise.all(Object.keys(ORD).map(flushOrd));
+addEventListener('pagehide', () => { flushAllOrd() });
 async function drawerClick(t, D) {
+  if (D.pmove === undefined && D.tmove === undefined && Object.keys(ORD).length) flushAllOrd();
   const b = S.dr.brand, c = S.dr.code, p = getP(b, c);
   const rerender = () => drawDrawer();
   if (D.setcat !== undefined) await patch(b, c, x => ({ ...x, categoria: D.setcat })).then(rerender);
@@ -435,11 +458,11 @@ async function drawerClick(t, D) {
     setSave('saving'); try { await A.saveSets(b, list); setSave('ok'); toast('Conjunto creado'); rerender() } catch (err) { setSave('err'); toast(A.errMsg(err), true) }
   }
   else if (D.cjdel) { const before = [...(A.BR[A.slug(b)]?.conjuntos || [])]; const list = before.filter(x => x.id !== D.cjdel); try { await A.saveSets(b, list); toast('Conjunto quitado', false, () => A.saveSets(b, before).then(rerender)); rerender() } catch (err) { toast(A.errMsg(err), true) } }
-  else if (D.tmove !== undefined) { const i = +D.i, j = i + +D.tmove; await patch(b, c, x => { const im = [...(x.imgsT || [])];[im[i], im[j]] = [im[j], im[i]]; return { ...x, imgsT: im } }).then(rerender) }
+  else if (D.tmove !== undefined) { const i = +D.i; moveImg(b, c, p, 'imgsT', i, i + +D.tmove) }
   else if (D.tdel !== undefined) { const before = JSON.parse(JSON.stringify(p.imgsT || [])); await patch(b, c, x => { const im = [...(x.imgsT || [])]; im.splice(+D.tdel, 1); return { ...x, imgsT: im } }).then(rerender); toast('Foto de temporada quitada', false, () => patch(b, c, x => ({ ...x, imgsT: before })).then(rerender)) }
   else if (D.tcopy !== undefined) { S.tpick = !S.tpick; rerender() }
   else if (D.tpick !== undefined) { const im = p.imgs[+D.tpick]; S.tpick = false; if (im) await patch(b, c, x => ({ ...x, imgsT: [...(x.imgsT || []), im] })).then(rerender) }
-  else if (D.pmove !== undefined) { const i = +D.i, j = i + +D.pmove; await patch(b, c, x => { const im = [...x.imgs];[im[i], im[j]] = [im[j], im[i]]; return { ...x, imgs: im } }).then(rerender) }
+  else if (D.pmove !== undefined) { const i = +D.i; moveImg(b, c, p, 'imgs', i, i + +D.pmove) }
   else if (D.pdel !== undefined) { const before = JSON.parse(JSON.stringify(p.imgs)); await patch(b, c, x => { const im = [...x.imgs]; im.splice(+D.pdel, 1); return { ...x, imgs: im } }).then(rerender); toast('Foto quitada', false, () => patch(b, c, x => ({ ...x, imgs: before })).then(rerender)) }
   else if (D.rmcol !== undefined) { const i = +D.rmcol; await patch(b, c, x => { const cs = [...(x.colores || [])]; const [r] = cs.splice(i, 1); return { ...x, colores: cs, agotadoColores: (x.agotadoColores || []).filter(n => n !== r?.n) } }).then(rerender) }
   else if (D.addcol !== undefined) { const n = cap($('#ncName').value); if (!n) return $('#ncName').focus(); const h = $('#ncHex').value; await patch(b, c, x => ({ ...x, colores: [...(x.colores || []).filter(y => A.norm(y.n) !== A.norm(n)), { n, h }] })).then(rerender) }
@@ -1421,7 +1444,7 @@ const CSS = `#panel{position:fixed;inset:0;z-index:50;background:var(--bg);displ
 #panel .dphotos .main{position:absolute;left:4px;top:4px;background:var(--gold);color:#fff;font-size:11px;font-weight:600;border-radius:999px;padding:1px 7px}
 #panel .dphotos .fbar{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;padding:4px;background:linear-gradient(transparent,rgba(0,0,0,.55))}
 #panel .dphotos .fbar button{width:28px;height:28px;border-radius:50%;border:0;background:rgba(255,255,255,.9);color:#2b151b;font-size:14px;padding:0}#panel .dphotos .fbar button:disabled{visibility:hidden}
-#panel .dphotos figure.up{display:grid;place-items:center}
+#panel .dphotos figure.up{display:grid;place-items:center}#panel .dphotos figure[draggable=true]{cursor:grab}#panel .dphotos figure.dragging{opacity:.35}
 #panel .addph{width:96px;height:120px;border:2px dashed var(--line);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--wine);font-size:13px;font-weight:500;cursor:pointer}#panel .addph:hover{border-color:var(--wine);background:var(--blush)}
 #panel .addph input{display:none}#panel .addph.cam{color:var(--mute)}@media(hover:hover){#panel .addph.cam{display:none}}
 #panel .chipset{display:flex;gap:6px;flex-wrap:wrap;align-items:center}

@@ -8,7 +8,8 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const norm = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const slug = s => norm(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const docId = (m, c) => slug(m) + '--' + slug(c);
-const imgUrl = v => !v ? '' : /^https:\/\//.test(v) || /^blob:/.test(v) || /^(fotos|paginas)\//.test(v) ? v : '';
+const cldAuto = v => /^https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\/(v\d+\/|[^/]*\.[a-z]{3,4}$)/.test(v) ? v.replace('/image/upload/', '/image/upload/f_auto,q_auto/') : v;
+const imgUrl = v => !v ? '' : /^https:\/\//.test(v) ? cldAuto(v) : /^blob:/.test(v) || /^(fotos|paginas)\//.test(v) ? v : '';
 const filled = o => o && Object.values(o).every(v => v && !/PEGA_AQUI/.test(v));
 const CONFIG_OK = filled(C.firebase);
 const CLD_OK = C.cloudinary && filled({ a: C.cloudinary.cloudName, b: C.cloudinary.uploadPreset });
@@ -258,10 +259,10 @@ function cardImgs(g) {
   for (const im of [g.img2, g.img, ...(g.setImgs || []), ...g.items.flatMap(p => p.imgs || [])]) { if (out.length >= 4) break; const k = im && (im.f || im.t); if (k && !seen.has(k)) { seen.add(k); out.push(im) } }
   return out;
 }
-function card(g) {
+function card(g, idx = 99) {
   const multi = new Set(V.map(p => p.marca)).size > 1;
   const L = cardImgs(g);
-  return `<article class="card" data-g="${esc(g.id)}" tabindex="0" role="link" aria-label="${esc(g.title)}"><div class="ph" style="${safeHex(g.img?.bg) ? `background:${g.img.bg}` : ''}">${L.length ? `<div class="trk">${L.map((im, i) => i ? `<img class="${i === 1 ? 'alt' : 'x'}" loading="lazy" decoding="async" src="${esc(imgUrl(im.t))}" alt="" aria-hidden="true">` : imgTag(im, g.title).replace('<img ', '<img class="m" ')).join('')}</div>${L.length > 1 ? `<span class="pdots" aria-hidden="true">${L.map((x, i) => `<i${i ? '' : ' class="on"'}></i>`).join('')}</span>` : ''}` : '<span class="noimg">Foto pendiente</span>'}<span class="tag">${g.set ? 'Conjunto<span class="tb"> · ' + esc(g.marca) + '</span>' : esc(multi ? g.marca : g.cat)}</span>${g.out ? '<span class="tag out">No disponible</span>' : g.disc ? '<span class="tag out dsc">Descontinuado</span>' : ''}${g.of && !g.out ? `<span class="tag of">${esc(g.of)}</span>` : ''}</div><div class="bd"><span class="cd">${[...g.items.map(codeL).filter(Boolean), multi ? g.cat : ''].filter(Boolean).map(esc).join(' · ')}</span><h3>${g.items.map(p => esc(p.nombre)).join(' <span style="color:var(--gold)">+</span> ')}</h3>${!g.set && setsOf(g.items[0]).length ? `<span class="cjn">◇ En ${setsOf(g.items[0]).length === 1 ? '1 conjunto' : setsOf(g.items[0]).length + ' conjuntos'}</span>` : ''}${g.items.some(p => sizes(p).length) ? `<span class="sz">Tallas ${[...new Set(g.items.map(p => sizes(p).join('-')).filter(Boolean))].map(esc).join(' / ')}</span>` : ''}<div class="sw">${(st.tp ? [...uniqC(g).filter(c => isYellow(c.n)), ...uniqC(g).filter(c => !isYellow(c.n))] : uniqC(g)).map(c => { const im = g.cimg[norm(c.n)]; return im ? `<span class="dot pick" role="button" tabindex="0" data-gc="${esc(imgUrl(im.t))}" title="Ver ${esc(c.n)}" aria-label="Ver color ${esc(c.n)}" style="background:${safeHex(c.h) || colHex(c.n)}"></span>` : `<span class="dot" title="${esc(c.n)}" style="background:${safeHex(c.h) || colHex(c.n)}"></span>` }).join('')}</div>${SHOWP && isFinite(g.price) ? `<span class="price">${g.items.length > 1 ? 'desde ' : ''}${money(g.price)}</span>` : ''}</div></article>`;
+  return `<article class="card" data-g="${esc(g.id)}" tabindex="0" role="link" aria-label="${esc(g.title)}"><div class="ph" style="${safeHex(g.img?.bg) ? `background:${g.img.bg}` : ''}">${L.length ? `<div class="trk">${L.map((im, i) => i ? `<img class="${i === 1 ? 'alt' : 'x'}" decoding="async" data-src="${esc(imgUrl(im.t))}" alt="" aria-hidden="true">` : (idx < 6 ? imgTag(im, g.title).replace('loading="lazy"', 'fetchpriority="high"') : imgTag(im, g.title)).replace('<img ', '<img class="m" ')).join('')}</div>${L.length > 1 ? `<span class="pdots" aria-hidden="true">${L.map((x, i) => `<i${i ? '' : ' class="on"'}></i>`).join('')}</span>` : ''}` : '<span class="noimg">Foto pendiente</span>'}<span class="tag">${g.set ? 'Conjunto<span class="tb"> · ' + esc(g.marca) + '</span>' : esc(multi ? g.marca : g.cat)}</span>${g.out ? '<span class="tag out">No disponible</span>' : g.disc ? '<span class="tag out dsc">Descontinuado</span>' : ''}${g.of && !g.out ? `<span class="tag of">${esc(g.of)}</span>` : ''}</div><div class="bd"><span class="cd">${[...g.items.map(codeL).filter(Boolean), multi ? g.cat : ''].filter(Boolean).map(esc).join(' · ')}</span><h3>${g.items.map(p => esc(p.nombre)).join(' <span style="color:var(--gold)">+</span> ')}</h3>${!g.set && setsOf(g.items[0]).length ? `<span class="cjn">◇ En ${setsOf(g.items[0]).length === 1 ? '1 conjunto' : setsOf(g.items[0]).length + ' conjuntos'}</span>` : ''}${g.items.some(p => sizes(p).length) ? `<span class="sz">Tallas ${[...new Set(g.items.map(p => sizes(p).join('-')).filter(Boolean))].map(esc).join(' / ')}</span>` : ''}<div class="sw">${(st.tp ? [...uniqC(g).filter(c => isYellow(c.n)), ...uniqC(g).filter(c => !isYellow(c.n))] : uniqC(g)).map(c => { const im = g.cimg[norm(c.n)]; return im ? `<span class="dot pick" role="button" tabindex="0" data-gc="${esc(imgUrl(im.t))}" title="Ver ${esc(c.n)}" aria-label="Ver color ${esc(c.n)}" style="background:${safeHex(c.h) || colHex(c.n)}"></span>` : `<span class="dot" title="${esc(c.n)}" style="background:${safeHex(c.h) || colHex(c.n)}"></span>` }).join('')}</div>${SHOWP && isFinite(g.price) ? `<span class="price">${g.items.length > 1 ? 'desde ' : ''}${money(g.price)}</span>` : ''}</div></article>`;
 }
 function render(keep) {
   facets(); const r = list(), n = r.reduce((a, g) => a + g.items.filter(p => okP(p)).length, 0);
@@ -273,7 +274,7 @@ function render(keep) {
   $('#reset').hidden = !(k || st.q);
   $('#actv').innerHTML = GROUPS.flatMap(([g]) => [...F[g]].map(v => `<button class="achip" data-unf="${g}" data-v="${esc(v)}">${esc(v)} <span aria-hidden="true">✕</span></button>`)).join('') + (k > 1 ? '<button class="clear" data-reset>Quitar todo</button>' : '');
   heading(n, new Set(r.map(g => g.marca)).size, (st.cj || st.q.trim()) && $('#count').textContent);
-  $('#grid').innerHTML = r.length ? r.slice(0, shown).map(card).join('') : (V.length ? `<p class="empty">No hay modelos con esos filtros. <button class="clear" data-reset>Quitar filtros</button></p>` : `<p class="empty">Aún no hay productos.${isAdmin ? ' Usa «Administrar» para cargar tu primera hoja.' : ''}</p>`);
+  $('#grid').innerHTML = r.length ? r.slice(0, shown).map((g, i) => card(g, i)).join('') : (V.length ? `<p class="empty">No hay modelos con esos filtros. <button class="clear" data-reset>Quitar filtros</button></p>` : `<p class="empty">Aún no hay productos.${isAdmin ? ' Usa «Administrar» para cargar tu primera hoja.' : ''}</p>`);
   $('#more').dataset.left = Math.max(0, r.length - shown);
 }
 new IntersectionObserver(es => { if (es[0].isIntersecting && +$('#more').dataset.left > 0) { shown += 36; render(true) } }, { rootMargin: '800px' }).observe($('#more'));
@@ -301,7 +302,7 @@ function drawP() {
   const pageV = view === 'page', im = imgs[view] || imgs[0];
   const mainSrc = pageV ? `paginas/${String(p0.pag).padStart(2, '0')}.jpg` : im ? imgUrl(im.f || im.t) : '';
   const ni = navL.indexOf(g.id);
-  $('#pd').innerHTML = `${navL.length > 1 ? `<button class="pnv p" data-pn="-1" aria-label="Modelo anterior" ${ni > 0 ? '' : 'disabled'}>‹</button><button class="pnv n" data-pn="1" aria-label="Modelo siguiente" ${ni >= 0 && ni < navL.length - 1 ? '' : 'disabled'}>›</button>` : ''}<div class="media"><div class="main${pageV ? ' page' : ''}" ${mainSrc && !pageV ? 'data-zoom' : ''} style="${safeHex(im?.bg) && !pageV ? `background:${im.bg}` : ''}">${mainSrc ? `<img src="${esc(mainSrc)}" alt="${esc(g.title)}" decoding="async">${pageV ? '' : '<span class="zb" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M11 8v6M8 11h6"/></svg></span>'}` : '<span class="noimg" style="position:absolute;inset:0;display:grid;place-items:center;color:var(--mute)">Foto pendiente</span>'}</div>
+  $('#pd').innerHTML = `${navL.length > 1 ? `<button class="pnv p" data-pn="-1" aria-label="Modelo anterior" ${ni > 0 ? '' : 'disabled'}>‹</button><button class="pnv n" data-pn="1" aria-label="Modelo siguiente" ${ni >= 0 && ni < navL.length - 1 ? '' : 'disabled'}>›</button>` : ''}<div class="media"><div class="main${pageV ? ' page' : ''}" ${mainSrc && !pageV ? 'data-zoom' : ''} style="${safeHex(im?.bg) && !pageV ? `background:${im.bg}` : ''}">${mainSrc ? `<img src="${esc(!pageV && im?.t && im.f && im.f !== im.t ? imgUrl(im.t) : mainSrc)}" ${!pageV && im?.t && im.f && im.f !== im.t ? `data-full="${esc(mainSrc)}"` : ''} alt="${esc(g.title)}" decoding="async">${pageV ? '' : '<span class="zb" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M11 8v6M8 11h6"/></svg></span>'}` : '<span class="noimg" style="position:absolute;inset:0;display:grid;place-items:center;color:var(--mute)">Foto pendiente</span>'}</div>
  ${imgs.length > 1 || p0.pag && PG.length ? `<div class="thumbs">${imgs.map((x, i) => `<button data-view="${i}" aria-pressed="${view === i}" aria-label="Foto ${i + 1}"><img src="${esc(imgUrl(x.t))}" alt="" loading="lazy"></button>`).join('')}${p0.pag && PG.length ? `<button data-view="page" aria-pressed="${pageV}" aria-label="Página del catálogo" style="font-size:11px;color:var(--mute)">Página</button>` : ''}</div>` : ''}</div>
  <div class="info">${navL.length > 1 && ni >= 0 ? `<span class="pdcount">${ni + 1} de ${navL.length}</span>` : ''}<span class="cd">${esc(g.marca)}${g.cat ? ' · ' + esc(g.cat) : ''}${g.items.length > 1 ? ' · Conjunto' : ''}</span>
  <div class="tagl">${[...new Set(g.items.flatMap(p => [p._cat, ...p._tags]))].map(t => `<button class="tg" data-tipo-go="${esc(t)}">${esc(t)}</button>`).join('')}</div>
@@ -423,7 +424,7 @@ const api = {
 };
 async function openAdmin() {
   if (!isAdmin) return;
-  ADMp ??= import('./admin.js?v=26').then(m => { m.init(api); return m }); ADM = await ADMp;
+  ADMp ??= import('./admin.js?v=27').then(m => { m.init(api); return m }); ADM = await ADMp;
   ADM.open();
 }
 
@@ -757,3 +758,14 @@ addEventListener('keydown', e => {
   const pn = document.querySelector('#panel'); if (document.querySelector('dialog[open]:not(#cart)') || (pn && !pn.hidden)) return;
   if ((e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) { e.preventDefault(); const q = $('#q'); q.focus(); q.select() }
 });
+
+// ======================= Fotos más rápidas =======================
+// Las fotos extra de cada tarjeta se descargan solo cuando se van a ver (al tocar, deslizar o pasar el mouse)
+const loadExtras = card => { if (!card || card._ex) return; card._ex = 1; card.querySelectorAll('img[data-src]').forEach(i => { i.src = i.dataset.src; i.removeAttribute('data-src') }) };
+document.addEventListener('pointerdown', e => loadExtras(e.target.closest?.('.card')), { capture: true, passive: true });
+document.addEventListener('pointerover', e => { if (e.pointerType === 'mouse') loadExtras(e.target.closest?.('.card')) }, { passive: true });
+document.addEventListener('scroll', e => { if (e.target.classList?.contains('trk')) loadExtras(e.target.closest('.card')) }, { capture: true, passive: true });
+// Al tocar una tarjeta se adelanta la descarga de la foto grande
+document.addEventListener('pointerdown', e => { const c = e.target.closest?.('.card'); if (!c || c._pf) return; c._pf = 1; const g = [...G, ...CJ].find(x => x.id === c.dataset.g); const im = g && mainImg(g); if (im?.f && im.f !== im.t) { const i = new Image(); i.src = imgUrl(im.f) } }, { capture: true, passive: true });
+// Ficha: se ve la miniatura al instante y se cambia por la foto grande cuando termina de bajar
+new MutationObserver(() => { const im = document.querySelector('#pd .main img[data-full]'); if (!im) return; const full = im.dataset.full; im.removeAttribute('data-full'); const pre = new Image(); pre.onload = () => { if (im.isConnected) im.src = full }; pre.src = full }).observe($('#pd'), { childList: true, subtree: true });

@@ -204,6 +204,14 @@ El catálogo se adapta a tablet en vertical y en horizontal, y también a celula
 - **Mi selección fija al costado:** en tablet horizontal o computadora, «Fijar al costado» deja el pedido a la vista mientras sigues agregando.
 - **Panel de administración:** en tablet usa un menú lateral angosto con íconos. En horizontal, la lista de modelos sigue visible junto al editor.
 
+## Velocidad de fotos
+
+- **Ordenar fotos en el editor:** las flechas ‹ › cambian el orden al instante. Se guarda una sola vez, un segundo después del último toque. En la computadora también puedes **arrastrar** una foto a otra posición.
+- **Fotos más livianas:** las fotos de Cloudinary se piden en formato automático (AVIF o WebP según el equipo). Suelen pesar entre 30 % y 50 % menos. La primera vez que se ve cada foto, Cloudinary la convierte; desde la segunda carga ya sale rápida.
+- **Menos descargas:** en las tarjetas solo baja la foto principal. Las demás bajan cuando tocas, deslizas o pasas el mouse por la tarjeta. Las 6 primeras fotos de la lista se piden con prioridad.
+- **Ficha:** muestra primero la miniatura (ya descargada) y la cambia por la foto grande cuando termina de bajar. Al tocar una tarjeta, la foto grande empieza a bajar antes de que se abra la ficha.
+- **App instalada:** las fotos ya vistas quedan guardadas en el equipo y la siguiente vez cargan sin internet.
+
 ## Estado de la web: Año Nuevo (u otra temporada)
 
 En **Panel → Inicio → Estado de la web** activas una temporada. Al activarla aparece en el catálogo una pestaña **✦ Año Nuevo** y una franja amarilla con el acceso directo; al apagarla desaparecen.
