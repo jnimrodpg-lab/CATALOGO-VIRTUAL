@@ -83,7 +83,7 @@ function applyStock() { for (const g of G) g.out = g.items.every(noDisp) }
 
 let WEB = {}, WEB_ERR = '', STOCK_AT = 0;
 let ALL = [], P = [], G = [], CJ = [], CJV = [], V = [], GV = [], SP = {}, PG = [], SEED = [], BR = {}, st = { cj: false, tp: false, of: false, gen: (() => { try { return localStorage.getItem('cat-gen') || '' } catch (e) { return '' } })(), q: '', sort: 'cat' }, F = newF(), shown = 36;
-function newF() { return { marca: new Set(), tipo: new Set(), talla: new Set(), color: new Set(), tag: new Set(), linea: new Set() } }
+function newF() { return { gen: new Set(), marca: new Set(), tipo: new Set(), talla: new Set(), color: new Set(), tag: new Set(), linea: new Set() } }
 let FS = null, user = null, isAdmin = false;
 let cart = []; try { cart = JSON.parse(localStorage.getItem('jf-cart') || '[]') } catch (e) { }
 const save = () => { try { localStorage.setItem('jf-cart', JSON.stringify(cart)) } catch (e) { } };
@@ -172,8 +172,10 @@ const FAMT = [['Brasieres', ['Brasier', 'Bralette', 'Strapless', 'Bustier', 'Top
 const famOf = c => FAMT.find(f => f[1].includes(c))?.[0] || 'Ropa y más';
 const PLU = { Brasier: 'Brasieres', Calzón: 'Calzones', Body: 'Bodies', Strapless: 'Strapless', Short: 'Shorts', 'Ropa de baño': 'Ropa de baño', Medias: 'Medias' };
 const plu = c => PLU[c] || (/[sx]$/i.test(c) ? c : /[aeiouáéó]$/i.test(c) ? c + 's' : c + 's');
-const GROUPS = [['marca', 'Marca'], ['tipo', 'Tipo de prenda'], ['talla', 'Talla'], ['color', 'Color'], ['tag', 'Características'], ['linea', 'Línea']];
-const valsOf = { marca: p => [p.marca], tipo: p => [p._cat], talla: p => p._sz || sizes(p), color: p => p._fam || fams(p), tag: p => p._tags, linea: p => p.linea ? [p.linea] : [] };
+// «Público» (Mujer, Varón, Niñas, Niños) aparece primero solo en Año Nuevo, Ofertas y Conjuntos, donde no hay barra de género arriba
+const GROUPS = [['gen', 'Público'], ['marca', 'Marca'], ['tipo', 'Tipo de prenda'], ['talla', 'Talla'], ['color', 'Color'], ['tag', 'Características'], ['linea', 'Línea']];
+const genL = v => GENS.find(g => g[0] === v)?.[1] || v;
+const valsOf = { gen: p => p._gen ? [p._gen] : [], marca: p => [p.marca], tipo: p => [p._cat], talla: p => p._sz || sizes(p), color: p => p._fam || fams(p), tag: p => p._tags, linea: p => p.linea ? [p.linea] : [] };
 const szKind = z => /^\d{2,3}[A-H]{1,2}$/i.test(z) ? 'Copas' : /^\d+([.,]\d)?$/.test(z) ? 'Números' : 'Letras';
 const szSort = (a, b) => { const ia = SZO.indexOf(a), ib = SZO.indexOf(b), na = parseFloat(a), nb = parseFloat(b); if (!isNaN(na) && !isNaN(nb)) return na - nb || a.localeCompare(b); if (!isNaN(na)) return 1; if (!isNaN(nb)) return -1; return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b) };
 const nF = () => Object.values(F).reduce((a, x) => a + x.size, 0);
@@ -203,6 +205,7 @@ function facets() {
     for (const [k] of GROUPS) { if (nf && k !== fail) continue; const m = cnts[k]; for (const v of new Set(valsOf[k](p))) m.set(v, (m.get(v) || 0) + 1) }
   }
   for (const [k, label] of GROUPS) {
+    if (k === 'gen' && !(st.tp || st.of || st.cj)) continue;
     const cnt = cnts[k];
     for (const v of F[k]) if (!cnt.has(v)) cnt.set(v, 0);
     let vals = [...cnt.keys()];
@@ -211,8 +214,9 @@ function facets() {
     else if (k === 'talla') vals.sort(szSort);
     else if (k === 'color') vals.sort((a, b) => FAM.findIndex(f => f[0] === a) - FAM.findIndex(f => f[0] === b));
     else if (k === 'tag') vals.sort((a, b) => cnt.get(b) - cnt.get(a));
+    else if (k === 'gen') vals.sort((a, b) => GENS.findIndex(g => g[0] === a) - GENS.findIndex(g => g[0] === b));
     else if (k === 'marca') { const order = [...new Set(P.map(p => p.marca))]; vals.sort((a, b) => order.indexOf(a) - order.indexOf(b)) }
-    const row = v => `<label class="fopt${cnt.get(v) ? '' : ' zero'}"><input type="checkbox" data-f="${k}" value="${esc(v)}" ${F[k].has(v) ? 'checked' : ''}>${k === 'color' ? `<span class="dot" style="background:${FAM.find(f => f[0] === v)?.[2] || '#ccc'}"></span>` : ''}<span class="fl">${esc(v)}</span><em>${cnt.get(v)}</em></label>`;
+    const row = v => `<label class="fopt${cnt.get(v) ? '' : ' zero'}"><input type="checkbox" data-f="${k}" value="${esc(v)}" ${F[k].has(v) ? 'checked' : ''}>${k === 'color' ? `<span class="dot" style="background:${FAM.find(f => f[0] === v)?.[2] || '#ccc'}"></span>` : ''}<span class="fl">${esc(k === 'gen' ? genL(v) : v)}</span><em>${cnt.get(v)}</em></label>`;
     let body;
     if (k === 'talla') { const by = {}; vals.forEach(v => (by[szKind(v)] ??= []).push(v)); const kinds = ['Letras', 'Copas', 'Números'].filter(x => by[x]); body = kinds.map(x => `${kinds.length > 1 ? `<p class="fsub">${x}</p>` : ''}<div class="fgrid">${by[x].map(v => `<label class="fsz${F.talla.has(v) ? ' on' : ''}${cnt.get(v) ? '' : ' zero'}"><input type="checkbox" data-f="talla" value="${esc(v)}" ${F.talla.has(v) ? 'checked' : ''}>${esc(v)}<em>${cnt.get(v)}</em></label>`).join('')}</div>`).join('') }
     else if (k === 'tipo') { const by = {}; vals.forEach(v => (by[famOf(v)] ??= []).push(v)); const fs = FAMT.map(f => f[0]).filter(f => by[f]); body = fs.map(f => `${fs.length > 1 ? `<p class="fsub">${f}</p>` : ''}${by[f].map(row).join('')}`).join('') }
@@ -299,7 +303,7 @@ function render(keep) {
   $('#fapply').textContent = `Ver ${n} ${n === 1 ? 'modelo' : 'modelos'}`;
   const k = nF(); $('#fopen').innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M7 12h10M10 18h4"/></svg>Filtrar${k ? ` <b class="fn">${k}</b>` : ''}`;
   $('#reset').hidden = !(k || st.q);
-  $('#actv').innerHTML = GROUPS.flatMap(([g]) => [...F[g]].map(v => `<button class="achip" data-unf="${g}" data-v="${esc(v)}">${esc(v)} <span aria-hidden="true">✕</span></button>`)).join('') + (k > 1 ? '<button class="clear" data-reset>Quitar todo</button>' : '');
+  $('#actv').innerHTML = GROUPS.flatMap(([g]) => [...F[g]].map(v => `<button class="achip" data-unf="${g}" data-v="${esc(v)}">${esc(g === 'gen' ? genL(v) : v)} <span aria-hidden="true">✕</span></button>`)).join('') + (k > 1 ? '<button class="clear" data-reset>Quitar todo</button>' : '');
   heading(n, new Set(r.map(g => g.marca)).size, (st.cj || st.q.trim()) && $('#count').textContent);
   $('#grid').innerHTML = r.length ? r.slice(0, shown).map((g, i) => card(g, i)).join('') : (V.length ? `<p class="empty">No hay modelos con esos filtros. <button class="clear" data-reset>Quitar filtros</button></p>` : `<p class="empty">Aún no hay productos.${isAdmin ? ' Usa «Administrar» para cargar tu primera hoja.' : ''}</p>`);
   $('#more').dataset.left = Math.max(0, r.length - shown);
@@ -495,7 +499,7 @@ const api = {
 };
 async function openAdmin() {
   if (!isAdmin) return;
-  ADMp ??= import('./admin.js?v=36').then(m => { m.init(api); return m }); ADM = await ADMp;
+  ADMp ??= import('./admin.js?v=37').then(m => { m.init(api); return m }); ADM = await ADMp;
   ADM.open();
 }
 

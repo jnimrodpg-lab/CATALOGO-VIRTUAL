@@ -285,6 +285,8 @@ Puedes cambiar el nombre de la pestaña (por ejemplo «Navidad» o «Día de la 
 
 **Fotos de temporada desde las existentes:** en el editor del modelo, «Usar una existente» deja elegir varias fotos a la vez (con ✓) y luego «Agregar N fotos». El editor ya no vuelve arriba al hacer cambios.
 
+**Filtro «Público» en las pestañas especiales:** en Año Nuevo, Ofertas y Conjuntos el primer filtro de la columna izquierda es **Público** (Mujer, Varón, Niñas, Niños), con la cantidad de modelos de cada uno. En las pestañas normales no aparece, porque el género ya se elige en la barra de arriba.
+
 **Franja fija:** en Inicio → Estado de la web, la casilla «Mantener la franja amarilla visible arriba al bajar» deja la franja pegada bajo el menú mientras se recorre el catálogo; al bajar se vuelve más delgada. Desmárcala si prefieres que se vaya con el scroll.
 ## Stock de Bsale (Disponible / No disponible)
 
