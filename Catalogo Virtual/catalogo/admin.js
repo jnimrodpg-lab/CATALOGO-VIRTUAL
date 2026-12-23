@@ -171,8 +171,10 @@ function vInicio() {
 
 // ======================= Modelos: lista =======================
 const busy = {};
-const allCats = () => [...new Set([...A.CATS_BASE, ...A.ALL.map(p => A.catOf(p))])].sort((a, b) => a.localeCompare(b, 'es'));
-const allTags = () => [...new Set([...A.TAGS_BASE, ...A.ALL.flatMap(p => A.tagsOf(p))])].sort((a, b) => a.localeCompare(b, 'es'));
+// Listas de categorías y etiquetas: se calculan una vez por cada cambio de datos
+const memoAll = f => { let src = null, v; return () => { if (src !== A.ALL) { src = A.ALL; v = f() } return v } };
+const allCats = memoAll(() => [...new Set([...A.CATS_BASE, ...A.ALL.map(p => p._cat || A.catOf(p))])].sort((a, b) => a.localeCompare(b, 'es')));
+const allTags = memoAll(() => [...new Set([...A.TAGS_BASE, ...A.ALL.flatMap(p => p._tags || A.tagsOf(p))])].sort((a, b) => a.localeCompare(b, 'es')));
 const FILS = [['', 'Todos', () => true], ['nofoto', 'Sin foto', p => !p.imgs.length], ['auto', 'Por revisar', p => !p.categoria], ...(SHOWP ? [['noprecio', 'Sin precio', p => !p.precio]] : []), ['oferta', 'En oferta', p => p.oferta], ['temp', '✦ Temporada', p => !!A.tempWhy(p)], ['nodisp', 'No disponibles (Bsale)', p => A.stockOf(p) === false], ['agotado', 'Agotados', p => p.agotado || p.agotadoColores?.length || p.agotadoTallas?.length], ['dsc', 'Descontinuados', p => p.descontinuado || p.descColores?.length || p.descTallas?.length], ['oculto', 'Ocultos', p => p.oculto]];
 function vProductos() {
   const v = $('#v-productos');
@@ -205,8 +207,12 @@ function vProductos() {
   $('#pQ').value = S.q;
 }
 function visible() {
-  const q = A.norm(S.q.trim()), f = (FILS.find(x => x[0] === S.fil) || FILS[0])[2];
-  return A.ALL.filter(p => p.marca === S.brand && (!q || A.norm(p.codigo + ' ' + p.nombre).includes(q)) && (!S.cat || A.catOf(p) === S.cat) && (!S.gen || A.genOf(p) === S.gen) && f(p));
+  const f = (FILS.find(x => x[0] === S.fil) || FILS[0])[2];
+  return A.ALL.filter(p => p.marca === S.brand && qHit(p) && (!S.cat || (p._cat || A.catOf(p)) === S.cat) && (!S.gen || (p._gen || A.genOf(p)) === S.gen) && f(p));
+}
+// Búsqueda por palabras (en cualquier orden): código, nombre, línea y colores
+function qHit(p) { const w = A.norm(S.q.trim()).split(/\s+/).filter(Boolean); if (!w.length) return true; const t = A.norm([p.codigo, p.nombre, p.linea, (p.colores || []).map(c => c.n).join(' ')].join(' ')); return w.every(x => t.includes(x)) }
+function otherBrandHits() { if (!S.q.trim()) return ''; const by = {}; for (const p of A.ALL) if (p.marca !== S.brand && qHit(p)) by[p.marca] = (by[p.marca] || 0) + 1; const ks = Object.keys(by); return ks.length ? `<p class="note" style="margin-top:10px">También aparece en: ${ks.slice(0, 6).map(b => `<button class="lnkb" data-brandjump="${e(b)}">${e(b)} (${by[b]})</button>`).join(' · ')}</p>` : ''
 }
 function drawRows() {
   if (!$('#pList')) return;
@@ -234,7 +240,7 @@ function drawRows() {
           <span class="mmeta"><span class="${auto ? 'catauto' : 'catok'}">${e(A.catOf(p))}${auto ? ' ?' : ''}</span> <span class="genl">· ${e(A.GENS.find(g => g[0] === A.genOf(p))?.[1] || '')}</span>${p.precio ? ` · ${e(A.money(p.precio))}` : ' · <span class="mute">sin precio</span>'}</span>
           <span class="pills">${p.agotado ? '<span class="pill out">Agotado</span>' : nOut ? `<span class="pill out">${nOut} agotado${nOut > 1 ? 's' : ''}</span>` : ''}${p.oferta ? '<span class="pill ofp">Oferta</span>' : ''}${A.tempWhy(p) ? '<span class="pill tpp">✦</span>' : ''}${A.stockOf(p) === false ? '<span class="pill hidp">No disponible</span>' : ''}${p.descontinuado ? '<span class="pill dscp">Descontinuado</span>' : (p.descColores?.length || p.descTallas?.length) ? `<span class="pill dscp">${(p.descColores?.length || 0) + (p.descTallas?.length || 0)} desc.</span>` : ''}${p.oculto ? '<span class="pill hidp">Oculto</span>' : ''}</span></span>
       </button>
-    </div>` }).join('') || `<div class="empty2">${inB.length ? 'Ningún modelo coincide con ese filtro.' : 'Esta marca aún no tiene modelos.'}<br><button class="btn" data-act="new">+ Nuevo modelo</button></div>`;
+    </div>` }).join('') || `<div class="empty2">${inB.length ? 'Ningún modelo coincide con ese filtro.' : 'Esta marca aún no tiene modelos.'}${otherBrandHits()}<br><button class="btn" data-act="new">+ Nuevo modelo</button></div>`;
   drawBulk();
 }
 
@@ -1197,6 +1203,7 @@ function bind() {
     if (t.closest('#drawer')) {
       if (D.dclose !== undefined) return closeDrawer();
       if (D.dnav) return navDrawer(+D.dnav);
+      if (D.brandjump) { S.brand = D.brandjump; const sel = $('#pBrand'); if (sel) sel.value = D.brandjump; S.shownRows = 80; return drawRows() }
       if (S.dr && !S.dr.isNew) return drawerClick(t, D);
       return;
     }
@@ -1561,3 +1568,12 @@ const CSS = `#panel{position:fixed;inset:0;z-index:50;background:var(--bg);displ
 }
 #panel .top{padding-top:calc(14px + env(safe-area-inset-top))}
 `;
+
+// Teclado (Windows): ← → pasan de modelo en el editor y Esc lo cierra
+addEventListener('keydown', ev => {
+  if (!root || root.hidden || !S.dr || root.querySelector('#drawer')?.hidden) return;
+  if (/INPUT|TEXTAREA|SELECT/.test(ev.target.tagName) || ev.target.isContentEditable || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  if (ev.key === 'ArrowRight') { ev.preventDefault(); navDrawer(1) } else if (ev.key === 'ArrowLeft') { ev.preventDefault(); navDrawer(-1) }
+});
+// Avisar si se intenta cerrar la pestaña con cambios todavía guardándose
+addEventListener('beforeunload', ev => { if (saving > 0 || Object.keys(ORD).length) { flushAllOrd(); ev.preventDefault(); ev.returnValue = '' } });

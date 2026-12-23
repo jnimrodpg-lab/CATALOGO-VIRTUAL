@@ -5,7 +5,9 @@ const C = window.CATALOGO_CONFIG || {};
 const FB_VER = '10.12.2';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const norm = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+// Texto sin tildes y en minúsculas; se guarda en memoria porque se usa miles de veces por segundo al filtrar
+const _nc = new Map();
+const norm = s => { s = String(s ?? ''); let r = _nc.get(s); if (r === undefined) { r = s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); if (_nc.size > 40000) _nc.clear(); _nc.set(s, r) } return r };
 const slug = s => norm(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const docId = (m, c) => slug(m) + '--' + slug(c);
 const cldAuto = v => /^https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\/(v\d+\/|[^/]*\.[a-z]{3,4}$)/.test(v) ? v.replace('/image/upload/', '/image/upload/f_auto,q_auto/') : v;
@@ -37,16 +39,21 @@ function tempWhy(p, t = tcfg()) {
 const inTemp = p => tcfg().activa && !!tempWhy(p);
 const codeL = p => p.sinCodigo ? '' : String(p.codigo);
 const sizes = p => String(p.tallas || '').split(/[-–,;/ ]+/).map(s => s.trim().toUpperCase()).filter(s => SZ_OK.test(s));
-const fams = p => FAM.filter(f => (p.colores || []).some(c => f[1].test(c.n))).map(f => f[0]);
+const _fc = new Map(); const famC = n => { let r = _fc.get(n); if (!r) { r = FAM.filter(f => f[1].test(n)).map(f => f[0]); _fc.set(n, r) } return r };
+const fams = p => { const o = new Set(); for (const c of p.colores || []) for (const f of famC(c.n)) o.add(f); return FAM.map(f => f[0]).filter(f => o.has(f)) };
 // Categoría (tipo de prenda) automática según el nombre: gana la palabra que aparece primero
 const CAT_KW = [['semi hilo', 'Semi hilo'], ['strapless', 'Strapless'], ['bralette', 'Bralette'], ['bustier', 'Bustier'], ['brasier', 'Brasier'], ['sosten', 'Brasier'], ['sujetador', 'Brasier'], ['bra ', 'Brasier'], ['body', 'Body'], ['faja', 'Faja'], ['cinturilla', 'Faja'], ['short', 'Short'], ['levantacola', 'Short'], ['hilo', 'Hilo'], ['tanga', 'Tanga'], ['cachetero', 'Cachetero'], ['culotte', 'Culotte'], ['trusita', 'Trusa'], ['trusa', 'Trusa'], ['bikini', 'Bikini'], ['boxer', 'Boxer'], ['slip', 'Slip'], ['calzon', 'Calzón'], ['calzoncillo', 'Calzoncillo'], ['brief', 'Slip'], ['camiseta', 'Camiseta'], ['bividi', 'Camiseta'], ['media', 'Medias'], ['calcetin', 'Medias'], ['legging', 'Legging'], ['enterizo', 'Enterizo'], ['vestido de bano', 'Ropa de baño'], ['banador', 'Ropa de baño'], ['ropa de bano', 'Ropa de baño'], ['panty', 'Panty'], ['top', 'Top'], ['camisola', 'Camisola'], ['pijama', 'Pijama'], ['bata', 'Bata']];
 const CATS_BASE = [...new Set(CAT_KW.map(k => k[1]))];
-function kwCat(t) { const n = ' ' + norm(t) + ' '; let best = null, bi = 1e9; for (const [k, c] of CAT_KW) { const i = n.search(new RegExp('[^a-z]' + k.trim() + '[^a-z]')); if (i >= 0 && (i < bi || (i === bi && k.length > best[0].length))) { bi = i; best = [k, c] } } return best ? best[1] : '' }
+let CAT_RX = null; const _kc = new Map();
+function kwCat(t) { t = String(t ?? ''); const hit = _kc.get(t); if (hit !== undefined) return hit; const r = kwCat0(t); if (_kc.size > 20000) _kc.clear(); _kc.set(t, r); return r }
+function kwCat0(t) { CAT_RX ??= CAT_KW.map(([k]) => new RegExp('[^a-z]' + k.trim() + '[^a-z]')); const n = ' ' + norm(t) + ' '; let best = null, bi = 1e9; for (let j = 0; j < CAT_KW.length; j++) { const [k, c] = CAT_KW[j]; const i = n.search(CAT_RX[j]); if (i >= 0 && (i < bi || (i === bi && k.length > best[0].length))) { bi = i; best = [k, c] } } return best ? best[1] : '' }
 // Si el nombre no dice el tipo, se usa la categoría que venía en la hoja (sin «Mujer», «Niña»…)
 const GEN_WORDS = /\b(mujer(es)?|damas?|hombres?|varon(es)?|caballeros?|ninas?|ninos?|kids|infantil|unisex)\b/g;
 function autoCat(p) { const a = kwCat(p.nombre) || kwCat(p.tipoHoja || ''); if (a) return a; const t = String(p.tipoHoja || '').split(/\s+/).filter(w => !norm(w).match(GEN_WORDS)).join(' ').trim().toLowerCase(); return t ? t.charAt(0).toUpperCase() + t.slice(1) : 'Otros' }
 const TAG_RX = [['Encaje', /encaje|blonda/], ['Algodón', /algod/], ['Sin realce', /sin realce/], ['Con realce', /(?<!sin )realce (alto|medio|extra|natural)|copa de realce|con realce/], ['Sin aro', /sin aro/], ['Con aro', /con aro/], ['Varillas', /varilla/], ['Tirantes removibles', /tirantes? (removible|regulables y removible)/], ['Control', /control|powernet|modela/], ['Levanta glúteos', /levanta|realza el derrier/], ['Maternal', /maternal|amamantar/], ['Estampado', /estampad/], ['Tiro alto', /tiro alto/], ['Sin costuras', /termofusion|sin costura/], ['Silicona antideslizante', /silicon/], ['Niñas', /teens|nina/]];
-function autoTags(p) { const t = norm([p.nombre, (p.desc || []).join(' '), p.linea].join(' ')); const out = TAG_RX.filter(([, r]) => r.test(t)).map(x => x[0]); if (out.includes('Con realce') && out.includes('Sin realce')) out.splice(out.indexOf('Con realce'), 1); return out }
+const _tc = new Map();
+function autoTags(p) { const key = [p.nombre, (p.desc || []).join(' '), p.linea].join(' '); const hit = _tc.get(key); if (hit) return hit; const r = autoTags0(key); if (_tc.size > 20000) _tc.clear(); _tc.set(key, r); return r }
+function autoTags0(key) { const t = norm(key); const out = TAG_RX.filter(([, r]) => r.test(t)).map(x => x[0]); if (out.includes('Con realce') && out.includes('Sin realce')) out.splice(out.indexOf('Con realce'), 1); return out }
 const catOf = p => p.categoria || autoCat(p);
 // Público (género): Mujer, Varón, Niña, Niño. Automático por el nombre y la categoría de la hoja; editable en el panel
 const GENS = [['Mujer', 'Mujer'], ['Varón', 'Varón'], ['Niña', 'Niñas'], ['Niño', 'Niños']];
@@ -115,7 +122,7 @@ function setProducts(list) {
   const FERR = /#(REF!|N\/A|VALUE!|DIV\/0!|NAME\?|ERROR!|NUM!|NULL!|SPILL!|CALC!)/gi;
   const fix = p => { if (!FERR.test(p.nombre || '')) return p; FERR.lastIndex = 0; const n = String(p.nombre).replace(FERR, '').trim(); return { ...p, nombre: n || `${autoCat({ nombre: '', tipoHoja: p.tipoHoja })} ${p.sinCodigo ? '' : p.codigo}`.trim() } };
   ALL = list.map(fix).map(p => ({ ...p, _id: docId(p.marca, p.codigo), colores: p.colores || [], desc: p.desc || [], imgs: (p.imgs || []).filter(i => imgUrl(i.t)) }));
-  for (const p of ALL) { p._cat = catOf(p); p._tags = tagsOf(p); p._gen = genOf(p) }
+  for (const p of ALL) { p._cat = catOf(p); p._tags = tagsOf(p); p._gen = genOf(p); p._sz = sizes(p); p._fam = fams(p) }
   const bo = Object.fromEntries(Object.values(BR).map(b => [b.nombre, b.orden ?? 999]));
   ALL.sort((a, b) => (bo[a.marca] ?? 999) - (bo[b.marca] ?? 999) || a.marca.localeCompare(b.marca, 'es') || (a.orden ?? 1e9) - (b.orden ?? 1e9) || String(a.codigo).localeCompare(String(b.codigo)));
   P = ALL.filter(p => !p.oculto);
@@ -166,23 +173,37 @@ const famOf = c => FAMT.find(f => f[1].includes(c))?.[0] || 'Ropa y más';
 const PLU = { Brasier: 'Brasieres', Calzón: 'Calzones', Body: 'Bodies', Strapless: 'Strapless', Short: 'Shorts', 'Ropa de baño': 'Ropa de baño', Medias: 'Medias' };
 const plu = c => PLU[c] || (/[sx]$/i.test(c) ? c : /[aeiouáéó]$/i.test(c) ? c + 's' : c + 's');
 const GROUPS = [['marca', 'Marca'], ['tipo', 'Tipo de prenda'], ['talla', 'Talla'], ['color', 'Color'], ['tag', 'Características'], ['linea', 'Línea']];
-const valsOf = { marca: p => [p.marca], tipo: p => [p._cat], talla: p => sizes(p), color: p => fams(p), tag: p => p._tags, linea: p => p.linea ? [p.linea] : [] };
+const valsOf = { marca: p => [p.marca], tipo: p => [p._cat], talla: p => p._sz || sizes(p), color: p => p._fam || fams(p), tag: p => p._tags, linea: p => p.linea ? [p.linea] : [] };
 const szKind = z => /^\d{2,3}[A-H]{1,2}$/i.test(z) ? 'Copas' : /^\d+([.,]\d)?$/.test(z) ? 'Números' : 'Letras';
 const szSort = (a, b) => { const ia = SZO.indexOf(a), ib = SZO.indexOf(b), na = parseFloat(a), nb = parseFloat(b); if (!isNaN(na) && !isNaN(nb)) return na - nb || a.localeCompare(b); if (!isNaN(na)) return 1; if (!isNaN(nb)) return -1; return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b) };
 const nF = () => Object.values(F).reduce((a, x) => a + x.size, 0);
-function okP(p, except, q = norm(st.q.trim())) {
+function okBase(p, q) {
   if (st.gen && p._gen !== st.gen) return false;
   if (st.of && !p.oferta) return false;
   if (st.tp && !inTemp(p)) return false;
-  if (q && !p._s.includes(q)) return false;
+  if (q) { const w = qWords(q); for (let i = 0; i < w.length; i++) if (!p._s.includes(w[i])) return false }
+  return true;
+}
+const qWords = q => qWords.k === q ? qWords.v : (qWords.k = q, qWords.v = q.split(/\s+/).filter(Boolean));
+function okP(p, except, q = norm(st.q.trim())) {
+  if (!okBase(p, q)) return false;
   for (const [k] of GROUPS) { if (k === except || !F[k].size) continue; if (!valsOf[k](p).some(v => F[k].has(v))) return false }
   return true;
 }
 const facetOpen = {};
 function facets() {
   const q = norm(st.q.trim()), html = [];
+  // Una sola pasada: cada modelo suma en los grupos donde «pasaría» si se quitara el filtro de ese grupo
+  const cnts = Object.fromEntries(GROUPS.map(([k]) => [k, new Map()])), act = GROUPS.map(([k]) => k).filter(k => F[k].size);
+  for (const p of V) {
+    if (!okBase(p, q)) continue;
+    let fail = null, nf = 0;
+    for (const k of act) if (!valsOf[k](p).some(v => F[k].has(v))) { fail = k; if (++nf > 1) break }
+    if (nf > 1) continue;
+    for (const [k] of GROUPS) { if (nf && k !== fail) continue; const m = cnts[k]; for (const v of new Set(valsOf[k](p))) m.set(v, (m.get(v) || 0) + 1) }
+  }
   for (const [k, label] of GROUPS) {
-    const cnt = new Map(); for (const p of V) if (okP(p, k, q)) for (const v of new Set(valsOf[k](p))) cnt.set(v, (cnt.get(v) || 0) + 1);
+    const cnt = cnts[k];
     for (const v of F[k]) if (!cnt.has(v)) cnt.set(v, 0);
     let vals = [...cnt.keys()];
     if (vals.length < (k === 'marca' || k === 'linea' ? 2 : 1) && !F[k].size) continue;
@@ -395,11 +416,10 @@ async function login() {
   try { await fb.au.signInWithPopup(fb.auth, p) } catch (e) { if (/popup/.test(e.code || '')) await fb.au.signInWithRedirect(fb.auth, p); else alertMsg('No se pudo ingresar: ' + (e.code || e.message)) }
 }
 async function saveBrand(nombre, productos, extra = {}) {
-  const _chk = (d) => { const kb = new TextEncoder().encode(JSON.stringify(d)).length / 1024; if (kb > 980) throw new Error(`La marca «${nombre}» ocupa ${Math.round(kb)} KB y Firestore admite hasta 1 024 KB por marca. Quita modelos que ya no uses o sincroniza la hoja agrupada por modelo.`) };
+  const _chk = (d) => { const js = JSON.stringify(d), kb = (js.length < 240000 ? js.length : new TextEncoder().encode(js).length) / 1024; if (kb > 980) throw new Error(`La marca «${nombre}» ocupa ${Math.round(kb)} KB y Firestore admite hasta 1 024 KB por marca. Quita modelos que ya no uses o sincroniza la hoja agrupada por modelo.`); return js.length };
   const prev = BR[slug(nombre)];
   const data = { nombre, productos: productos.map(({ marca, _id, _s, _cat, _tags, _gen, ...p }) => p), updated: Date.now(), ...(prev?.desc ? { desc: prev.desc } : {}), ...(prev?.guia ? { guia: prev.guia } : {}), ...(prev?.conjuntos ? { conjuntos: prev.conjuntos } : {}), ...(prev?.cjOff?.length ? { cjOff: prev.cjOff } : {}), ...extra };
-  _chk(data);
-  if (JSON.stringify(data).length > 950000) throw new Error(`La marca «${nombre}» tiene demasiados productos para una sola ficha (máx. ~1.500). Divide la marca en dos.`);
+  if (_chk(data) > 950000) throw new Error(`La marca «${nombre}» tiene demasiados productos para una sola ficha (máx. ~1.500). Divide la marca en dos.`);
   await FS.setDoc(FS.doc(fb.db, 'marcas', slug(nombre)), data);
 }
 const errMsg = e => e?.code === 'permission-denied' ? 'Tu correo no está autorizado en las reglas de Firestore.' : (e?.message || 'Error');
@@ -429,7 +449,7 @@ const api = {
 };
 async function openAdmin() {
   if (!isAdmin) return;
-  ADMp ??= import('./admin.js?v=31').then(m => { m.init(api); return m }); ADM = await ADMp;
+  ADMp ??= import('./admin.js?v=32').then(m => { m.init(api); return m }); ADM = await ADMp;
   ADM.open();
 }
 
@@ -492,7 +512,7 @@ for (const d of document.querySelectorAll('dialog')) {
   d.addEventListener('click', e => { if (e.target === d && !(d.id === 'cart' && document.body.classList.contains('cartdock'))) d.close() });
   d.addEventListener('close', () => { if (!document.querySelector('dialog[open]')) history.replaceState(null, '', location.pathname + location.search) });
 }
-$('#q').addEventListener('input', e => { st.q = e.target.value; render() });
+let qT = 0; $('#q').addEventListener('input', e => { st.q = e.target.value; clearTimeout(qT); qT = setTimeout(render, st.q ? 140 : 0) });
 if (!SHOWP) $('#sort option[value=price]')?.remove();
 $('#sort').addEventListener('change', e => { st.sort = e.target.value; render() });
 $('#pgR').addEventListener('input', e => goPage(+e.target.value, false));
@@ -694,7 +714,7 @@ if (LS.get('cat-dock') === '1' && cart.length && canDock()) setDock(true);
 
 // --- al girar la tablet se mantiene el modelo que estabas viendo ---
 { let anc = null, w = innerWidth, tk = 0;
-  const mark = () => { const top = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hh')) || 0; for (const c of document.querySelectorAll('#grid .card')) { const r = c.getBoundingClientRect(); if (r.bottom > top + 60) { anc = { id: c.dataset.g, off: r.top }; return } } anc = null };
+  const mark = () => { const top = (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hh')) || 0) + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--tbh')) || 0) + 90; const c = document.elementFromPoint(innerWidth / 2, top)?.closest?.('#grid .card') || document.elementFromPoint(innerWidth * .7, top)?.closest?.('#grid .card'); anc = c ? { id: c.dataset.g, off: c.getBoundingClientRect().top } : anc };
   addEventListener('scroll', () => { if (tk) return; tk = setTimeout(() => { tk = 0; mark() }, 150) }, { passive: true });
   const fix = () => { if (innerWidth === w) return; w = innerWidth; const a = anc; if (!a || scrollY < 200) return; setTimeout(() => { const c = document.querySelector(`#grid .card[data-g="${CSS.escape(a.id)}"]`); if (c) scrollTo({ top: scrollY + c.getBoundingClientRect().top - a.off }) }, 250) };
   addEventListener('resize', fix); addEventListener('orientationchange', fix); }
@@ -736,13 +756,14 @@ if ('serviceWorker' in navigator && !window.__FAKE_FB && location.protocol === '
     ['adrawer', () => document.querySelector('#panel #drawer'), el => !el.hidden && !document.querySelector('#panel')?.hidden, el => el.querySelector('[data-dclose]')?.click()],
     ['admin', () => document.querySelector('#panel'), el => !el.hidden, () => ADM?.close?.()]
   ];
-  const stack = []; let skip = 0, fromPop = false; const was = {};
+  const stack = [], pend = new Set(); let skip = 0, fromPop = false; const was = {};
   const url = id => id === 'dlg' && cur ? '#p-' + cur.id : id === 'admin' ? '#admin' : location.href;
   const check = () => { let back = 0;
     for (const [id, get, isOpen] of OV) {
       const el = get(); const o = !!(el && isOpen(el)); if (o === !!was[id]) continue; was[id] = o;
-      if (o) { if (!fromPop) { stack.push(id); history.pushState({ ovl: id }, '', url(id)) } }
-      else { const i = stack.lastIndexOf(id); if (i >= 0) { stack.splice(i, 1); if (!fromPop) back++ } }
+      // la entrada en el historial se agrega justo después de pintar, para que abrir se sienta instantáneo
+      if (o) { if (!fromPop) { stack.push(id); const u = url(id); pend.add(id); requestAnimationFrame(() => setTimeout(() => { if (!pend.delete(id)) return; history.pushState({ ovl: id }, '', u) }, 0)) } }
+      else { const i = stack.lastIndexOf(id); if (i >= 0) { stack.splice(i, 1); if (pend.delete(id)) continue; if (!fromPop) back++ } }
     }
     if (back) { skip++; history.go(-back) }
   };
@@ -802,3 +823,19 @@ function tCount() {
 }
 setInterval(tCount, 30 * 1000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') tCount() });
+
+// ======================= Vistos recientemente y estado sin internet =======================
+{ const KEY = 'cat-recent', get = () => { try { return JSON.parse(localStorage.getItem(KEY) || '[]') } catch (e) { return [] } };
+  const box = document.createElement('div'); box.id = 'recent'; box.className = 'recent'; box.hidden = true; $('#grid').before(box);
+  const draw = () => {
+    const idle = !st.q.trim() && !nF() && !st.of && !st.tp && !st.cj, ids = get();
+    const gs = idle ? ids.map(id => G.find(g => g.id === id) || CJ.find(g => g.id === id)).filter(g => g && g.img).slice(0, 10) : [];
+    box.hidden = gs.length < 2; if (box.hidden) return;
+    box.innerHTML = `<div class="rhd"><b>Vistos recientemente</b><button class="lnkb" data-rclear>Borrar</button></div><div class="rrow">${gs.map(g => `<button data-g="${esc(g.id)}" title="${esc(g.title)}"><img loading="lazy" decoding="async" src="${esc(imgUrl(g.img.t))}" alt=""><span>${esc(g.set ? g.items.map(codeL).join(' · ') : codeL(g.items[0]) || g.title)}</span></button>`).join('')}</div>`;
+  };
+  new MutationObserver(draw).observe($('#grid'), { childList: true });
+  new MutationObserver(() => { const d = $('#dlg'); if (!d.open) return draw(); if (!cur) return; const ids = [cur.id, ...get().filter(x => x !== cur.id)].slice(0, 20); LS.set(KEY, JSON.stringify(ids)) }).observe($('#dlg'), { attributes: true, attributeFilter: ['open'] });
+  box.addEventListener('click', e => { if (e.target.closest('[data-rclear]')) { LS.set(KEY, '[]'); draw() } });
+}
+{ const el = document.createElement('div'); el.className = 'offl'; el.setAttribute('role', 'status'); el.hidden = navigator.onLine !== false; el.textContent = 'Sin internet: estás viendo lo último guardado. Los cambios del panel se guardarán al volver la conexión.'; document.body.append(el);
+  addEventListener('online', () => el.hidden = true); addEventListener('offline', () => el.hidden = false); }

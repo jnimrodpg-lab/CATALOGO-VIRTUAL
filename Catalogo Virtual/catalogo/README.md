@@ -204,6 +204,30 @@ El catálogo se adapta a tablet en vertical y en horizontal, y también a celula
 - **Mi selección fija al costado:** en tablet horizontal o computadora, «Fijar al costado» deja el pedido a la vista mientras sigues agregando.
 - **Panel de administración:** en tablet usa un menú lateral angosto con íconos. En horizontal, la lista de modelos sigue visible junto al editor.
 
+## Rendimiento y funciones nuevas (auditoría)
+
+Pruebas con 3 000 modelos y el procesador frenado 4 veces (como una tablet):
+- **Abrir el editor de un modelo:** de 316 ms a unos 130 ms.
+- **Escribir en el buscador (sugerencias):** de 107 ms a unos 30 ms.
+- **Guardar un cambio en el editor:** de 960 ms a unos 600 ms.
+- **Primera carga del catálogo:** de 1,03 s a unos 0,8 s.
+
+Qué se cambió:
+- Se recuerdan los cálculos repetidos (texto sin tildes, tipo de prenda y etiquetas automáticas, familias de color) en vez de rehacerlos en cada clic.
+- Los contadores de los filtros se calculan en una sola pasada.
+- El buscador espera a que termines de escribir antes de redibujar la lista.
+- Las listas de categorías y etiquetas del panel se calculan una vez por cambio.
+- Al guardar, la marca se convierte a texto una sola vez.
+- Abrir la ficha o el editor ya no espera a la entrada del historial (botón atrás).
+
+Funciones nuevas:
+- **Búsqueda por palabras en cualquier orden**, en el catálogo y en el panel: «tanga negro» o «negro tanga».
+- **Panel:** si un código no está en la marca elegida, aparece «También aparece en: Marca (N)» para saltar a esa marca.
+- **Vistos recientemente:** fila con los últimos modelos abiertos, sobre la lista, con botón «Borrar».
+- **Aviso sin internet:** «Sin internet: estás viendo lo último guardado».
+- **Teclado en el panel (Windows):** ← → pasan de modelo en el editor.
+- **Aviso al cerrar la pestaña** si todavía hay cambios guardándose.
+
 ## Velocidad de fotos
 
 - **Ordenar fotos en el editor:** las flechas ‹ › cambian el orden al instante. Se guarda una sola vez, un segundo después del último toque. En la computadora también puedes **arrastrar** una foto a otra posición.
