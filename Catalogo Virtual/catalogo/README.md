@@ -212,6 +212,12 @@ El catálogo se adapta a tablet en vertical y en horizontal, y también a celula
 - **Ficha:** muestra primero la miniatura (ya descargada) y la cambia por la foto grande cuando termina de bajar. Al tocar una tarjeta, la foto grande empieza a bajar antes de que se abra la ficha.
 - **App instalada:** las fotos ya vistas quedan guardadas en el equipo y la siguiente vez cargan sin internet.
 
+**Eliminar o desvincular un conjunto:** en Modelos, abre el modelo y ve a la sección **Conjuntos**. Cada conjunto tiene dos opciones:
+- **Eliminar conjunto:** deja de aparecer en el catálogo, aunque venga de la hoja (columna `conjunto`) o de una foto. Volver a sincronizar la hoja no lo trae de vuelta.
+- **Desvincular este modelo** (solo en conjuntos de 3 o más prendas): saca solo ese código y el conjunto sigue con las demás prendas.
+
+Los conjuntos eliminados quedan en «N conjuntos eliminados con este modelo», con el botón **Restaurar**. Justo después de eliminar también aparece **Deshacer**.
+
 ## Estado de la web: Año Nuevo (u otra temporada)
 
 En **Panel → Inicio → Estado de la web** activas una temporada. Al activarla aparece en el catálogo una pestaña **✦ Año Nuevo** y una franja amarilla con el acceso directo; al apagarla desaparecen.
@@ -227,6 +233,10 @@ Puedes cambiar el nombre de la pestaña (por ejemplo «Navidad» o «Día de la 
 
 **Importante:** esta función usa una regla nueva de Firestore. Copia otra vez `firestore.rules` en Firebase → Firestore → Reglas → Publicar.
 
+
+**Cuenta regresiva:** la franja muestra «Faltan 10 días para Año Nuevo». El 31 de diciembre dice «¡Mañana es Año Nuevo!» y, desde el mediodía, «¡Faltan 5 h 35 min!» (se actualiza solo). El 1 de enero muestra «¡Feliz Año Nuevo!». Si la temporada se llama Año Nuevo, la fecha es automática (1 de enero); para otra temporada pon la fecha en «Fecha de la celebración». Se puede apagar con la casilla «Mostrar cuenta regresiva».
+
+**Franja fija:** en Inicio → Estado de la web, la casilla «Mantener la franja amarilla visible arriba al bajar» deja la franja pegada bajo el menú mientras se recorre el catálogo; al bajar se vuelve más delgada. Desmárcala si prefieres que se vaya con el scroll.
 ## Stock de Bsale (Disponible / No disponible)
 
 El catálogo muestra cada **SKU** (color + talla) como disponible o no disponible según el stock de la sucursal **TIENDAS PG** en Bsale, y se actualiza **con cada venta**. Las tallas y colores sin stock salen tachados; si un modelo no tiene stock en nada, sale «No disponible».

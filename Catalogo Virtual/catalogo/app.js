@@ -25,7 +25,7 @@ const SZ_OK = /^(XXS|XS|S|M|L|XL|XXL|XXXL|[2-6]XL|\d{1,3}(\.5)?[A-H]{0,2}|U|UNIC
 const SHOWP = !!(window.CATALOGO_CONFIG || {}).precios;
 const ofL = p => p.oferta ? (typeof p.oferta === 'string' && p.oferta.trim() ? p.oferta.trim() : 'Oferta') : '';
 // ---------- estado de la web: temporada (ej. Año Nuevo) ----------
-const TDEF = { activa: false, nombre: 'Año Nuevo', clave: 'año nuevo', amarillos: true };
+const TDEF = { activa: false, nombre: 'Año Nuevo', clave: 'año nuevo', amarillos: true, fija: true, cuenta: true, fecha: '' };
 const tcfg = () => ({ ...TDEF, ...(WEB.temporada || {}) });
 // ¿por qué entra un modelo? 'manual' | 'etiqueta' | 'amarillo' | ''
 function tempWhy(p, t = tcfg()) {
@@ -91,6 +91,7 @@ function buildSets() {
   for (const [marca, list] of Object.entries(byBrand)) {
     const byCode = new Map(list.map(p => [norm(String(p.codigo)).replace(/[^a-z0-9]/g, ''), p]));
     const sets = new Map(); // clave → { codes:Set, nombre, imgs }
+    const off = new Set(Object.values(BR).find(b => b.nombre === marca)?.cjOff || []); // conjuntos eliminados en el panel
     const add = (key, codes, extra = {}) => { const o = sets.get(key) || { codes: new Set(), ...extra }; codes.forEach(c => o.codes.add(c)); Object.assign(o, extra); sets.set(key, o) };
     for (const p of list) for (const v of String(p.conjunto || '').split(/\s*[;,|]\s*/).filter(Boolean)) {
       const parts = v.split(/\s*[-+/&]\s*|\s+y\s+/i).map(x => norm(x).replace(/[^a-z0-9]/g, '')).filter(x => byCode.has(x));
@@ -101,9 +102,10 @@ function buildSets() {
       const items = [...o.codes].map(c => list.find(p => String(p.codigo) === c)).filter(Boolean);
       if (items.length < 2) continue;
       items.sort((a, b) => (famOf(a._cat) === 'Brasieres' ? 0 : 1) - (famOf(b._cat) === 'Brasieres' ? 0 : 1) || String(a.codigo).localeCompare(String(b.codigo)));
-      const sig = marca + '|' + items.map(p => p.codigo).sort().join('+'); if (seen.has(sig)) { if (o.imgs?.length) { const ex = out.find(x => x.sig === sig); ex.setImgs = [...(ex.setImgs || []), ...o.imgs]; if (o.nombre) ex.nombre = o.nombre } continue }
+      const csig = items.map(p => String(p.codigo)).sort().join('+'); if (off.has(csig)) continue;
+      const sig = marca + '|' + csig; if (seen.has(sig)) { if (o.imgs?.length) { const ex = out.find(x => x.sig === sig); ex.setImgs = [...(ex.setImgs || []), ...o.imgs]; if (o.nombre) ex.nombre = o.nombre } continue }
       seen.add(sig);
-      out.push({ k: 'cj|' + sig, sig, set: true, items, marca, cat: '', nombre: o.nombre || '', setImgs: o.imgs || [], pid: o.pid || '' });
+      out.push({ k: 'cj|' + sig, sig, csig, set: true, items, marca, cat: '', nombre: o.nombre || '', setImgs: o.imgs || [], pid: o.pid || '' });
     }
   }
   return out;
@@ -134,7 +136,7 @@ function regen() {
   const nOf = P.filter(p => p.oferta).length; if (!nOf) st.of = false;
   const t = tcfg(), nTp = t.activa ? P.filter(inTemp).length : 0; if (!nTp) st.tp = false;
   $('#gbar').hidden = have.length < 2 && !nOf && !nTp && !CJ.length;
-  const tb = $('#tband'); tb.hidden = !nTp || st.tp; if (nTp) tb.innerHTML = `<div class="wrap"><span class="tsp">✦</span><b>Especial ${esc(t.nombre)}</b><span class="tsub">${t.amarillos ? 'Prendas amarillas y más para recibir el año' : 'Selección de temporada'}</span><button data-temp>Ver ${nTp} ${nTp === 1 ? 'modelo' : 'modelos'} →</button></div>`;
+  const tb = $('#tband'); tb.hidden = !nTp || st.tp; queueMicrotask(tCount); tb.classList.toggle('fija', t.fija !== false); if (nTp) tb.innerHTML = `<div class="wrap"><span class="tsp">✦</span><b>Especial ${esc(t.nombre)}</b><span class="tsub">${t.amarillos ? 'Prendas amarillas y más para recibir el año' : 'Selección de temporada'}</span>${tDate(t) ? `<span class="tcount" data-t="${tDate(t).getTime()}" data-n="${esc(t.nombre)}"></span>` : ''}<button data-temp>Ver ${nTp} ${nTp === 1 ? 'modelo' : 'modelos'} →</button></div>`;
   $('#gbar .wrap').innerHTML = `<button data-gen="" aria-pressed="${!st.gen && !st.of && !st.tp && !st.cj}">Todo</button>` + have.map(([k, l]) => `<button data-gen="${esc(k)}" aria-pressed="${st.gen === k && !st.of && !st.tp && !st.cj}">${esc(l)}</button>`).join('') + (CJ.length ? `<button data-cjs aria-pressed="${st.cj}">Conjuntos</button>` : '') + (nTp ? `<button data-temp class="gtp" aria-pressed="${st.tp}">✦ ${esc(t.nombre)}</button>` : '') + (nOf ? `<button data-ofertas class="gof" aria-pressed="${st.of}">Ofertas</button>` : '');
   V = st.gen ? P.filter(p => p._gen === st.gen) : P;
   GV = st.gen ? G.filter(g => g.items.some(p => p._gen === st.gen)) : G;
@@ -392,7 +394,7 @@ async function login() {
 async function saveBrand(nombre, productos, extra = {}) {
   const _chk = (d) => { const kb = new TextEncoder().encode(JSON.stringify(d)).length / 1024; if (kb > 980) throw new Error(`La marca «${nombre}» ocupa ${Math.round(kb)} KB y Firestore admite hasta 1 024 KB por marca. Quita modelos que ya no uses o sincroniza la hoja agrupada por modelo.`) };
   const prev = BR[slug(nombre)];
-  const data = { nombre, productos: productos.map(({ marca, _id, _s, _cat, _tags, _gen, ...p }) => p), updated: Date.now(), ...(prev?.desc ? { desc: prev.desc } : {}), ...(prev?.guia ? { guia: prev.guia } : {}), ...(prev?.conjuntos ? { conjuntos: prev.conjuntos } : {}), ...extra };
+  const data = { nombre, productos: productos.map(({ marca, _id, _s, _cat, _tags, _gen, ...p }) => p), updated: Date.now(), ...(prev?.desc ? { desc: prev.desc } : {}), ...(prev?.guia ? { guia: prev.guia } : {}), ...(prev?.conjuntos ? { conjuntos: prev.conjuntos } : {}), ...(prev?.cjOff?.length ? { cjOff: prev.cjOff } : {}), ...extra };
   _chk(data);
   if (JSON.stringify(data).length > 950000) throw new Error(`La marca «${nombre}» tiene demasiados productos para una sola ficha (máx. ~1.500). Divide la marca en dos.`);
   await FS.setDoc(FS.doc(fb.db, 'marcas', slug(nombre)), data);
@@ -407,7 +409,7 @@ const api = {
   saveBrand, errMsg,
   getWeb() { return WEB },
   get CJ() { return CJ }, setsOf: p => CJ.filter(g => g.items.some(x => x.marca === p.marca && String(x.codigo) === String(p.codigo))),
-  async saveSets(marca, conjuntos) { const cur = BR[slug(marca)]; if (!cur) throw new Error('Marca no encontrada'); await api.saveBrand(marca, cur.productos || [], { orden: cur.orden, conjuntos }) },
+  async saveSets(marca, conjuntos, cjOff) { const cur = BR[slug(marca)]; if (!cur) throw new Error('Marca no encontrada'); await api.saveBrand(marca, cur.productos || [], { orden: cur.orden, conjuntos, ...(cjOff ? { cjOff } : {}) }) },
   stock() { return { map: STK, at: STOCK_AT } },
   setStockState(v) { STK = v?.d ? Object.fromEntries(Object.entries(v.d).map(([k, x]) => [skN(k), +x])) : null; STOCK_AT = v?.updated || 0; applyStock(); if (P.length) render(true) },
   async saveStock(map) { const v = { d: map, updated: Date.now(), full: Date.now() }; if (window.__FAKE_STOCK) { window.__FAKE_STOCK.set(v); api.setStockState(v); ADM?.refresh(); return } await FS.setDoc(FS.doc(fb.db, 'stock', 'pg'), v) },
@@ -424,7 +426,7 @@ const api = {
 };
 async function openAdmin() {
   if (!isAdmin) return;
-  ADMp ??= import('./admin.js?v=27').then(m => { m.init(api); return m }); ADM = await ADMp;
+  ADMp ??= import('./admin.js?v=30').then(m => { m.init(api); return m }); ADM = await ADMp;
   ADM.open();
 }
 
@@ -769,3 +771,31 @@ document.addEventListener('scroll', e => { if (e.target.classList?.contains('trk
 document.addEventListener('pointerdown', e => { const c = e.target.closest?.('.card'); if (!c || c._pf) return; c._pf = 1; const g = [...G, ...CJ].find(x => x.id === c.dataset.g); const im = g && mainImg(g); if (im?.f && im.f !== im.t) { const i = new Image(); i.src = imgUrl(im.f) } }, { capture: true, passive: true });
 // Ficha: se ve la miniatura al instante y se cambia por la foto grande cuando termina de bajar
 new MutationObserver(() => { const im = document.querySelector('#pd .main img[data-full]'); if (!im) return; const full = im.dataset.full; im.removeAttribute('data-full'); const pre = new Image(); pre.onload = () => { if (im.isConnected) im.src = full }; pre.src = full }).observe($('#pd'), { childList: true, subtree: true });
+
+// ======================= Franja de temporada fija =======================
+{ const tb = $('#tband'), root = document.documentElement;
+  const setTb = () => root.style.setProperty('--tbh', !tb.hidden && tb.classList.contains('fija') ? tb.getBoundingClientRect().height + 'px' : '0px');
+  new ResizeObserver(setTb).observe(tb); new MutationObserver(setTb).observe(tb, { attributes: true, attributeFilter: ['hidden', 'class'] }); setTb();
+  let tk = 0; addEventListener('scroll', () => { if (tk) return; tk = requestAnimationFrame(() => { tk = 0; if (tb.hidden || !tb.classList.contains('fija')) return; const hh = parseFloat(getComputedStyle(root).getPropertyValue('--hh')) || 0; tb.classList.toggle('stuck', tb.getBoundingClientRect().top <= hh + 1 && scrollY > 10) }) }, { passive: true });
+}
+
+// ======================= Cuenta regresiva de temporada =======================
+// Fecha de la celebración: la que se ponga en el panel; si no hay y es Año Nuevo, el próximo 1 de enero.
+function tDate(t) {
+  if (t.cuenta === false) return null;
+  if (t.fecha && /^\d{4}-\d{2}-\d{2}$/.test(t.fecha)) { const [y, m, d] = t.fecha.split('-').map(Number); return new Date(y, m - 1, d) }
+  if (/a[ñn]o\s*nuevo/i.test(t.nombre || '')) { const n = new Date(); if (n.getMonth() === 0 && n.getDate() === 1) return new Date(n.getFullYear(), 0, 1); if (n.getMonth() === 11) return new Date(n.getFullYear() + 1, 0, 1) }
+  return null;
+}
+function tCount() {
+  const el = document.querySelector('#tband .tcount'); if (!el) return;
+  const T = +el.dataset.t, nom = el.dataset.n, now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()), days = Math.round((T - today) / 864e5), ms = T - now;
+  let txt = '', hot = false;
+  if (days >= 2) txt = `Faltan <b>${days}</b> días para ${nom}`;
+  else if (days === 1) { const h = Math.floor(ms / 36e5), m = Math.floor(ms % 36e5 / 6e4); txt = h < 12 ? `¡Faltan <b>${h} h ${String(m).padStart(2, '0')} min</b>!` : `¡Mañana es ${nom}!`; hot = true }
+  else if (days === 0) { txt = `¡Feliz ${nom}!`; hot = true }
+  el.hidden = !txt; el.innerHTML = txt; el.classList.toggle('hot', hot);
+}
+setInterval(tCount, 30 * 1000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') tCount() });

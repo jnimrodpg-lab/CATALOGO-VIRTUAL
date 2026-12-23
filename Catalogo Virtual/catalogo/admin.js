@@ -132,6 +132,9 @@ function estadoHTML() {
       <label class="fld"><span>Nombre de la pestaña</span><input class="inp" data-web="nombre" maxlength="30" value="${e(t.nombre)}"></label>
       <label class="fld"><span>Texto a buscar en la columna «Estado» (C) de tu hoja</span><input class="inp" data-web="clave" maxlength="40" value="${e(t.clave)}"></label>
       <label class="chk"><input type="checkbox" data-web="amarillos" ${t.amarillos ? 'checked' : ''}>Incluir también los modelos que tienen color amarillo</label>
+      <label class="chk"><input type="checkbox" data-web="cuenta" ${t.cuenta !== false ? 'checked' : ''}>Mostrar cuenta regresiva en la franja («Faltan 9 días para ${e(t.nombre)}»)</label>
+      <label class="fld"><span>Fecha de la celebración ${/a[ñn]o\s*nuevo/i.test(t.nombre) ? '(vacío = 1 de enero)' : '(sin fecha no se muestra la cuenta)'}</span><input class="inp" type="date" data-web="fecha" value="${e(t.fecha || '')}"></label>
+      <label class="chk"><input type="checkbox" data-web="fija" ${t.fija !== false ? 'checked' : ''}>Mantener la franja amarilla visible arriba al bajar por el catálogo</label>
     </div>
     ${A.webErr?.() ? `<p class="warnbox"><b>Falta un paso:</b> la web no puede leer este estado (${e(A.webErr())}). Copia el archivo <b>firestore.rules</b> de la última actualización en Firebase → Firestore Database → Reglas y pulsa <b>Publicar</b>. Mientras tanto, la pestaña no aparece en el catálogo.</p>` : ''}
     ${t.activa && !tot ? `<p class="warnbox">Está activo, pero <b>ningún modelo entra</b>, así que la pestaña no se muestra. Sincroniza tu hoja (para leer la columna Estado) o agrega modelos a mano.</p>` : ''}
@@ -346,7 +349,8 @@ function drawDrawer() {
         ${!(p.imgsT || []).length ? `<p class="note">Sin fotos propias: en la pestaña se usa la foto amarilla si la tiene, o la principal.</p>` : ''}</section>
       <section class="dsec"><h4>Conjuntos</h4>
         ${(() => { const ss = A.setsOf(p); return ss.length ? `<div class="cjl">${ss.map(g => `<div class="cji">${g.img ? `<img src="${e(A.imgUrl(g.img.t))}" alt="">` : '<span class="ph0"></span>'}<span><b>${g.items.map(x => e(x.codigo)).join(' + ')}</b><small>${e(g.nombre || g.items.map(x => x.nombre).join(' + '))}</small><small class="note">${g.pid ? `creado en el panel · ${plural(g.setImgs.length, 'foto propia', 'fotos propias')}` : 'viene de tu hoja (columna conjunto) o de las fotos'}</small></span>
-          <span class="cja">${g.pid ? `<label class="lnkb">+ Foto<input type="file" accept="image/*" multiple hidden data-cjimg="${e(g.pid)}"></label><button class="lnkb" data-cjdel="${e(g.pid)}">Quitar</button>` : ''}</span></div>`).join('')}</div>` : '<p class="note">Este modelo no forma conjunto todavía.</p>' })()}
+          <span class="cja">${g.pid ? `<label class="lnkb">+ Foto<input type="file" accept="image/*" multiple hidden data-cjimg="${e(g.pid)}"></label>` : ''}${g.items.length > 2 ? `<button class="lnkb" data-cjout="${e(g.csig)}" title="El conjunto sigue con las demás prendas">Desvincular este modelo</button>` : ''}<button class="lnkb dangerl" data-cjoff="${e(g.csig)}">Eliminar conjunto</button></span></div>`).join('')}</div>` : '<p class="note">Este modelo no forma conjunto todavía.</p>' })()}
+        ${(() => { const off = (A.BR[A.slug(S.dr.brand)]?.cjOff || []).filter(x => x.split('+').includes(String(p.codigo))); return off.length ? `<details class="cjoffl"><summary>${plural(off.length, 'conjunto eliminado', 'conjuntos eliminados')} con este modelo</summary>${off.map(x => `<div class="row sb"><span>${e(x.split('+').join(' + '))}</span><button class="lnkb" data-cjon="${e(x)}">Restaurar</button></div>`).join('')}</details>` : '' })()}
         <div class="row"><input class="inp" id="cjNew" list="dlCodes" placeholder="Código de la otra prenda (ej. 10251)" style="flex:1;min-width:180px"><button class="btn ghost sm" data-cjadd>Crear conjunto</button></div>
         <datalist id="dlCodes">${prodsOf(S.dr.brand).filter(x => String(x.codigo) !== String(c)).slice(0, 2000).map(x => `<option value="${e(x.codigo)}">${e(x.nombre)}</option>`).join('')}</datalist>
         <p class="note">Puedes crear varios: un código puede estar en más de un conjunto. Para varias prendas, sepáralas con coma (10251, 10040).</p></section>
@@ -454,8 +458,28 @@ async function drawerClick(t, D) {
     const norm = codes.map(x => String(all.find(q => String(q.codigo).toLowerCase() === x.toLowerCase()).codigo));
     const list = [...(A.BR[A.slug(b)]?.conjuntos || [])], key = [String(c), ...norm].sort().join('+');
     if (A.setsOf(p).some(g => g.items.map(x => String(x.codigo)).sort().join('+') === key)) return toast('Ese conjunto ya existe', true);
+    const offL = (A.BR[A.slug(b)]?.cjOff || []).filter(x => x !== key);
     list.push({ id: Date.now().toString(36), codigos: [String(c), ...norm], imgs: [] });
-    setSave('saving'); try { await A.saveSets(b, list); setSave('ok'); toast('Conjunto creado'); rerender() } catch (err) { setSave('err'); toast(A.errMsg(err), true) }
+    setSave('saving'); try { await A.saveSets(b, list, offL); setSave('ok'); toast('Conjunto creado'); rerender() } catch (err) { setSave('err'); toast(A.errMsg(err), true) }
+  }
+  else if (D.cjoff || D.cjout || D.cjon) {
+    const doc = A.BR[A.slug(b)] || {}, before = { conjuntos: [...(doc.conjuntos || [])], cjOff: [...(doc.cjOff || [])] };
+    const sigOf = x => (x.codigos || []).map(String).sort().join('+');
+    let conjuntos = [...before.conjuntos], cjOff = [...before.cjOff], msg = '';
+    if (D.cjon) { cjOff = cjOff.filter(x => x !== D.cjon); msg = 'Conjunto restaurado' }
+    else {
+      const sig = D.cjoff || D.cjout, g = A.setsOf(p).find(x => x.csig === sig);
+      if (!cjOff.includes(sig)) cjOff.push(sig);
+      const prevPanel = conjuntos.find(x => sigOf(x) === sig); // se conserva (oculto) para poder restaurarlo
+      if (D.cjout && g) {
+        const rest = g.items.map(x => String(x.codigo)).filter(x => x !== String(c));
+        if (rest.length >= 2) { const rs = [...rest].sort().join('+'); cjOff = cjOff.filter(x => x !== rs); if (!conjuntos.some(x => sigOf(x) === rs)) conjuntos.push({ id: Date.now().toString(36), codigos: rest, imgs: prevPanel?.imgs || [], ...(prevPanel?.nombre ? { nombre: prevPanel.nombre } : {}) }) }
+        msg = `${c} ya no está en ese conjunto`;
+      } else msg = 'Conjunto eliminado';
+    }
+    setSave('saving');
+    try { await A.saveSets(b, conjuntos, cjOff); setSave('ok'); toast(msg, false, () => A.saveSets(b, before.conjuntos, before.cjOff).then(rerender)); rerender() }
+    catch (err) { setSave('err'); toast(A.errMsg(err), true) }
   }
   else if (D.cjdel) { const before = [...(A.BR[A.slug(b)]?.conjuntos || [])]; const list = before.filter(x => x.id !== D.cjdel); try { await A.saveSets(b, list); toast('Conjunto quitado', false, () => A.saveSets(b, before).then(rerender)); rerender() } catch (err) { toast(A.errMsg(err), true) } }
   else if (D.tmove !== undefined) { const i = +D.i; moveImg(b, c, p, 'imgsT', i, i + +D.tmove) }
@@ -1444,7 +1468,7 @@ const CSS = `#panel{position:fixed;inset:0;z-index:50;background:var(--bg);displ
 #panel .dphotos .main{position:absolute;left:4px;top:4px;background:var(--gold);color:#fff;font-size:11px;font-weight:600;border-radius:999px;padding:1px 7px}
 #panel .dphotos .fbar{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;padding:4px;background:linear-gradient(transparent,rgba(0,0,0,.55))}
 #panel .dphotos .fbar button{width:28px;height:28px;border-radius:50%;border:0;background:rgba(255,255,255,.9);color:#2b151b;font-size:14px;padding:0}#panel .dphotos .fbar button:disabled{visibility:hidden}
-#panel .dphotos figure.up{display:grid;place-items:center}#panel .dphotos figure[draggable=true]{cursor:grab}#panel .dphotos figure.dragging{opacity:.35}
+#panel .dphotos figure.up{display:grid;place-items:center}#panel .dphotos figure[draggable=true]{cursor:grab}#panel .cja{display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:flex-end}#panel .lnkb.dangerl{color:#b3261e}#panel .cjl .cji{display:grid;grid-template-columns:52px 1fr;gap:8px 12px;align-items:start}#panel .cjl .cji>img,#panel .cjl .cji>.ph0{width:52px;height:64px;object-fit:cover;border-radius:6px}#panel .cjl .cji>span:not(.cja){display:flex;flex-direction:column;gap:2px;min-width:0}#panel .cjl .cji .cja{grid-column:1/-1;justify-content:flex-start;gap:6px 18px;padding-top:8px;border-top:1px dashed var(--line)}#panel .cjoffl{margin-top:10px;font-size:13.5px;color:var(--mute)}#panel .cjoffl summary{cursor:pointer;padding:6px 0}#panel .cjoffl .row{padding:6px 0;border-top:1px solid var(--line)}#panel .dphotos figure.dragging{opacity:.35}
 #panel .addph{width:96px;height:120px;border:2px dashed var(--line);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--wine);font-size:13px;font-weight:500;cursor:pointer}#panel .addph:hover{border-color:var(--wine);background:var(--blush)}
 #panel .addph input{display:none}#panel .addph.cam{color:var(--mute)}@media(hover:hover){#panel .addph.cam{display:none}}
 #panel .chipset{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
