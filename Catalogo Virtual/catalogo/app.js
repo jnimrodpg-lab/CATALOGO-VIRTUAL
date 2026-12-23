@@ -248,7 +248,10 @@ function closeMega() { $('#mega').hidden = true; document.querySelectorAll('#gba
 function goShop(gen, fn) { closeMega(); st.of = false; st.tp = false; st.cj = false; st.gen = gen; try { localStorage.setItem('cat-gen', gen) } catch (e) { } F = newF(); st.q = ''; $('#q').value = ''; fn?.(); regen(); $('#modelos').scrollIntoView({ behavior: 'smooth' }) }
 const uniqC = g => { const m = new Map(); g.items.forEach(p => p.colores.forEach(c => { if (!m.has(norm(c.n))) m.set(norm(c.n), c) })); return [...m.values()] };
 const safeHex = h => /^#[0-9a-f]{3,8}$/i.test(h || '') ? h : '';
-const imgTag = (im, alt) => im ? `<img loading="lazy" decoding="async" src="${esc(imgUrl(im.t))}" ${im.w ? `width="${+im.w}" height="${+im.h}"` : ''} alt="${esc(alt)}" onload="this.classList.add('in')">` : '';
+// En pantallas nítidas (tablet, laptop con zoom) la tarjeta pide una versión de 900 px hecha por Cloudinary a partir de la foto grande
+const cldW = (v, w) => /^https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\//.test(v) ? v.replace('/image/upload/', `/image/upload/c_limit,w_${w},f_auto,q_auto/`) : '';
+const srcSet = im => { const big = im.f && im.f !== im.t && cldW(im.f, 900); return big ? `srcset="${esc(imgUrl(im.t))} 560w, ${esc(big)} 900w" sizes="auto, (max-width:600px) 50vw, (max-width:1100px) 34vw, 25vw"` : '' };
+const imgTag = (im, alt) => im ? `<img loading="lazy" decoding="async" src="${esc(imgUrl(im.t))}" ${srcSet(im)} ${im.w ? `width="${+im.w}" height="${+im.h}"` : ''} alt="${esc(alt)}" onload="this.classList.add('in')">` : '';
 // Fotos de la tarjeta: la principal (o la de temporada) y hasta 3 más para deslizar con el dedo
 function mainImg(g) {
   if (!(g.img || g.items.some(p => p.imgsT?.length))) return null;
@@ -426,7 +429,7 @@ const api = {
 };
 async function openAdmin() {
   if (!isAdmin) return;
-  ADMp ??= import('./admin.js?v=30').then(m => { m.init(api); return m }); ADM = await ADMp;
+  ADMp ??= import('./admin.js?v=31').then(m => { m.init(api); return m }); ADM = await ADMp;
   ADM.open();
 }
 
