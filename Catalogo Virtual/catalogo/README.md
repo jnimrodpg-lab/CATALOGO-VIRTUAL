@@ -211,6 +211,7 @@ Al abrir un modelo:
 - **A la derecha:** marca y línea, botones ‹ «3 de 120» › para pasar de modelo, «Ref.», el nombre en letra serif y las etiquetas de estado (Disponible / No disponible, Oferta, Conjunto, temporada).
 - **Pestañas:** **Descripción**, **Detalles** (marca, línea, tipo, público, colores, tallas y etiquetas) y **Ajuste** (tallas y guía de tallas).
 - **Colores en píldoras con su muestra**, tallas en casillas, cantidad, botón **Agregar a mi selección** y el **corazón ♡** para guardar en Favoritos.
+- **Modelo anterior y siguiente a los costados:** en computadora y tablet horizontal aparecen dos tarjetas fuera de la ficha («‹ Anterior» y «Siguiente ›») con foto, nombre y código; en tablet vertical y celular quedan como una barra fija abajo. Siguen el orden y los filtros de la lista que estabas viendo.
 - **Completa tu conjunto:** los conjuntos donde aparece la prenda, con botón «Ver conjunto».
 - **Favoritos:** los modelos con ♡ aparecen arriba de la lista, junto a «Vistos recientemente». Se guardan en cada equipo.
 

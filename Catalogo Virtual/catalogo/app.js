@@ -348,8 +348,9 @@ function drawP() {
   const allSz = [...new Set(g.items.flatMap(sizes))];
   const sets = g.set ? CJ.filter(x => x !== g && x.items.some(p => g.items.includes(p))) : setsOf(p0);
   const fav = isFav(g.id);
+  const side = (d, lbl) => { const id = navL[ni + d], x = id && (G.find(q => q.id === id) || CJ.find(q => q.id === id)); if (!x) return `<span class="pside ${d < 0 ? 'p' : 'n'} none"></span>`; const im2 = mainImg(x) || x.img; return `<button class="pside ${d < 0 ? 'p' : 'n'}" data-pn="${d}" aria-label="${lbl}: ${esc(x.title)}"><small>${d < 0 ? SVG('<path d="m15 6-6 6 6 6"/>') : ''}${lbl}${d > 0 ? SVG('<path d="m9 6 6 6-6 6"/>') : ''}</small>${im2 ? `<img src="${esc(imgUrl(im2.t))}" alt="" loading="lazy" decoding="async">` : '<span class="ph0"></span>'}<b>${esc(x.title)}</b><em>${esc(x.items.map(codeL).filter(Boolean).join(' · '))}</em></button>` };
   $('#pd').className = 'pd pdx';
-  $('#pd').innerHTML = `<div class="media">
+  $('#pd').innerHTML = `${navL.length > 1 && ni >= 0 ? `<nav class="psides" aria-label="Otros modelos">${side(-1, 'Anterior')}${side(1, 'Siguiente')}</nav>` : ''}<div class="media">
   <div class="main${pageV ? ' page' : ''}" ${mainSrc && !pageV ? 'data-zoom' : ''} style="${safeHex(im?.bg) && !pageV ? `background:${im.bg}` : ''}">${mainSrc ? `<img src="${esc(!pageV && im?.t && im.f && im.f !== im.t ? imgUrl(im.t) : mainSrc)}" ${!pageV && im?.t && im.f && im.f !== im.t ? `data-full="${esc(mainSrc)}"` : ''} alt="${esc(g.title)}" decoding="async">` : '<span class="noimg">Foto pendiente</span>'}</div>
   ${nI > 1 && !pageV ? `<span class="pcnt">${vi + 1} / ${nI}</span>` : pageV ? '<span class="pcnt">Catálogo impreso</span>' : ''}
   <div class="ptools">${hasPg ? `<button class="ptool${pageV ? ' on' : ''}" data-view="${pageV ? 0 : 'page'}" title="Ver la página del catálogo impreso">${SVG('<path d="M4 5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-2z"/><path d="M8 7h6M8 11h6"/>')}<span>${pageV ? 'Fotos' : 'Pág. ' + +p0.pag}</span></button>` : ''}${mainSrc && !pageV ? `<button class="ptool" data-zoomb title="Ampliar la foto">${SVG('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M11 8v6M8 11h6"/>')}<span>Ampliar</span></button>` : ''}</div>
@@ -491,7 +492,7 @@ const api = {
 };
 async function openAdmin() {
   if (!isAdmin) return;
-  ADMp ??= import('./admin.js?v=33').then(m => { m.init(api); return m }); ADM = await ADMp;
+  ADMp ??= import('./admin.js?v=34').then(m => { m.init(api); return m }); ADM = await ADMp;
   ADM.open();
 }
 
