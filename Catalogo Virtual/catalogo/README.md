@@ -204,6 +204,16 @@ El catálogo se adapta a tablet en vertical y en horizontal, y también a celula
 - **Mi selección fija al costado:** en tablet horizontal o computadora, «Fijar al costado» deja el pedido a la vista mientras sigues agregando.
 - **Panel de administración:** en tablet usa un menú lateral angosto con íconos. En horizontal, la lista de modelos sigue visible junto al editor.
 
+## Ficha de la prenda (diseño inmersivo)
+
+Al abrir un modelo:
+- **Foto grande a la izquierda**, con el contador «2 / 5», flechas ‹ › para pasar de foto y las miniaturas flotando abajo. Arriba a la derecha están «Ampliar» (zoom) y, si existe, «Pág. N» para ver la página del catálogo impreso.
+- **A la derecha:** marca y línea, botones ‹ «3 de 120» › para pasar de modelo, «Ref.», el nombre en letra serif y las etiquetas de estado (Disponible / No disponible, Oferta, Conjunto, temporada).
+- **Pestañas:** **Descripción**, **Detalles** (marca, línea, tipo, público, colores, tallas y etiquetas) y **Ajuste** (tallas y guía de tallas).
+- **Colores en píldoras con su muestra**, tallas en casillas, cantidad, botón **Agregar a mi selección** y el **corazón ♡** para guardar en Favoritos.
+- **Completa tu conjunto:** los conjuntos donde aparece la prenda, con botón «Ver conjunto».
+- **Favoritos:** los modelos con ♡ aparecen arriba de la lista, junto a «Vistos recientemente». Se guardan en cada equipo.
+
 ## Rendimiento y funciones nuevas (auditoría)
 
 Pruebas con 3 000 modelos y el procesador frenado 4 veces (como una tablet):

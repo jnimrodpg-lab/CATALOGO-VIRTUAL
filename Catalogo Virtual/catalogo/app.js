@@ -322,27 +322,69 @@ function openG(id) {
   if (was && location.hash !== '#p-' + g.id) history.replaceState(history.state, '', '#p-' + g.id);
 }
 function reopen() { if (!$('#dlg').open) return; const g = [...G, ...CJ].find(g => g.id === cur.id); if (!g) { $('#dlg').close(); return } const old = sel; cur = g; sel = {}; for (const x of g.items) sel[x._id] = old[x._id] || { c: x.colores[0]?.n || '', s: '', n: 1 }; drawP() }
+// ---------- ficha de la prenda (diseño inmersivo) ----------
+let ptab = 'd';
+const FAVK = 'cat-fav';
+const favs = () => { try { return JSON.parse(localStorage.getItem(FAVK) || '[]') } catch (e) { return [] } };
+const isFav = id => favs().includes(id);
 function drawP() {
-  const g = cur, p0 = g.items[0], rel = similar(g);
+  const g = cur, p0 = g.items[0], rel = similar(g), multi = g.items.length > 1;
   const imgs = gImgs(g);
-  const pageV = view === 'page', im = imgs[view] || imgs[0];
+  const pageV = view === 'page', im = imgs[view] || imgs[0], nI = imgs.length, vi = typeof view === 'number' ? view : 0;
   const mainSrc = pageV ? `paginas/${String(p0.pag).padStart(2, '0')}.jpg` : im ? imgUrl(im.f || im.t) : '';
-  const ni = navL.indexOf(g.id);
-  $('#pd').innerHTML = `${navL.length > 1 ? `<button class="pnv p" data-pn="-1" aria-label="Modelo anterior" ${ni > 0 ? '' : 'disabled'}>‹</button><button class="pnv n" data-pn="1" aria-label="Modelo siguiente" ${ni >= 0 && ni < navL.length - 1 ? '' : 'disabled'}>›</button>` : ''}<div class="media"><div class="main${pageV ? ' page' : ''}" ${mainSrc && !pageV ? 'data-zoom' : ''} style="${safeHex(im?.bg) && !pageV ? `background:${im.bg}` : ''}">${mainSrc ? `<img src="${esc(!pageV && im?.t && im.f && im.f !== im.t ? imgUrl(im.t) : mainSrc)}" ${!pageV && im?.t && im.f && im.f !== im.t ? `data-full="${esc(mainSrc)}"` : ''} alt="${esc(g.title)}" decoding="async">${pageV ? '' : '<span class="zb" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M11 8v6M8 11h6"/></svg></span>'}` : '<span class="noimg" style="position:absolute;inset:0;display:grid;place-items:center;color:var(--mute)">Foto pendiente</span>'}</div>
- ${imgs.length > 1 || p0.pag && PG.length ? `<div class="thumbs">${imgs.map((x, i) => `<button data-view="${i}" aria-pressed="${view === i}" aria-label="Foto ${i + 1}"><img src="${esc(imgUrl(x.t))}" alt="" loading="lazy"></button>`).join('')}${p0.pag && PG.length ? `<button data-view="page" aria-pressed="${pageV}" aria-label="Página del catálogo" style="font-size:11px;color:var(--mute)">Página</button>` : ''}</div>` : ''}</div>
- <div class="info">${navL.length > 1 && ni >= 0 ? `<span class="pdcount">${ni + 1} de ${navL.length}</span>` : ''}<span class="cd">${esc(g.marca)}${g.cat ? ' · ' + esc(g.cat) : ''}${g.items.length > 1 ? ' · Conjunto' : ''}</span>
- <div class="tagl">${[...new Set(g.items.flatMap(p => [p._cat, ...p._tags]))].map(t => `<button class="tg" data-tipo-go="${esc(t)}">${esc(t)}</button>`).join('')}</div>
- ${g.items.map((p, i) => {
-    const S = sel[p._id], sz = sizes(p); return `<section class="it2"${i ? ' style="border-top:1px solid var(--line);padding-top:18px"' : ''}>${codeL(p) ? `<span class="cd">${esc(codeL(p))}</span>` : ''}<h2>${esc(p.nombre)}</h2>${ofL(p) ? `<p class="ofmsg">🏷 ${esc(ofL(p))}</p>` : ''}${SHOWP && p.precio ? `<p class="pprice">${money(p.precio)}${p.precioMay ? `<small>Por mayor: ${money(p.precioMay)}</small>` : ''}</p>` : ''}${p.agotado ? '<p class="outmsg">No disponible por ahora</p>' : p.descontinuado ? '<p class="outmsg dsc">Modelo descontinuado</p>' : ''}
- ${p.desc.length ? `<ul>${p.desc.map(d => `<li>${esc(d)}</li>`).join('')}</ul>` : ''}
- ${p.colores.length ? `<div><p class="lbl">Color${S.c ? ': <b>' + esc(S.c) + '</b>' : ''}</p><div class="opts">${cOrder(p).map(c => `<button class="opt${outC(p, c.n) ? ' off' : ''}" data-k="${esc(p._id)}" data-c="${esc(c.n)}" aria-pressed="${S.c === c.n}" ${outC(p, c.n) ? 'disabled title="No disponible"' : dscC(p, c.n) ? 'title="Color descontinuado"' : ''}><span class="dot" style="background:${safeHex(c.h) || colHex(c.n)}"></span>${esc(c.n)}${dscC(p, c.n) && !p.descontinuado ? '<small class="dsct">descont.</small>' : ''}</button>`).join('')}</div></div>` : ''}
- ${sz.length ? `<div><p class="lbl lblrow">Talla<button class="glink" data-guia="${esc(p._id)}">📏 Guía de tallas</button></p><div class="opts">${sz.map(s => `<button class="opt${outS(p, s, S.c) ? ' off' : ''}" data-k="${esc(p._id)}" data-s="${esc(s)}" aria-pressed="${S.s === s}" ${outS(p, s, S.c) ? 'disabled title="No disponible en este color"' : dscS(p, s) ? 'title="Talla descontinuada"' : ''}>${esc(s)}${dscS(p, s) && !p.descontinuado ? '<small class="dsct">descont.</small>' : ''}</button>`).join('')}</div>${sz.some(s => outS(p, s, S.c)) ? `<p class="note small">Las tallas tachadas no están disponibles${S.c ? ' en ' + esc(S.c) : ''}.</p>` : ''}</div>` : ''}
- <div class="row"><div class="qty"><button data-k="${esc(p._id)}" data-q="-1" aria-label="Menos">−</button><span>${S.n}</span><button data-k="${esc(p._id)}" data-q="1" aria-label="Más">+</button></div><button class="btn" data-k="${esc(p._id)}" data-add ${p.agotado ? 'disabled' : ''}>Agregar ${g.items.length > 1 ? esc(String(p.nombre).split(' ')[0].toLowerCase()) : 'a mi selección'}</button></div>
- <p class="msg">${S.m ? esc(S.m) : ''}</p></section>`
+  const ni = navL.indexOf(g.id), hasPg = p0.pag && PG.length;
+  const SVG = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const gen = GENS.find(x => x[0] === p0._gen)?.[1];
+  const ref = g.items.map(codeL).filter(Boolean).join(' · ');
+  const crumbs = [g.marca, p0.linea || g.cat || p0._cat].filter(Boolean);
+  const badges = [
+    multi ? '<span class="pbad set">Conjunto</span>' : '',
+    g.items.some(ofL) ? `<span class="pbad of">🏷 ${esc(String(ofL(g.items.find(ofL))) === 'true' ? 'Oferta' : ofL(g.items.find(ofL)))}</span>` : '',
+    tcfg().activa && g.items.some(inTemp) ? `<span class="pbad tp">✦ ${esc(tcfg().nombre)}</span>` : '',
+    g.items.every(p => p.agotado) ? '<span class="pbad out">No disponible</span>' : g.items.every(p => p.descontinuado) ? '<span class="pbad out">Descontinuado</span>' : '<span class="pbad ok">Disponible</span>'
+  ].join('');
+  const descL = g.items.flatMap(p => (p.desc || []).length ? [multi ? `<li class="dh">${esc(p.nombre)}</li>` : '', ...p.desc.map(d => `<li>${esc(d)}</li>`)] : []).filter(Boolean);
+  const tags = [...new Set(g.items.flatMap(p => [p._cat, ...p._tags]))];
+  const allSz = [...new Set(g.items.flatMap(sizes))];
+  const sets = g.set ? CJ.filter(x => x !== g && x.items.some(p => g.items.includes(p))) : setsOf(p0);
+  const fav = isFav(g.id);
+  $('#pd').className = 'pd pdx';
+  $('#pd').innerHTML = `<div class="media">
+  <div class="main${pageV ? ' page' : ''}" ${mainSrc && !pageV ? 'data-zoom' : ''} style="${safeHex(im?.bg) && !pageV ? `background:${im.bg}` : ''}">${mainSrc ? `<img src="${esc(!pageV && im?.t && im.f && im.f !== im.t ? imgUrl(im.t) : mainSrc)}" ${!pageV && im?.t && im.f && im.f !== im.t ? `data-full="${esc(mainSrc)}"` : ''} alt="${esc(g.title)}" decoding="async">` : '<span class="noimg">Foto pendiente</span>'}</div>
+  ${nI > 1 && !pageV ? `<span class="pcnt">${vi + 1} / ${nI}</span>` : pageV ? '<span class="pcnt">Catálogo impreso</span>' : ''}
+  <div class="ptools">${hasPg ? `<button class="ptool${pageV ? ' on' : ''}" data-view="${pageV ? 0 : 'page'}" title="Ver la página del catálogo impreso">${SVG('<path d="M4 5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-2z"/><path d="M8 7h6M8 11h6"/>')}<span>${pageV ? 'Fotos' : 'Pág. ' + +p0.pag}</span></button>` : ''}${mainSrc && !pageV ? `<button class="ptool" data-zoomb title="Ampliar la foto">${SVG('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M11 8v6M8 11h6"/>')}<span>Ampliar</span></button>` : ''}</div>
+  ${nI > 1 && !pageV ? `<button class="pvw p" data-vw="-1" aria-label="Foto anterior">${SVG('<path d="m15 6-6 6 6 6"/>')}</button><button class="pvw n" data-vw="1" aria-label="Foto siguiente">${SVG('<path d="m9 6 6 6-6 6"/>')}</button>` : ''}
+  ${nI > 1 ? `<div class="thumbs">${imgs.map((x, i) => `<button data-view="${i}" aria-pressed="${view === i}" aria-label="Foto ${i + 1}"><img src="${esc(imgUrl(x.t))}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
+ </div>
+ <div class="info">
+  <div class="phd"><span class="pcr">${crumbs.map(esc).join('<i>•</i>')}</span>${navL.length > 1 && ni >= 0 ? `<span class="pmn"><button data-pn="-1" aria-label="Modelo anterior" ${ni > 0 ? '' : 'disabled'}>${SVG('<path d="m15 6-6 6 6 6"/>')}</button><em>${ni + 1} de ${navL.length}</em><button data-pn="1" aria-label="Modelo siguiente" ${ni < navL.length - 1 ? '' : 'disabled'}>${SVG('<path d="m9 6 6 6-6 6"/>')}</button></span>` : ''}</div>
+  ${ref ? `<span class="pref">Ref. ${esc(ref)}</span>` : ''}
+  <h2 class="ptl">${esc(g.title)}</h2>
+  ${SHOWP && isFinite(g.price) ? `<p class="pprice">${g.items.length > 1 ? 'desde ' : ''}${money(g.price)}</p>` : ''}
+  <div class="pbads">${badges}</div>
+  <div class="ptabs" role="tablist"><button role="tab" data-ptab="d" aria-selected="${ptab === 'd'}">Descripción</button><button role="tab" data-ptab="t" aria-selected="${ptab === 't'}">Detalles</button><button role="tab" data-ptab="a" aria-selected="${ptab === 'a'}">Ajuste</button></div>
+  <div class="ppanel" data-pp="d" ${ptab === 'd' ? '' : 'hidden'}>${descL.length ? `<ul class="pdesc">${descL.join('')}</ul>` : '<p class="note">Sin descripción todavía.</p>'}</div>
+  <div class="ppanel" data-pp="t" ${ptab === 't' ? '' : 'hidden'}><dl class="pdl">
+   <div><dt>Marca</dt><dd>${esc(g.marca)}</dd></div>
+   ${p0.linea ? `<div><dt>Línea</dt><dd>${esc(p0.linea)}</dd></div>` : ''}
+   <div><dt>Tipo</dt><dd>${[...new Set(g.items.map(p => p._cat))].map(esc).join(' + ')}</dd></div>
+   ${gen ? `<div><dt>Público</dt><dd>${esc(gen)}</dd></div>` : ''}
+   <div><dt>Colores</dt><dd>${[...new Set(g.items.flatMap(p => p.colores.map(c => c.n)))].length || '—'}</dd></div>
+   ${allSz.length ? `<div><dt>Tallas</dt><dd>${allSz.map(esc).join(' · ')}</dd></div>` : ''}
+  </dl>${tags.length ? `<div class="tagl">${tags.map(t => `<button class="tg" data-tipo-go="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : ''}</div>
+  <div class="ppanel" data-pp="a" ${ptab === 'a' ? '' : 'hidden'}>${allSz.length ? `<p class="note">Tallas de este modelo:</p><div class="pszl">${allSz.map(s => `<span>${esc(s)}</span>`).join('')}</div>` : '<p class="note">Talla única.</p>'}<button class="glink" data-guia="${esc(p0._id)}">${SVG('<path d="M3 17 17 3l4 4L7 21z"/><path d="m7 13 2 2M10 10l2 2M13 7l2 2"/>')}Ver la guía de tallas de ${esc(g.marca)}</button></div>
+  ${g.items.map(p => {
+    const S = sel[p._id], sz = sizes(p);
+    return `<section class="it2${multi ? ' sub' : ''}">${multi ? `<p class="psub"><b>${esc(p.nombre)}</b>${codeL(p) ? `<span>${esc(codeL(p))}</span>` : ''}</p>` : ''}
+   ${p.agotado ? '<p class="outmsg">No disponible por ahora</p>' : p.descontinuado ? '<p class="outmsg dsc">Modelo descontinuado</p>' : ''}
+   ${p.colores.length ? `<div class="pblk"><p class="lbl">Color${S.c ? `: <b>${esc(S.c)}</b>` : ''}</p><div class="opts copts">${cOrder(p).map(c => `<button class="opt cpill${outC(p, c.n) ? ' off' : ''}" data-k="${esc(p._id)}" data-c="${esc(c.n)}" aria-pressed="${S.c === c.n}" ${outC(p, c.n) ? 'disabled title="No disponible"' : dscC(p, c.n) ? 'title="Color descontinuado"' : ''}><span class="dot" style="background:${safeHex(c.h) || colHex(c.n)}"></span>${esc(c.n)}${dscC(p, c.n) && !p.descontinuado ? '<small class="dsct">descont.</small>' : ''}</button>`).join('')}</div></div>` : ''}
+   ${sz.length ? `<div class="pblk"><p class="lbl lblrow"><span>Talla${S.s ? `: <b>${esc(S.s)}</b>` : ''}</span><button class="glink" data-guia="${esc(p._id)}">${SVG('<path d="M3 17 17 3l4 4L7 21z"/><path d="m7 13 2 2M10 10l2 2M13 7l2 2"/>')}Guía de tallas</button></p><div class="opts sopts">${sz.map(s => `<button class="opt sbox${outS(p, s, S.c) ? ' off' : ''}" data-k="${esc(p._id)}" data-s="${esc(s)}" aria-pressed="${S.s === s}" ${outS(p, s, S.c) ? 'disabled title="No disponible en este color"' : dscS(p, s) ? 'title="Talla descontinuada"' : ''}>${esc(s)}</button>`).join('')}</div>${sz.some(s => outS(p, s, S.c)) ? `<p class="note small">Las tallas tachadas no están disponibles${S.c ? ' en ' + esc(S.c) : ''}.</p>` : ''}</div>` : ''}
+   <div class="pbuy"><div class="qty"><button data-k="${esc(p._id)}" data-q="-1" aria-label="Menos">−</button><span>${S.n}</span><button data-k="${esc(p._id)}" data-q="1" aria-label="Más">+</button></div><button class="btn padd" data-k="${esc(p._id)}" data-add ${p.agotado ? 'disabled' : ''}>${SVG('<path d="M6 7h12l-1 13H7z"/><path d="M9 7a3 3 0 0 1 6 0"/>')}Agregar ${multi ? esc(String(p.nombre).split(' ')[0].toLowerCase()) : 'a mi selección'}</button>${multi ? '' : `<button class="pfav" data-fav="${esc(g.id)}" aria-pressed="${fav}" aria-label="${fav ? 'Quitar de favoritos' : 'Guardar en favoritos'}" title="${fav ? 'Quitar de favoritos' : 'Guardar en favoritos'}">${SVG('<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>')}</button>`}</div>
+   <p class="msg">${S.m ? esc(S.m) : ''}</p></section>`
   }).join('')}
- ${p0.pag && PG.length ? `<div class="row"><button class="btn ghost" data-page="${+p0.pag}">Ver en el catálogo impreso · pág. ${+p0.pag}</button></div>` : ''}
- ${(() => { const ss = g.set ? CJ.filter(x => x !== g && x.items.some(p => g.items.includes(p))) : setsOf(g.items[0]); return ss.length ? `<div><p class="lbl">${g.set ? 'Otros conjuntos con estas prendas' : 'Forma conjunto con'}</p><div class="rel">${ss.map(x => `<button data-g="${esc(x.id)}">${x.img ? `<img loading="lazy" src="${esc(imgUrl(x.img.t))}" alt="">` : '<span class="ph0"></span>'}<b>${esc(x.nombre || x.items.filter(p => g.set || p !== g.items[0]).map(p => p.nombre).join(' + '))}</b><em>${x.items.map(p => esc(codeL(p))).filter(Boolean).join(' · ')}</em></button>`).join('')}</div></div>` : '' })()}
- ${rel.length ? `<div><p class="lbl">Modelos similares</p><div class="rel">${rel.map(x => `<button data-g="${esc(x.id)}">${x.img ? `<img loading="lazy" src="${esc(imgUrl(x.img.t))}" alt="">` : '<span class="ph0"></span>'}<b>${x.items.map(p => esc(p.nombre)).join(' + ')}</b>${x.marca !== g.marca ? `<em>${esc(x.marca)}</em>` : ''}${isFinite(x.price) ? `<em>${money(x.price)}</em>` : ''}</button>`).join('')}</div></div>` : ''}
+  ${multi ? `<div class="pbuy solo"><button class="pfav wide" data-fav="${esc(g.id)}" aria-pressed="${fav}">${SVG('<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>')}${fav ? 'En favoritos' : 'Guardar conjunto en favoritos'}</button></div>` : ''}
+  ${sets.length ? `<div class="pcomp"><p class="lbl">${g.set ? 'Otros conjuntos con estas prendas' : 'Completa tu conjunto'}</p>${sets.map(x => { const parts = x.items.filter(p => g.set || p !== p0); const ph = (parts[0]?.imgs?.[0]) || x.img; return `<button class="pcrow" data-g="${esc(x.id)}">${ph ? `<img loading="lazy" src="${esc(imgUrl(ph.t))}" alt="">` : '<span class="ph0"></span>'}<span><b>${esc(x.nombre || parts.map(p => p.nombre).join(' + '))}</b><em>${x.items.map(p => esc(codeL(p))).filter(Boolean).join(' · ')}</em></span><i>Ver conjunto ${SVG('<path d="m9 6 6 6-6 6"/>')}</i></button>` }).join('')}</div>` : ''}
+  ${rel.length ? `<div class="psim"><p class="lbl">Modelos similares</p><div class="rel">${rel.map(x => `<button data-g="${esc(x.id)}">${x.img ? `<img loading="lazy" src="${esc(imgUrl(x.img.t))}" alt="">` : '<span class="ph0"></span>'}<b>${x.items.map(p => esc(p.nombre)).join(' + ')}</b>${x.marca !== g.marca ? `<em>${esc(x.marca)}</em>` : ''}${SHOWP && isFinite(x.price) ? `<em>${money(x.price)}</em>` : ''}</button>`).join('')}</div></div>` : ''}
  </div>`;
 }
 function similar(g) {
@@ -449,7 +491,7 @@ const api = {
 };
 async function openAdmin() {
   if (!isAdmin) return;
-  ADMp ??= import('./admin.js?v=32').then(m => { m.init(api); return m }); ADM = await ADMp;
+  ADMp ??= import('./admin.js?v=33').then(m => { m.init(api); return m }); ADM = await ADMp;
   ADM.open();
 }
 
@@ -828,14 +870,25 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 { const KEY = 'cat-recent', get = () => { try { return JSON.parse(localStorage.getItem(KEY) || '[]') } catch (e) { return [] } };
   const box = document.createElement('div'); box.id = 'recent'; box.className = 'recent'; box.hidden = true; $('#grid').before(box);
   const draw = () => {
-    const idle = !st.q.trim() && !nF() && !st.of && !st.tp && !st.cj, ids = get();
-    const gs = idle ? ids.map(id => G.find(g => g.id === id) || CJ.find(g => g.id === id)).filter(g => g && g.img).slice(0, 10) : [];
-    box.hidden = gs.length < 2; if (box.hidden) return;
-    box.innerHTML = `<div class="rhd"><b>Vistos recientemente</b><button class="lnkb" data-rclear>Borrar</button></div><div class="rrow">${gs.map(g => `<button data-g="${esc(g.id)}" title="${esc(g.title)}"><img loading="lazy" decoding="async" src="${esc(imgUrl(g.img.t))}" alt=""><span>${esc(g.set ? g.items.map(codeL).join(' · ') : codeL(g.items[0]) || g.title)}</span></button>`).join('')}</div>`;
+    const idle = !st.q.trim() && !nF() && !st.of && !st.tp && !st.cj, find = id => G.find(g => g.id === id) || CJ.find(g => g.id === id);
+    const gs = idle ? get().map(find).filter(g => g && g.img).slice(0, 10) : [], fs = idle ? favs().map(find).filter(Boolean).slice(0, 20) : [];
+    const row = l => `<div class="rrow">${l.map(g => `<button data-g="${esc(g.id)}" title="${esc(g.title)}">${g.img ? `<img loading="lazy" decoding="async" src="${esc(imgUrl(g.img.t))}" alt="">` : '<span class="ph0 rph"></span>'}<span>${esc(g.set ? g.items.map(codeL).join(' · ') : codeL(g.items[0]) || g.title)}</span></button>`).join('')}</div>`;
+    box.hidden = gs.length < 2 && !fs.length; if (box.hidden) return;
+    box.innerHTML = (fs.length ? `<div class="rhd"><b>♡ Favoritos (${fs.length})</b></div>${row(fs)}` : '') + (gs.length >= 2 ? `<div class="rhd"${fs.length ? ' style="margin-top:14px"' : ''}><b>Vistos recientemente</b><button class="lnkb" data-rclear>Borrar</button></div>${row(gs)}` : '');
   };
   new MutationObserver(draw).observe($('#grid'), { childList: true });
   new MutationObserver(() => { const d = $('#dlg'); if (!d.open) return draw(); if (!cur) return; const ids = [cur.id, ...get().filter(x => x !== cur.id)].slice(0, 20); LS.set(KEY, JSON.stringify(ids)) }).observe($('#dlg'), { attributes: true, attributeFilter: ['open'] });
   box.addEventListener('click', e => { if (e.target.closest('[data-rclear]')) { LS.set(KEY, '[]'); draw() } });
+  document.addEventListener('favs', draw);
 }
 { const el = document.createElement('div'); el.className = 'offl'; el.setAttribute('role', 'status'); el.hidden = navigator.onLine !== false; el.textContent = 'Sin internet: estás viendo lo último guardado. Los cambios del panel se guardarán al volver la conexión.'; document.body.append(el);
   addEventListener('online', () => el.hidden = true); addEventListener('offline', () => el.hidden = false); }
+
+// ---------- ficha: flechas de foto, pestañas y favoritos ----------
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-vw],[data-ptab],[data-fav],[data-zoomb]'); if (!t || !cur) return;
+  if (t.dataset.vw) { const n = gImgs(cur).length; if (n > 1) { view = ((typeof view === 'number' ? view : 0) + +t.dataset.vw + n) % n; drawP() } }
+  else if (t.dataset.ptab) { ptab = t.dataset.ptab; const pd = $('#pd'); pd.querySelectorAll('[data-ptab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.ptab === ptab))); pd.querySelectorAll('[data-pp]').forEach(p => p.hidden = p.dataset.pp !== ptab) }
+  else if (t.dataset.fav) { const id = t.dataset.fav, l = favs(), on = !l.includes(id); LS.set(FAVK, JSON.stringify(on ? [id, ...l].slice(0, 60) : l.filter(x => x !== id))); $('#pd').querySelectorAll('[data-fav]').forEach(b => { b.setAttribute('aria-pressed', String(on)); if (b.classList.contains('wide')) b.lastChild.textContent = on ? 'En favoritos' : 'Guardar conjunto en favoritos' }); document.dispatchEvent(new Event('favs')) }
+  else if (t.hasAttribute('data-zoomb')) openZoom(gImgs(cur), typeof view === 'number' ? view : 0);
+});
