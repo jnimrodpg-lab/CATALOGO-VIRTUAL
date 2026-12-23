@@ -276,6 +276,7 @@ const imgTag = (im, alt) => im ? `<img loading="lazy" decoding="async" src="${es
 // Fotos de la tarjeta: la principal (o la de temporada) y hasta 3 más para deslizar con el dedo
 function mainImg(g) {
   if (!(g.img || g.items.some(p => p.imgsT?.length))) return null;
+  if (F.color.size && !st.tp) { const hit = Object.entries(g.cimg || {}).find(([k]) => famC(k).some(f => F.color.has(f)) || famC(k[0].toUpperCase() + k.slice(1)).some(f => F.color.has(f))); if (hit) return hit[1] }
   const t0 = g.items.find(p => p.imgsT?.length)?.imgsT[0];
   return st.tp ? (t0 || Object.entries(g.cimg).find(([k]) => /amarill|mostaza|dorado|canario/.test(k))?.[1] || g.img) : (g.img || t0);
 }
@@ -323,6 +324,7 @@ function openG(id) {
 }
 function reopen() { if (!$('#dlg').open) return; const g = [...G, ...CJ].find(g => g.id === cur.id); if (!g) { $('#dlg').close(); return } const old = sel; cur = g; sel = {}; for (const x of g.items) sel[x._id] = old[x._id] || { c: x.colores[0]?.n || '', s: '', n: 1 }; drawP() }
 // ---------- ficha de la prenda (diseño inmersivo) ----------
+const colOf = (g, n) => { for (const p of g.items) { const c = (p.colores || []).find(c => norm(c.n) === norm(n)); if (c) return safeHex(c.h) || colHex(c.n) } return colHex(n) };
 let ptab = 'd';
 const FAVK = 'cat-fav';
 const favs = () => { try { return JSON.parse(localStorage.getItem(FAVK) || '[]') } catch (e) { return [] } };
@@ -355,7 +357,8 @@ function drawP() {
   ${nI > 1 && !pageV ? `<span class="pcnt">${vi + 1} / ${nI}</span>` : pageV ? '<span class="pcnt">Catálogo impreso</span>' : ''}
   <div class="ptools">${hasPg ? `<button class="ptool${pageV ? ' on' : ''}" data-view="${pageV ? 0 : 'page'}" title="Ver la página del catálogo impreso">${SVG('<path d="M4 5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-2z"/><path d="M8 7h6M8 11h6"/>')}<span>${pageV ? 'Fotos' : 'Pág. ' + +p0.pag}</span></button>` : ''}${mainSrc && !pageV ? `<button class="ptool" data-zoomb title="Ampliar la foto">${SVG('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M11 8v6M8 11h6"/>')}<span>Ampliar</span></button>` : ''}</div>
   ${nI > 1 && !pageV ? `<button class="pvw p" data-vw="-1" aria-label="Foto anterior">${SVG('<path d="m15 6-6 6 6 6"/>')}</button><button class="pvw n" data-vw="1" aria-label="Foto siguiente">${SVG('<path d="m9 6 6 6-6 6"/>')}</button>` : ''}
-  ${nI > 1 ? `<div class="thumbs">${imgs.map((x, i) => `<button data-view="${i}" aria-pressed="${view === i}" aria-label="Foto ${i + 1}"><img src="${esc(imgUrl(x.t))}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
+  ${nI > 1 ? `<div class="thumbs">${imgs.map((x, i) => `<button data-view="${i}" aria-pressed="${view === i}" aria-label="Foto ${i + 1}${x.c ? ' · ' + esc(x.c) : ''}"${x.c ? ` title="${esc(x.c)}"` : ''}><img src="${esc(imgUrl(x.t))}" alt="" loading="lazy">${x.c ? `<i class="tdot" style="background:${esc(colOf(g, x.c))}"></i>` : ''}</button>`).join('')}</div>` : ''}
+  ${im?.c && !pageV ? `<span class="pcol"><i style="background:${esc(colOf(g, im.c))}"></i>${esc(im.c)}</span>` : ''}
  </div>
  <div class="info">
   <div class="phd"><span class="pcr">${crumbs.map(esc).join('<i>•</i>')}</span>${navL.length > 1 && ni >= 0 ? `<span class="pmn"><button data-pn="-1" aria-label="Modelo anterior" ${ni > 0 ? '' : 'disabled'}>${SVG('<path d="m15 6-6 6 6 6"/>')}</button><em>${ni + 1} de ${navL.length}</em><button data-pn="1" aria-label="Modelo siguiente" ${ni < navL.length - 1 ? '' : 'disabled'}>${SVG('<path d="m9 6 6 6-6 6"/>')}</button></span>` : ''}</div>
@@ -492,7 +495,7 @@ const api = {
 };
 async function openAdmin() {
   if (!isAdmin) return;
-  ADMp ??= import('./admin.js?v=34').then(m => { m.init(api); return m }); ADM = await ADMp;
+  ADMp ??= import('./admin.js?v=36').then(m => { m.init(api); return m }); ADM = await ADMp;
   ADM.open();
 }
 
@@ -892,4 +895,12 @@ document.addEventListener('click', e => {
   else if (t.dataset.ptab) { ptab = t.dataset.ptab; const pd = $('#pd'); pd.querySelectorAll('[data-ptab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.ptab === ptab))); pd.querySelectorAll('[data-pp]').forEach(p => p.hidden = p.dataset.pp !== ptab) }
   else if (t.dataset.fav) { const id = t.dataset.fav, l = favs(), on = !l.includes(id); LS.set(FAVK, JSON.stringify(on ? [id, ...l].slice(0, 60) : l.filter(x => x !== id))); $('#pd').querySelectorAll('[data-fav]').forEach(b => { b.setAttribute('aria-pressed', String(on)); if (b.classList.contains('wide')) b.lastChild.textContent = on ? 'En favoritos' : 'Guardar conjunto en favoritos' }); document.dispatchEvent(new Event('favs')) }
   else if (t.hasAttribute('data-zoomb')) openZoom(gImgs(cur), typeof view === 'number' ? view : 0);
+});
+
+// Al ver una foto vinculada a un color, ese color queda elegido (si la prenda lo tiene y está disponible)
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-view],[data-vw]'); if (!t || !cur || !$('#dlg').open || view === 'page') return;
+  const im = gImgs(cur)[view]; if (!im?.c) return;
+  let ch = false; for (const p of cur.items) { const c = (p.colores || []).find(c => norm(c.n) === norm(im.c)); if (c && !outC(p, c.n) && sel[p._id] && sel[p._id].c !== c.n) { sel[p._id].c = c.n; if (sel[p._id].s && outS(p, sel[p._id].s, c.n)) sel[p._id].s = ''; ch = true } }
+  if (ch) drawP();
 });

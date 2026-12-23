@@ -296,7 +296,15 @@ function openDrawer(brand, code) { flushFields(); flushAllOrd(); S.tpick = false
 function newModel() { flushFields(); S.dr = { brand: S.brand || brands()[0] || '', isNew: true }; root.querySelector('#drawer').hidden = false; root.classList.add('dopen'); drawDrawer(); setTimeout(() => $('#nmCode')?.focus(), 50) }
 function closeDrawer() { flushFields(); flushAllOrd(); S.dr = null; const d = root.querySelector('#drawer'); if (d) d.hidden = true; root.classList.remove('dopen'); root.querySelectorAll('.mcard.act').forEach(r => r.classList.remove('act')) }
 function navDrawer(dir) { const l = S.tab === 'productos' && S.dr?.brand === S.brand ? visible() : A.ALL.filter(p => p.marca === S.dr.brand); const i = l.findIndex(p => String(p.codigo) === S.dr.code); const n = l[i + dir]; if (n) openDrawer(n.marca, n.codigo) }
+// Redibujar el editor sin perder la posición de lectura (antes volvía arriba en cada cambio)
+let ddKey = '';
 function drawDrawer() {
+  const sc = root?.querySelector('#drawer .dbody'), top = sc ? sc.scrollTop : 0, key = S.dr ? S.dr.brand + '|' + S.dr.code : '';
+  drawDrawer0();
+  const nb = root?.querySelector('#drawer .dbody'); if (nb && key && key === ddKey && top) nb.scrollTop = top;
+  ddKey = key;
+}
+function drawDrawer0() {
   const d = root.querySelector('#drawer'); if (!S.dr) return;
   if (S.dr.isNew) {
     const bs = brands();
@@ -325,7 +333,7 @@ function drawDrawer() {
       <button class="xbtn" data-dclose aria-label="Cerrar">×</button></div>
     <div class="dbody">
       <section class="dsec"><h4>Fotos <span class="note">${p.imgs.length ? 'La primera es la principal' : 'Aún no tiene fotos'}</span></h4>
-        <div class="dphotos" id="dPhotos">${workImgs(p, S.dr.brand).map((im, i, a) => `<figure draggable="true" data-fi="${i}" title="Arrastra para cambiar el orden"><img src="${e(A.imgUrl(im.t))}" alt="" draggable="false">${i ? '' : '<span class="main">Principal</span>'}${im.c ? `<span class="phc">${e(im.c)}</span>` : ''}
+        <div class="dphotos" id="dPhotos">${workImgs(p, S.dr.brand).map((im, i, a) => `<figure draggable="true" data-fi="${i}" title="Arrastra para cambiar el orden"><img src="${e(A.imgUrl(im.t))}" alt="" draggable="false">${i ? '' : '<span class="main">Principal</span>'}${(p.colores || []).length ? `<label class="phsel${im.c ? ' on' : ''}" title="Color de esta foto"><span class="dot" style="background:${im.c ? e((p.colores.find(x => A.norm(x.n) === A.norm(im.c))?.h) || A.colHex?.(im.c) || '#ccc') : 'transparent'}"></span><select data-pcol="${i}" aria-label="Color de la foto ${i + 1}"><option value="">${im.c ? 'Sin color' : 'Color…'}</option>${p.colores.map(x => `<option${im.c && A.norm(x.n) === A.norm(im.c) ? ' selected' : ''}>${e(x.n)}</option>`).join('')}${im.c && !p.colores.some(x => A.norm(x.n) === A.norm(im.c)) ? `<option selected>${e(im.c)}</option>` : ''}</select></label>` : im.c ? `<span class="phc">${e(im.c)}</span>` : ''}
           <div class="fbar"><button data-pmove="-1" data-i="${i}" ${i ? '' : 'disabled'} aria-label="Mover a la izquierda">‹</button><button data-pdel="${i}" aria-label="Quitar foto">✕</button><button data-pmove="1" data-i="${i}" ${i < a.length - 1 ? '' : 'disabled'} aria-label="Mover a la derecha">›</button></div></figure>`).join('')}
           ${busy[c] ? '<figure class="up"><span class="spin"></span></figure>' : ''}
           <label class="addph">${svg('<path d="M12 5v14M5 12h14"/>')}<span>Agregar</span><input type="file" accept="image/*" multiple data-dadd></label>
@@ -351,7 +359,8 @@ function drawDrawer() {
           <label class="addph tadd">${svg('<path d="M12 5v14M5 12h14"/>')}<span>Agregar</span><input type="file" accept="image/*" multiple data-tadd></label>
           ${(p.imgs || []).length ? `<button class="addph tcopy" data-tcopy title="Elegir una de las fotos normales">${svg('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>')}<span>Usar una existente</span></button>` : ''}
         </div>
-        ${S.tpick ? `<div class="tpick"><p class="note">Toca la foto que quieres usar en ${e(A.tcfg().nombre)}:</p><div class="dphotos">${p.imgs.map((im, i) => `<button class="tpk" data-tpick="${i}"><img src="${e(A.imgUrl(im.t))}" alt="Foto ${i + 1}"></button>`).join('')}</div></div>` : ''}
+        ${S.tpick ? (() => { const used = new Set((p.imgsT || []).map(x => x.f || x.t)); return `<div class="tpick"><p class="note">Toca las fotos que quieres usar en ${e(A.tcfg().nombre)} (puedes elegir varias):</p><div class="dphotos">${p.imgs.map((im, i) => { const u = used.has(im.f || im.t); return `<button class="tpk" data-tpick="${i}" aria-pressed="${S.tsel?.has(i) ? 'true' : 'false'}" ${u ? 'disabled title="Ya está en la temporada"' : ''}><img src="${e(A.imgUrl(im.t))}" alt="Foto ${i + 1}"><i class="tck" aria-hidden="true">✓</i>${u ? '<em>Ya agregada</em>' : ''}${im.c ? `<small>${e(im.c)}</small>` : ''}</button>` }).join('')}</div>
+          <div class="row tpacts"><button class="btn primary" data-tpickgo ${S.tsel?.size ? '' : 'disabled'}>${S.tsel?.size ? `Agregar ${plural(S.tsel.size, 'foto', 'fotos')}` : 'Elige una o más fotos'}</button><button class="lnkb" data-tpickall>Elegir todas</button><button class="lnkb" data-tcopy>Cancelar</button></div></div>` })() : ''}
         ${!(p.imgsT || []).length ? `<p class="note">Sin fotos propias: en la pestaña se usa la foto amarilla si la tiene, o la principal.</p>` : ''}</section>
       <section class="dsec"><h4>Conjuntos</h4>
         ${(() => { const ss = A.setsOf(p); return ss.length ? `<div class="cjl">${ss.map(g => `<div class="cji">${g.img ? `<img src="${e(A.imgUrl(g.img.t))}" alt="">` : '<span class="ph0"></span>'}<span><b>${g.items.map(x => e(x.codigo)).join(' + ')}</b><small>${e(g.nombre || g.items.map(x => x.nombre).join(' + '))}</small><small class="note">${g.pid ? `creado en el panel · ${plural(g.setImgs.length, 'foto propia', 'fotos propias')}` : 'viene de tu hoja (columna conjunto) o de las fotos'}</small></span>
@@ -490,8 +499,20 @@ async function drawerClick(t, D) {
   else if (D.cjdel) { const before = [...(A.BR[A.slug(b)]?.conjuntos || [])]; const list = before.filter(x => x.id !== D.cjdel); try { await A.saveSets(b, list); toast('Conjunto quitado', false, () => A.saveSets(b, before).then(rerender)); rerender() } catch (err) { toast(A.errMsg(err), true) } }
   else if (D.tmove !== undefined) { const i = +D.i; moveImg(b, c, p, 'imgsT', i, i + +D.tmove) }
   else if (D.tdel !== undefined) { const before = JSON.parse(JSON.stringify(p.imgsT || [])); await patch(b, c, x => { const im = [...(x.imgsT || [])]; im.splice(+D.tdel, 1); return { ...x, imgsT: im } }).then(rerender); toast('Foto de temporada quitada', false, () => patch(b, c, x => ({ ...x, imgsT: before })).then(rerender)) }
-  else if (D.tcopy !== undefined) { S.tpick = !S.tpick; rerender() }
-  else if (D.tpick !== undefined) { const im = p.imgs[+D.tpick]; S.tpick = false; if (im) await patch(b, c, x => ({ ...x, imgsT: [...(x.imgsT || []), im] })).then(rerender) }
+  else if (D.tcopy !== undefined) { S.tpick = !S.tpick; S.tsel = new Set(); rerender() }
+  else if (D.tpick !== undefined || D.tpickall !== undefined) {
+    // elegir varias sin redibujar todo el editor
+    S.tsel ??= new Set(); const box = t.closest('.tpick');
+    if (D.tpickall !== undefined) box.querySelectorAll('[data-tpick]:not(:disabled)').forEach(x => S.tsel.add(+x.dataset.tpick));
+    else { const i = +D.tpick; S.tsel.has(i) ? S.tsel.delete(i) : S.tsel.add(i) }
+    box.querySelectorAll('[data-tpick]').forEach(x => x.setAttribute('aria-pressed', String(S.tsel.has(+x.dataset.tpick))));
+    const go = box.querySelector('[data-tpickgo]'); go.disabled = !S.tsel.size; go.textContent = S.tsel.size ? `Agregar ${plural(S.tsel.size, 'foto', 'fotos')}` : 'Elige una o más fotos';
+  }
+  else if (D.tpickgo !== undefined) {
+    const pick = [...(S.tsel || [])].sort((a, z) => a - z).map(i => p.imgs[i]).filter(Boolean); S.tpick = false; S.tsel = new Set();
+    if (pick.length) { setSave('saving'); try { await patch(b, c, x => { const have = new Set((x.imgsT || []).map(y => y.f || y.t)); return { ...x, imgsT: [...(x.imgsT || []), ...pick.filter(y => !have.has(y.f || y.t))] } }); setSave('ok'); toast(`${plural(pick.length, 'foto agregada', 'fotos agregadas')} a ${A.tcfg().nombre}`) } catch (err) { setSave('err'); toast(A.errMsg(err), true) } }
+    rerender();
+  }
   else if (D.pmove !== undefined) { const i = +D.i; moveImg(b, c, p, 'imgs', i, i + +D.pmove) }
   else if (D.pdel !== undefined) { const before = JSON.parse(JSON.stringify(p.imgs)); await patch(b, c, x => { const im = [...x.imgs]; im.splice(+D.pdel, 1); return { ...x, imgs: im } }).then(rerender); toast('Foto quitada', false, () => patch(b, c, x => ({ ...x, imgs: before })).then(rerender)) }
   else if (D.rmcol !== undefined) { const i = +D.rmcol; await patch(b, c, x => { const cs = [...(x.colores || [])]; const [r] = cs.splice(i, 1); return { ...x, colores: cs, agotadoColores: (x.agotadoColores || []).filter(n => n !== r?.n) } }).then(rerender) }
@@ -1264,6 +1285,15 @@ function bind() {
   root.addEventListener('focusout', ev => { if (ev.target.dataset?.f) flushFields() });
   root.addEventListener('change', async ev => { const t = ev.target; if (!t.dataset?.bguia || !t.files?.[0]) return; const b = t.dataset.bguia, cur = A.BR[A.slug(b)]; if (!cur) return; setSave('saving');
     try { const { im } = await uploadOne(t.files[0]); await A.saveBrand(b, cur.productos || [], { orden: cur.orden, guia: im.f }); setSave('ok'); toast('Guía de tallas guardada'); refresh() } catch (err) { setSave('err'); toast(A.errMsg ? A.errMsg(err) : err.message, true) } });
+  // Color de cada foto (editor del modelo): al elegir ese color en el catálogo, se muestra esta foto
+  root.addEventListener('change', async ev => {
+    const t = ev.target; if (t.dataset?.pcol === undefined || !S.dr) return;
+    const i = +t.dataset.pcol, v = t.value, b = S.dr.brand, c = S.dr.code;
+    if (Object.keys(ORD).length) flushAllOrd();
+    setSave('saving');
+    try { await patch(b, c, x => { const im = [...(x.imgs || [])]; if (!im[i]) return x; im[i] = { ...im[i] }; if (v) im[i].c = v; else delete im[i].c; return { ...x, imgs: im } }); setSave('ok'); toast(v ? `Foto ${i + 1} vinculada a «${v}»` : `La foto ${i + 1} ya no tiene color`); drawDrawer() }
+    catch (err) { setSave('err'); toast(A.errMsg(err), true) }
+  });
   root.addEventListener('change', async ev => { const t = ev.target, k = t.dataset?.web; if (!k) return;
     const cur = A.tcfg(), v = t.type === 'checkbox' ? t.checked : t.value.trim() || A.TDEF[k];
     setSave('saving'); try { await A.setWeb({ temporada: { ...cur, [k]: v } }); setSave('ok'); refresh(); if (k === 'activa') toast(v ? `${cur.nombre} activado: ya se ve la pestaña en el catálogo` : `${cur.nombre} apagado`) } catch (err) { setSave('err'); toast(/permission/i.test(String(err?.code || err?.message)) ? 'Sin permiso: actualiza las reglas de Firestore (archivo firestore.rules) y vuelve a intentarlo' : A.errMsg(err), true); t.checked = !!cur[k] } });
@@ -1345,6 +1375,8 @@ const CSS = `#panel{position:fixed;inset:0;z-index:50;background:var(--bg);displ
 #panel textarea{width:100%;font:14px/1.4 ui-monospace,monospace}#panel .sel,#panel .inp{min-height:44px}#panel .inp{flex:1;min-width:180px}
 #panel .okbox{background:color-mix(in srgb,var(--ok,#2e7d4f) 12%,var(--card));border:1px solid color-mix(in srgb,var(--ok,#2e7d4f) 35%,transparent);border-radius:12px;padding:12px 14px;font-size:14px;margin:10px 0}
 #panel .ochip.dchip.on{background:#8a6d3b;color:#fff;border-color:#8a6d3b}
+#panel .tpick .tpk{position:relative;border:2px solid transparent;border-radius:12px;padding:0;overflow:hidden;background:none;cursor:pointer;width:96px;height:120px}#panel .tpick .tpk img{width:100%;height:100%;object-fit:cover;display:block}#panel .tpick .tpk .tck{position:absolute;right:6px;top:6px;width:24px;height:24px;border-radius:50%;background:rgba(255,255,255,.9);border:1.5px solid #bbb;display:grid;place-items:center;font-style:normal;font-size:13px;color:transparent}#panel .tpick .tpk[aria-pressed=true]{border-color:var(--wine)}#panel .tpick .tpk[aria-pressed=true] .tck{background:var(--wine);border-color:var(--wine);color:#fff}#panel .tpick .tpk:disabled{opacity:.5;cursor:default}#panel .tpick .tpk em{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.6);color:#fff;font-size:11px;font-style:normal;padding:3px}#panel .tpick .tpk small{position:absolute;left:4px;bottom:4px;background:rgba(255,255,255,.9);border-radius:999px;font-size:10.5px;padding:1px 7px}#panel .tpacts{gap:12px;margin-top:10px;flex-wrap:wrap;align-items:center}
+#panel .phsel{position:absolute;left:4px;right:4px;bottom:36px;display:flex;align-items:center;background:rgba(255,255,255,.93);border-radius:999px;height:24px;box-shadow:0 1px 4px rgba(0,0,0,.2);cursor:pointer}#panel .phsel .dot{width:12px;height:12px;border-radius:50%;margin-left:6px;flex:none;border:1px solid rgba(0,0,0,.25)}#panel .phsel:not(.on) .dot{border-style:dashed}#panel .phsel select{appearance:none;-webkit-appearance:none;border:0;background:none;font-family:inherit;font-size:11px;font-weight:500;color:#2b151b;width:100%;min-width:0;padding:0 6px 0 5px;height:24px;cursor:pointer;text-overflow:ellipsis}#panel .phsel:not(.on) select{color:#7a6f72}#panel .phsel.on{background:#fff;box-shadow:0 0 0 1.5px var(--wine),0 1px 4px rgba(0,0,0,.2)}@media(pointer:coarse){#panel .phsel{height:28px;bottom:42px}#panel .phsel select{height:28px;font-size:12px}}
 #panel .phc{position:absolute;left:6px;bottom:34px;background:rgba(0,0,0,.6);color:#fff;font-size:11px;padding:2px 8px;border-radius:999px}
 #panel .qm .cl{color:var(--wine);font-weight:600}
 #panel .sech{font-size:17px;margin:26px 0 10px}

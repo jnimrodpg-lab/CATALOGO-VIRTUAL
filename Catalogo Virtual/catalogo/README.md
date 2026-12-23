@@ -204,6 +204,18 @@ El catálogo se adapta a tablet en vertical y en horizontal, y también a celula
 - **Mi selección fija al costado:** en tablet horizontal o computadora, «Fijar al costado» deja el pedido a la vista mientras sigues agregando.
 - **Panel de administración:** en tablet usa un menú lateral angosto con íconos. En horizontal, la lista de modelos sigue visible junto al editor.
 
+## Vincular una foto a un color
+
+Hay tres formas (se pueden combinar):
+1. **En el editor del modelo:** en cada foto aparece una píldora «Color…». Tócala y elige el color (por ejemplo «Negro»); para quitarlo elige «Sin color». Se guarda al instante.
+2. **Por el nombre del archivo** al subir en bloque o en .zip: `10204 Negro.jpg`, `10204-negro-2.jpg` o el SKU (`JF10204T32-Neg.jpg`).
+3. **En la hoja de Google:** una foto en la columna de fotos de la fila de ese color.
+
+Qué hace en el catálogo:
+- En la ficha, al elegir un color se muestra su foto; y al pasar a una foto con color, ese color queda elegido. La foto muestra su color arriba a la izquierda y las miniaturas llevan un puntito del color.
+- En la lista, los puntitos de color de cada tarjeta cambian la foto.
+- Si filtras por un color (por ejemplo «Negro»), las tarjetas muestran la foto de ese color cuando existe.
+
 ## Ficha de la prenda (diseño inmersivo)
 
 Al abrir un modelo:
@@ -270,6 +282,8 @@ Puedes cambiar el nombre de la pestaña (por ejemplo «Navidad» o «Día de la 
 
 
 **Cuenta regresiva:** la franja muestra «Faltan 10 días para Año Nuevo». El 31 de diciembre dice «¡Mañana es Año Nuevo!» y, desde el mediodía, «¡Faltan 5 h 35 min!» (se actualiza solo). El 1 de enero muestra «¡Feliz Año Nuevo!». Si la temporada se llama Año Nuevo, la fecha es automática (1 de enero); para otra temporada pon la fecha en «Fecha de la celebración». Se puede apagar con la casilla «Mostrar cuenta regresiva».
+
+**Fotos de temporada desde las existentes:** en el editor del modelo, «Usar una existente» deja elegir varias fotos a la vez (con ✓) y luego «Agregar N fotos». El editor ya no vuelve arriba al hacer cambios.
 
 **Franja fija:** en Inicio → Estado de la web, la casilla «Mantener la franja amarilla visible arriba al bajar» deja la franja pegada bajo el menú mientras se recorre el catálogo; al bajar se vuelve más delgada. Desmárcala si prefieres que se vaya con el scroll.
 ## Stock de Bsale (Disponible / No disponible)
