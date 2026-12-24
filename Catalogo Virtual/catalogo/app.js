@@ -70,6 +70,8 @@ let STK = null; // { SKU: 0|1 } ; null = aún sin datos de Bsale
 const skN = v => String(v || '').trim().toUpperCase();
 const skuL = p => Object.entries(p.skus || {}).map(([k, [c, t]]) => ({ k: skN(k), c: norm(c || ''), t: String(t || '').toUpperCase() }));
 // true = disponible, false = no disponible, null = sin datos
+// SKU de una combinación color + talla (el de Bsale), si la hoja lo trae
+function skuOf(p, c, t) { if (!p?.skus || !c) return ''; const nc = norm(c), nt = String(t || '').toUpperCase(); for (const [k, v] of Object.entries(p.skus)) if (norm(v[0]) === nc && (!t || String(v[1]).toUpperCase() === nt)) return k; return '' }
 function stockOf(p, c, t) {
   if (!STK) return null; let l = skuL(p); if (!l.length) return null;
   if (c) l = l.filter(x => !x.c || x.c === norm(c)); if (t) l = l.filter(x => !x.t || x.t === String(t).toUpperCase());
@@ -126,7 +128,7 @@ function setProducts(list) {
   const bo = Object.fromEntries(Object.values(BR).map(b => [b.nombre, b.orden ?? 999]));
   ALL.sort((a, b) => (bo[a.marca] ?? 999) - (bo[b.marca] ?? 999) || a.marca.localeCompare(b.marca, 'es') || (a.orden ?? 1e9) - (b.orden ?? 1e9) || String(a.codigo).localeCompare(String(b.codigo)));
   P = ALL.filter(p => !p.oculto);
-  for (const p of P) p._s = norm([p.marca, p.codigo, p.nombre, p.linea, p._cat, p._tags.join(' '), GENS.find(g => g[0] === p._gen)?.[1] || '', p.desc.join(' '), p.colores.map(c => c.n).join(' ')].join(' '));
+  for (const p of P) p._s = norm([p.marca, p.codigo, p.nombre, p.linea, p._cat, p._tags.join(' '), GENS.find(g => g[0] === p._gen)?.[1] || '', p.desc.join(' '), p.colores.map(c => c.n).join(' '), Object.keys(p.skus || {}).join(' ')].join(' '));
   // cada modelo es su propia tarjeta; los conjuntos (un código puede estar en varios) van aparte
   G = P.map(p => ({ k: p.marca + '|' + p.codigo, items: [p], marca: p.marca, cat: p.linea || '' }));
   CJ = buildSets();
@@ -388,6 +390,7 @@ function drawP() {
    ${p.colores.length ? `<div class="pblk"><p class="lbl">Color${S.c ? `: <b>${esc(S.c)}</b>` : ''}</p><div class="opts copts">${cOrder(p).map(c => `<button class="opt cpill${outC(p, c.n) ? ' off' : ''}" data-k="${esc(p._id)}" data-c="${esc(c.n)}" aria-pressed="${S.c === c.n}" ${outC(p, c.n) ? 'disabled title="No disponible"' : dscC(p, c.n) ? 'title="Color descontinuado"' : ''}><span class="dot" style="background:${safeHex(c.h) || colHex(c.n)}"></span>${esc(c.n)}${dscC(p, c.n) && !p.descontinuado ? '<small class="dsct">descont.</small>' : ''}</button>`).join('')}</div></div>` : ''}
    ${sz.length ? `<div class="pblk"><p class="lbl lblrow"><span>Talla${S.s ? `: <b>${esc(S.s)}</b>` : ''}</span><button class="glink" data-guia="${esc(p._id)}">${SVG('<path d="M3 17 17 3l4 4L7 21z"/><path d="m7 13 2 2M10 10l2 2M13 7l2 2"/>')}Guía de tallas</button></p><div class="opts sopts">${sz.map(s => `<button class="opt sbox${outS(p, s, S.c) ? ' off' : ''}" data-k="${esc(p._id)}" data-s="${esc(s)}" aria-pressed="${S.s === s}" ${outS(p, s, S.c) ? 'disabled title="No disponible en este color"' : dscS(p, s) ? 'title="Talla descontinuada"' : ''}>${esc(s)}</button>`).join('')}</div>${sz.some(s => outS(p, s, S.c)) ? `<p class="note small">Las tallas tachadas no están disponibles${S.c ? ' en ' + esc(S.c) : ''}.</p>` : ''}</div>` : ''}
    <div class="pbuy"><div class="qty"><button data-k="${esc(p._id)}" data-q="-1" aria-label="Menos">−</button><span>${S.n}</span><button data-k="${esc(p._id)}" data-q="1" aria-label="Más">+</button></div><button class="btn padd" data-k="${esc(p._id)}" data-add ${p.agotado ? 'disabled' : ''}>${SVG('<path d="M6 7h12l-1 13H7z"/><path d="M9 7a3 3 0 0 1 6 0"/>')}Agregar ${multi ? esc(String(p.nombre).split(' ')[0].toLowerCase()) : 'a mi selección'}</button>${multi ? '' : `<button class="pfav" data-fav="${esc(g.id)}" aria-pressed="${fav}" aria-label="${fav ? 'Quitar de favoritos' : 'Guardar en favoritos'}" title="${fav ? 'Quitar de favoritos' : 'Guardar en favoritos'}">${SVG('<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>')}</button>`}</div>
+   ${(() => { const k = skuOf(p, S.c, S.s); return k ? `<p class="psku">SKU <b>${esc(k)}</b><button class="lnkb" data-copysku="${esc(k)}">Copiar</button></p>` : p.skus && Object.keys(p.skus).length && (!S.c || (sz.length && !S.s)) ? '<p class="psku mute">Elige color y talla para ver el SKU</p>' : '' })()}
    <p class="msg">${S.m ? esc(S.m) : ''}</p></section>`
   }).join('')}
   ${multi ? `<div class="pbuy solo"><button class="pfav wide" data-fav="${esc(g.id)}" aria-pressed="${fav}">${SVG('<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>')}${fav ? 'En favoritos' : 'Guardar conjunto en favoritos'}</button></div>` : ''}
@@ -410,10 +413,10 @@ document.addEventListener('pointerover', e => { const c = e.target.closest?.('.c
 // ---------- selección / pedido ----------
 function drawCart() {
   $('#cartN').textContent = cart.reduce((a, i) => a + i.n, 0);
-  $('#items').innerHTML = cart.length ? cart.map((i, k) => { const p = P.find(x => x._id === i.id); const im = p?.imgs?.[0]; return `<div class="it">${im ? `<img src="${esc(imgUrl(im.t))}" alt="">` : '<span class="ph0"></span>'}<div><b>${esc(i.code)} · ${esc(i.name)}</b><small>${esc(i.marca)} · ${esc(i.c || '—')} · Talla ${esc(i.s)}${i.pr ? ' · ' + money(i.pr) : ''}</small><button class="rm" data-rm="${k}">Quitar</button></div><div class="qty"><button data-cq="${k}|-1" aria-label="Menos">−</button><span>${i.n}</span><button data-cq="${k}|1" aria-label="Más">+</button></div></div>` }).join('') : '<p class="empty" style="padding:40px 0">Aún no agregas productos. Abre un modelo, elige color y talla, y agrégalo aquí.</p>';
+  $('#items').innerHTML = cart.length ? cart.map((i, k) => { const p = P.find(x => x._id === i.id); const im = p?.imgs?.[0]; return `<div class="it">${im ? `<img src="${esc(imgUrl(im.t))}" alt="">` : '<span class="ph0"></span>'}<div><b>${esc(i.code)} · ${esc(i.name)}</b><small>${esc(i.marca)} · ${esc(i.c || '—')} · Talla ${esc(i.s)}${i.pr ? ' · ' + money(i.pr) : ''}</small>${skuOf(p, i.c, i.s) ? `<small class="isku">SKU ${esc(skuOf(p, i.c, i.s))}</small>` : ''}<button class="rm" data-rm="${k}">Quitar</button></div><div class="qty"><button data-cq="${k}|-1" aria-label="Menos">−</button><span>${i.n}</span><button data-cq="${k}|1" aria-label="Más">+</button></div></div>` }).join('') : '<p class="empty" style="padding:40px 0">Aún no agregas productos. Abre un modelo, elige color y talla, y agrégalo aquí.</p>';
   const by = {}; cart.forEach(i => (by[i.marca || ''] ??= []).push(i));
   const tot = cart.reduce((a, i) => a + (i.pr ? i.pr * i.n : 0), 0), sinP = cart.some(i => !i.pr);
-  const txt = cart.length ? 'Pedido\n' + Object.entries(by).map(([m, l]) => `\n${m}\n` + l.map(i => `• ${i.code ? i.code + ' ' : ''}${i.name} – ${i.c || '—'} – Talla ${i.s} – ${i.n} und.${SHOWP && i.pr ? ' – ' + money(i.pr * i.n) : ''}`).join('\n')).join('\n') + `\n\nTotal: ${cart.reduce((a, i) => a + i.n, 0)} prendas${SHOWP && tot ? ' – ' + money(tot) + (sinP ? ' (+ modelos sin precio)' : '') : ''}` : '';
+  const txt = cart.length ? 'Pedido\n' + Object.entries(by).map(([m, l]) => `\n${m}\n` + l.map(i => `• ${i.code ? i.code + ' ' : ''}${i.name} – ${i.c || '—'} – Talla ${i.s} – ${i.n} und.${(k => k ? ' – SKU ' + k : '')(skuOf(P.find(x => x._id === i.id), i.c, i.s))}${SHOWP && i.pr ? ' – ' + money(i.pr * i.n) : ''}`).join('\n')).join('\n') + `\n\nTotal: ${cart.reduce((a, i) => a + i.n, 0)} prendas${SHOWP && tot ? ' – ' + money(tot) + (sinP ? ' (+ modelos sin precio)' : '') : ''}` : '';
   $('#ctot').textContent = SHOWP && tot ? `Total: ${money(tot)}${sinP ? ' + modelos sin precio' : ''}` : '';
   $('#sum').value = txt;
   const wa = String(C.whatsapp || '').replace(/\D/g, '');
@@ -478,7 +481,7 @@ const errMsg = e => e?.code === 'permission-denied' ? 'Tu correo no está autori
 let ADM = null, ADMp = null;
 const api = {
   get P() { return P }, get ALL() { return ALL }, get BR() { return BR }, get SEED() { return SEED }, get user() { return user },
-  C, CLD_OK, esc, norm, slug, docId, colHex, safeHex, imgUrl, sizes, autoCat, autoTags, catOf, tagsOf, CATS_BASE, GENS, genOf, autoGen, normGen, money, TAGS_BASE: TAG_RX.map(t => t[0]),
+  C, CLD_OK, esc, norm, skuOf, slug, docId, colHex, safeHex, imgUrl, sizes, autoCat, autoTags, catOf, tagsOf, CATS_BASE, GENS, genOf, autoGen, normGen, money, TAGS_BASE: TAG_RX.map(t => t[0]),
   saveBrand, errMsg,
   getWeb() { return WEB },
   get CJ() { return CJ }, setsOf: p => CJ.filter(g => g.items.some(x => x.marca === p.marca && String(x.codigo) === String(p.codigo))),
@@ -504,7 +507,7 @@ const api = {
 };
 async function openAdmin() {
   if (!isAdmin) return;
-  ADMp ??= import('./admin.js?v=39').then(m => { m.init(api); return m }); ADM = await ADMp;
+  ADMp ??= import('./admin.js?v=40').then(m => { m.init(api); return m }); ADM = await ADMp;
   ADM.open();
 }
 
@@ -913,3 +916,6 @@ document.addEventListener('click', e => {
   let ch = false; for (const p of cur.items) { const c = (p.colores || []).find(c => norm(c.n) === norm(im.c)); if (c && !outC(p, c.n) && sel[p._id] && sel[p._id].c !== c.n) { sel[p._id].c = c.n; if (sel[p._id].s && outS(p, sel[p._id].s, c.n)) sel[p._id].s = ''; ch = true } }
   if (ch) drawP();
 });
+
+// Copiar el SKU (para buscarlo en Bsale)
+document.addEventListener('click', async e => { const b = e.target.closest('[data-copysku]'); if (!b) return; try { await navigator.clipboard.writeText(b.dataset.copysku); b.textContent = '✓ Copiado'; setTimeout(() => { if (b.isConnected) b.textContent = 'Copiar' }, 1500) } catch (err) { b.textContent = b.dataset.copysku } });

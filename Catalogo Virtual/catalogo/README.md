@@ -265,6 +265,15 @@ Funciones nuevas:
 
 Los conjuntos eliminados quedan en «N conjuntos eliminados con este modelo», con el botón **Restaurar**. Justo después de eliminar también aparece **Deshacer**.
 
+## Dónde se ve el SKU
+
+- **Panel → Modelos → abrir un modelo → «Disponibilidad y SKU»:** tabla de colores × tallas con el SKU de cada combinación y su estado en Bsale (✓ disponible, ✕ no disponible, ? sin dato todavía). Si el modelo no tiene SKU, lo indica y explica cómo cargarlos.
+- **Buscadores:** puedes escribir un SKU (o parte) en «Buscar un modelo» del panel y en el buscador del catálogo.
+- **Ficha de la prenda:** al elegir color y talla aparece «SKU …» con el botón «Copiar» (para buscarlo en Bsale).
+- **Mi selección:** cada prenda muestra su SKU y el texto del pedido (WhatsApp / copiar) lo incluye.
+
+Los SKU vienen de la columna **Sku** de tu hoja de una fila por talla y color; se guardan al sincronizar.
+
 ## Agregar modelos sin volver a subir todo
 
 Al sincronizar la hoja o subir un archivo (.xlsx / .csv), el panel pregunta **«¿Qué quieres hacer?»**:
