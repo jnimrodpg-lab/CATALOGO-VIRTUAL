@@ -377,8 +377,10 @@ function drawDrawer0() {
         <label class="fld"><span>Por mayor</span><input class="inp" data-f="precioMay" type="number" min="0" step="0.01" inputmode="decimal" value="${p.precioMay ?? ''}" placeholder="Opcional"></label></div></section>` : ''}
 
       <section class="dsec" id="dSku"><h4>Disponibilidad y SKU</h4>
+        <div class="row sb" style="margin-bottom:6px"><span></span><button class="btn ghost sm" data-act="skEdit">${S.skEdit ? '✓ Listo' : '✎ Editar SKU'}</button></div>
+        ${S.skEdit ? (() => { const cs = (p.colores || []).map(x => x.n), ts = A.sizes(p).length ? A.sizes(p) : [''], cur = (c, t) => Object.entries(p.skus || {}).find(([, v]) => A.norm(v[0]) === A.norm(c) && String(v[1]).toUpperCase() === String(t).toUpperCase())?.[0] || ''; return cs.length ? `<p class="note">Escribe el SKU de cada color y talla (el mismo de Bsale). Se guarda al salir de la casilla.</p><div class="sktw"><table class="skt ske"><thead><tr><th></th>${ts.map(t => `<th>${e(t || 'Única')}</th>`).join('')}</tr></thead><tbody>${cs.map(c => `<tr><th>${e(c)}</th>${ts.map(t => `<td><input class="inp mini" data-skc="${e(c)}" data-skt="${e(t)}" value="${e(cur(c, t))}" placeholder="SKU" autocomplete="off" spellcheck="false"></td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<p class="warnbox">Primero agrega los colores del modelo (sección Colores).</p>' })() : ''}
         ${p.skus && Object.keys(p.skus).length ? `<p class="note">${plural(Object.keys(p.skus).length, 'SKU', 'SKU')} de este modelo (el código de Bsale de cada color y talla). Puedes buscar un SKU en «Buscar un modelo».</p>` : '<p class="warnbox">Este modelo todavía no tiene SKU. Se cargan al sincronizar una hoja de una fila por talla y color con la columna <b>Sku</b> (Panel → Hoja de Google → Leer hoja).</p>'}
-        ${p.skus && Object.keys(p.skus).length ? (() => { const st = A.stock(), ks = Object.entries(p.skus), cs = [...new Set(ks.map(([, v]) => v[0]))], ts = A.sizes ? [...new Set(ks.map(([, v]) => v[1]))] : []; const cell = (c, t) => { const k = ks.find(([, v]) => v[0] === c && v[1] === t)?.[0]; if (!k) return '<td class="na">·</td>'; const v = st.map?.[k.trim().toUpperCase()]; return `<td title="${v === undefined ? 'Sin dato de stock' : v ? 'Disponible' : 'No disponible'}" class="${v === undefined ? 'unk' : v ? 'yes' : 'no'}"><span class="sks">${v === undefined ? '?' : v ? '✓' : '✕'}</span><code>${e(k)}</code></td>` }; return `<p class="lbl">Stock en Bsale (TIENDAS PG) por SKU ${st.at ? `<span class="note">· ${ago(st.at)}</span>` : '<span class="note">· aún sin leer</span>'}</p><div class="sktw"><table class="skt"><thead><tr><th></th>${ts.map(t => `<th>${e(t || '—')}</th>`).join('')}</tr></thead><tbody>${cs.map(c => `<tr><th>${e(c || 'Único')}</th>${ts.map(t => cell(c, t)).join('')}</tr>`).join('')}</tbody></table></div>` })() : ''}
+        ${!S.skEdit && p.skus && Object.keys(p.skus).length ? (() => { const st = A.stock(), ks = Object.entries(p.skus), cs = [...new Set(ks.map(([, v]) => v[0]))], ts = [...new Set(ks.map(([, v]) => v[1]))].sort((a, z) => { const o = A.sizes(p); return ((o.indexOf(a) + 1) || 99) - ((o.indexOf(z) + 1) || 99) }); const cell = (c, t) => { const k = ks.find(([, v]) => v[0] === c && v[1] === t)?.[0]; if (!k) return '<td class="na">·</td>'; const v = st.map?.[k.trim().toUpperCase()]; return `<td title="${v === undefined ? 'Sin dato de stock' : v ? 'Disponible' : 'No disponible'}" class="${v === undefined ? 'unk' : v ? 'yes' : 'no'}"><span class="sks">${v === undefined ? '?' : v ? '✓' : '✕'}</span><code>${e(k)}</code></td>` }; return `<p class="lbl">Stock en Bsale (TIENDAS PG) por SKU ${st.at ? `<span class="note">· ${ago(st.at)}</span>` : '<span class="note">· aún sin leer</span>'}</p><div class="sktw"><table class="skt"><thead><tr><th></th>${ts.map(t => `<th>${e(t || '—')}</th>`).join('')}</tr></thead><tbody>${cs.map(c => `<tr><th>${e(c || 'Único')}</th>${ts.map(t => cell(c, t)).join('')}</tr>`).join('')}</tbody></table></div>` })() : ''}
         <label class="switch"><input type="checkbox" data-sw="agotado" ${p.agotado ? '' : 'checked'}><i></i><span>${p.agotado ? 'Agotado por completo' : 'Disponible'}</span></label>
         ${!p.agotado && p.colores?.length ? `<p class="lbl">Toca un color o talla para marcarlo agotado:</p><div class="chipset">${p.colores.map(x => `<button class="ochip${(p.agotadoColores || []).includes(x.n) ? ' off' : ''}" data-oc="${e(x.n)}"><span class="dot" style="background:${A.safeHex(x.h) || A.colHex(x.n)}"></span>${e(x.n)}</button>`).join('')}</div>` : ''}
         ${!p.agotado && szs.length ? `<div class="chipset">${szs.map(z => `<button class="ochip${(p.agotadoTallas || []).includes(z) ? ' off' : ''}" data-os="${e(z)}">${e(z)}</button>`).join('')}</div>` : ''}
@@ -459,6 +461,7 @@ const flushAllOrd = () => Promise.all(Object.keys(ORD).map(flushOrd));
 addEventListener('pagehide', () => { flushAllOrd() });
 async function drawerClick(t, D) {
   if (D.pmove === undefined && D.tmove === undefined && Object.keys(ORD).length) flushAllOrd();
+  if (D.act === 'skEdit') { S.skEdit = !S.skEdit; return drawDrawer() }
   const b = S.dr.brand, c = S.dr.code, p = getP(b, c);
   const rerender = () => drawDrawer();
   if (D.setcat !== undefined) await patch(b, c, x => ({ ...x, categoria: D.setcat })).then(rerender);
@@ -550,6 +553,15 @@ function vHoja() {
     <textarea id="freshUrls" rows="2">${e(sheets.join('\n'))}</textarea>
     <div class="row"><button class="btn dangerb" data-act="freshRead">Leer la hoja para empezar de cero</button></div>
   </details>
+  <div class="card" id="skCard">
+    <h3>Vincular SKU por marca o modelo</h3>
+    <p class="note">Para cuando tu hoja no trae los SKU de Bsale. Elige la marca y luego:</p>
+    <ul class="note" style="margin:6px 0 10px;padding-left:18px"><li><b>Buscar en Bsale:</b> usa los SKU ya leídos del stock y los reconoce por su forma (código + talla + color, ej. JF10026TS-Neg).</li><li><b>Subir archivo</b> (.xlsx / .csv) con la columna <b>Sku</b> y, si los tienes, <b>Código</b>, <b>Color</b> y <b>Talla</b>. Si solo trae el SKU, también se reconoce por su forma.</li><li>Para un solo modelo: ábrelo en Modelos → «Disponibilidad y SKU» → <b>✎ Editar SKU</b>.</li></ul>
+    <div class="row skrow"><select class="sel" id="skBrand"><option value="">Todas las marcas</option>${brands().map(b => `<option${S.skBrand === b ? ' selected' : ''}>${e(b)}</option>`).join('')}</select>
+      <button class="btn" data-act="skBsale">Buscar en Bsale</button>
+      <label class="btn ghost">Subir archivo<input type="file" id="skFile" accept=".xlsx,.xls,.csv,.tsv,.txt" hidden></label></div>
+    <div id="skRes">${S.sk ? skHTML(S.sk) : ''}</div>
+  </div>
   <details class="card"><summary><b>Columnas de la hoja</b></summary>
     <table class="tbl"><tr><th>Columna</th><th>Ejemplo</th></tr>
     <tr><td><b>marca</b> *</td><td>Jacky Form</td></tr><tr><td><b>codigo</b> *</td><td>10370</td></tr><tr><td><b>nombre</b> *</td><td>Strapless de encaje</td></tr>
@@ -1000,6 +1012,71 @@ async function freshGo() {
   msg.innerHTML = errs.length ? `<span class="bad">${e(errs.join(' · '))}</span>` : '';
   if (!errs.length) { $('#diff').innerHTML = `<p class="ok">✓ Catálogo cargado desde cero: ${plural(d.brands.length, 'marca', 'marcas')} y ${plural(d.brands.reduce((a, b) => a + b.rows.length, 0), 'modelo', 'modelos')}.</p>`; toast('Listo: el catálogo quedó igual que tu hoja') }
 }
+// ======================= vincular SKU por marca o modelo =======================
+const nk = x => String(x ?? '').toUpperCase().replace(/\s+/g, '');
+// Reconoce un SKU por su forma: <prefijo><código>[T]<talla>[-]<color abreviado>
+function skuGuess(sku, prods) {
+  const U = nk(sku); let best = null;
+  for (const p of prods) { const c = nk(p.codigo); if (c.length < 2) continue; let i = U.indexOf(c); while (i >= 0) { const pv = U[i - 1], nx = U[i + c.length]; const okB = !(pv && /\d/.test(pv) && /\d/.test(c[0])) && !(nx && /\d/.test(nx) && /\d/.test(c[c.length - 1])); if (okB) { if (!best || c.length > best.c.length) best = { p, c, i }; break } i = U.indexOf(c, i + 1) } }
+  if (!best) return null;
+  const rest = U.slice(best.i + best.c.length).replace(/^[-_.]+/, ''), szs = A.sizes(best.p).map(nk).sort((a, b) => b.length - a.length);
+  let talla = '', r2 = rest;
+  for (const cand of [rest.replace(/^T(?=[A-Z0-9])/, ''), rest]) { const t = szs.find(x => cand.startsWith(x)); if (t) { talla = t; r2 = cand.slice(t.length); break } }
+  r2 = r2.replace(/^[-_.]+/, ''); const cols = best.p.colores || []; let color = '';
+  if (r2) { const ab = A.norm(r2).replace(/[^a-z]/g, ''); const hits = cols.filter(c => { const n = A.norm(c.n).replace(/[^a-z]/g, ''); return ab && (n.startsWith(ab) || (ab.length >= 3 && ab.startsWith(n.slice(0, 3)))) }); color = hits.length === 1 ? hits[0].n : (hits.find(c => A.norm(c.n).replace(/[^a-z]/g, '').startsWith(ab))?.n || '') }
+  else if (cols.length === 1) color = cols[0].n;
+  if (!color || (szs.length && !talla)) return { p: best.p, partial: true };
+  return { p: best.p, color, talla: (A.sizes(best.p).find(x => nk(x) === talla)) || talla };
+}
+function skPlan(items, brand, src) {
+  // items: [{sku, codigo?, color?, talla?, marca?}]
+  const prods = A.ALL.filter(p => !brand || p.marca === brand), by = new Map(), miss = [], partial = [];
+  for (const it of items) {
+    const sku = String(it.sku || '').trim(); if (!sku) continue;
+    let hit = null;
+    if (it.codigo) { const p = prods.find(p => nk(p.codigo) === nk(it.codigo) && (!it.marca || A.norm(p.marca) === A.norm(it.marca))); if (p) { const col = (p.colores || []).find(c => A.norm(c.n) === A.norm(it.color))?.n || it.color || ''; const g = (!col || !it.talla) ? skuGuess(sku, [p]) : null; hit = { p, color: col || g?.color || '', talla: it.talla ? String(it.talla).toUpperCase() : g?.talla || '' }; if (!hit.color) { partial.push(sku); continue } } }
+    else hit = skuGuess(sku, prods);
+    if (!hit) { miss.push(sku); continue } if (hit.partial) { partial.push(sku); continue }
+    const k = hit.p.marca + '|' + hit.p.codigo; if (!by.has(k)) by.set(k, { p: hit.p, map: {} }); by.get(k).map[sku] = [hit.color, hit.talla];
+  }
+  const models = [...by.values()], n = models.reduce((a, m) => a + Object.keys(m.map).length, 0), noSku = prods.filter(p => !Object.keys(p.skus || {}).length && !by.has(p.marca + '|' + p.codigo));
+  return { src, brand, models, n, miss, partial, noSku, total: items.length, replace: false };
+}
+function skHTML(k) {
+  const bs = [...new Set(k.models.map(m => m.p.marca))];
+  return `<div class="${k.n ? 'okbox' : 'warnbox'}">${k.n ? `<b>${k.n.toLocaleString('es')} SKU</b> se pueden vincular a <b>${plural(k.models.length, 'modelo', 'modelos')}</b>${bs.length ? ` de ${bs.slice(0, 4).map(e).join(', ')}${bs.length > 4 ? '…' : ''}` : ''} (${e(k.src)}).` : `No pude vincular ningún SKU (${e(k.src)}).`}</div>
+    ${k.models.length ? `<p class="note">${k.models.slice(0, 30).map(m => `<b>${e(m.p.codigo)}</b> ${e(m.p.nombre)} (${Object.keys(m.map).length})`).join(', ')}${k.models.length > 30 ? '…' : ''}</p>` : ''}
+    ${k.partial.length ? `<p class="warn">${plural(k.partial.length, 'SKU encontró', 'SKU encontraron')} su modelo pero no el color o la talla: ${k.partial.slice(0, 8).map(e).join(', ')}${k.partial.length > 8 ? '…' : ''}. Agrégalos a mano en el modelo.</p>` : ''}
+    ${k.miss.length ? `<p class="note">${plural(k.miss.length, 'SKU no corresponde', 'SKU no corresponden')} a ningún modelo${k.brand ? ' de ' + e(k.brand) : ''}${k.miss.length <= 12 ? ': ' + k.miss.map(e).join(', ') : ''}.</p>` : ''}
+    ${k.noSku.length ? `<p class="note">${plural(k.noSku.length, 'modelo sigue', 'modelos siguen')} sin SKU: ${k.noSku.slice(0, 12).map(p => e(p.codigo)).join(', ')}${k.noSku.length > 12 ? '…' : ''}.</p>` : ''}
+    ${k.n ? `<label class="chk"><input type="checkbox" id="skRepl" ${k.replace ? 'checked' : ''}>Reemplazar los SKU que ya tenían estos modelos <span class="note">(si no, se agregan a los que ya tienen)</span></label>
+    <div class="row"><button class="btn" data-act="skApply">Vincular ${k.n.toLocaleString('es')} SKU</button><span class="note" id="skMsg"></span></div>` : ''}`;
+}
+function skShow() { const x = $('#skRes'); if (x) x.innerHTML = S.sk ? skHTML(S.sk) : '' }
+async function skFromFile(f) {
+  let aoa; if (/\.(csv|tsv|txt)$/i.test(f.name)) aoa = parseText(await f.text()); else { const X = await loadX(); const wb = X.read(await f.arrayBuffer()); aoa = X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false, defval: '' }) }
+  const hi = aoa.findIndex(r => r.some(c => /^\s*sku\s*$/i.test(String(c)))); if (hi < 0) { S.sk = null; $('#skRes').innerHTML = '<p class="bad">No encontré la columna «Sku» en el archivo.</p>'; return }
+  const H = aoa[hi].map(c => A.norm(String(c)).trim()), col = rx => H.findIndex(h => rx.test(h));
+  const cS = col(/^sku$/), cC = col(/^(cod|codigo|cod \/ modelo|modelo|cod\.? modelo)/), cCol = col(/^colou?r/), cT = col(/^talla/), cM = col(/^marca/);
+  const items = aoa.slice(hi + 1).map(r => ({ sku: r[cS], codigo: cC >= 0 ? String(r[cC] || '').trim() : '', color: cCol >= 0 ? String(r[cCol] || '').trim() : '', talla: cT >= 0 ? String(r[cT] || '').trim() : '', marca: cM >= 0 ? String(r[cM] || '').trim() : '' })).filter(x => String(x.sku || '').trim());
+  S.sk = skPlan(items, S.skBrand || '', f.name); skShow();
+}
+function skFromBsale() {
+  const st = A.stock(), ks = Object.keys(st.map || {});
+  if (!ks.length) { $('#skRes').innerHTML = '<p class="warnbox">Todavía no hay SKU leídos de Bsale. En Inicio → Stock de Bsale pulsa «Sincronizar todo el stock ahora» y vuelve aquí.</p>'; return }
+  const linked = new Set(A.ALL.flatMap(p => Object.keys(p.skus || {}).map(nk)));
+  S.sk = skPlan(ks.filter(k => !linked.has(nk(k))).map(sku => ({ sku })), S.skBrand || '', `${ks.length.toLocaleString('es')} SKU de Bsale, ${linked.size.toLocaleString('es')} ya vinculados`); skShow();
+}
+async function skApply() {
+  const k = S.sk; if (!k?.n) return; k.replace = !!$('#skRepl')?.checked; const msg = $('#skMsg'), btn = root.querySelector('[data-act=skApply]'); btn.disabled = true;
+  const bs = [...new Set(k.models.map(m => m.p.marca))];
+  try { msg.textContent = 'Guardando respaldo…'; await backupBrands(bs, 'sku') } catch (err) { btn.disabled = false; msg.innerHTML = `<span class="bad">No se pudo guardar el respaldo, así que no cambié nada: ${e(A.errMsg(err))}</span>`; return }
+  const errs = [];
+  for (const b of bs) { msg.textContent = `Guardando ${b}…`; const mine = new Map(k.models.filter(m => m.p.marca === b).map(m => [String(m.p.codigo), m.map]));
+    try { await mutate(b, old => old.map(p => { const add = mine.get(String(p.codigo)); if (!add) return p; return { ...p, skus: k.replace ? { ...add } : { ...(p.skus || {}), ...add } } })) } catch (err) { errs.push(`${b}: ${A.errMsg(err)}`) } }
+  S.sk = null; $('#skRes').innerHTML = errs.length ? `<p class="bad">${e(errs.join(' · '))}</p>` : `<p class="ok">✓ ${k.n.toLocaleString('es')} SKU vinculados en ${plural(k.models.length, 'modelo', 'modelos')}. <span class="note">🛡 Respaldo guardado.</span> <button class="lnkb" data-act="undoSync" data-arm="0">↩ Deshacer</button></p>`;
+}
+
 // ======================= subida segura: respaldo, deshacer y revisiones =======================
 async function backupBrands(names, motivo) {
   const id = Date.now().toString(36), slugs = [], nuevas = [];
@@ -1319,6 +1396,9 @@ function bind() {
     else if (D.driveImp) driveImport(D.driveImp);
     else if (D.act === 'hideDsc') { const by = {}; A.ALL.filter(p => p.descontinuado && !p.oculto).forEach(p => (by[p.marca] ??= []).push(String(p.codigo))); const before = Object.entries(by).map(([b, cs]) => [b, prodsOf(b).filter(p => cs.includes(String(p.codigo))).map(p => JSON.parse(JSON.stringify(p)))]); const n = Object.values(by).flat().length; Promise.all(Object.entries(by).map(([b, cs]) => mutate(b, ps => ps.map(p => cs.includes(String(p.codigo)) ? { ...p, oculto: true } : p)))).then(() => { refresh(); toast(`${plural(n, 'modelo ocultado', 'modelos ocultados')}`, false, () => Promise.all(before.map(([b, l]) => restore(b, l))).then(refresh)) }).catch(err => toast(A.errMsg(err), true)) }
     else if (D.act === 'apply') applyDiff();
+    else if (D.act === 'skBsale') { S.skBrand = $('#skBrand')?.value || ''; skFromBsale() }
+    else if (D.act === 'skApply') skApply();
+    else if (D.act === 'skEdit') { S.skEdit = !S.skEdit; drawDrawer() }
     else if (D.act === 'undoSync') { if (t.dataset.arm !== '1') { t.dataset.arm = '1'; const old = t.textContent; t.textContent = '¿Seguro? Toca otra vez para deshacer'; t.classList.add('armed'); setTimeout(() => { if (t.isConnected) { t.dataset.arm = '0'; t.textContent = old; t.classList.remove('armed') } }, 5000); return } undoSync() }
     else if (D.act === 'freshRead') freshRead();
     else if (D.act === 'stockFull') stockFull();
@@ -1356,6 +1436,19 @@ function bind() {
     setSave('saving');
     try { await patch(b, c, x => { const im = [...(x.imgs || [])]; if (!im[i]) return x; im[i] = { ...im[i] }; if (v) im[i].c = v; else delete im[i].c; return { ...x, imgs: im } }); setSave('ok'); toast(v ? `Foto ${i + 1} vinculada a «${v}»` : `La foto ${i + 1} ya no tiene color`); drawDrawer() }
     catch (err) { setSave('err'); toast(A.errMsg(err), true) }
+  });
+  // Vincular SKU: archivo, marca elegida y edición manual en el editor
+  root.addEventListener('change', async ev => {
+    const t = ev.target;
+    if (t.id === 'skBrand') { S.skBrand = t.value; if (S.sk) { S.sk = null; skShow() } return }
+    if (t.id === 'skFile' && t.files?.[0]) { S.skBrand = $('#skBrand')?.value || ''; try { await skFromFile(t.files[0]) } catch (err) { $('#skRes').innerHTML = `<p class="bad">${e(A.errMsg(err))}</p>` } t.value = ''; return }
+    if (t.id === 'skRepl' && S.sk) { S.sk.replace = t.checked; return }
+    if (t.dataset?.skc !== undefined && S.dr) {
+      const c0 = t.dataset.skc, t0 = t.dataset.skt, v = t.value.trim(), b = S.dr.brand, code = S.dr.code;
+      setSave('saving');
+      try { await patch(b, code, x => { const m = { ...(x.skus || {}) }; for (const [k, val] of Object.entries(m)) if (A.norm(val[0]) === A.norm(c0) && String(val[1]).toUpperCase() === String(t0).toUpperCase()) delete m[k]; if (v) { delete m[v]; m[v] = [c0, t0] } return { ...x, skus: m } }); setSave('ok'); toast(v ? `SKU ${v} guardado para ${c0} · ${t0 || 'única'}` : `Se quitó el SKU de ${c0} · ${t0 || 'única'}`) }
+      catch (err) { setSave('err'); toast(A.errMsg(err), true) }
+    }
   });
   // Modo de sincronización y marcas incluidas
   root.addEventListener('change', ev => {
@@ -1445,6 +1538,7 @@ const CSS = `#panel{position:fixed;inset:0;z-index:50;background:var(--bg);displ
 #panel .okbox{background:color-mix(in srgb,var(--ok,#2e7d4f) 12%,var(--card));border:1px solid color-mix(in srgb,var(--ok,#2e7d4f) 35%,transparent);border-radius:12px;padding:12px 14px;font-size:14px;margin:10px 0}
 #panel .ochip.dchip.on{background:#8a6d3b;color:#fff;border-color:#8a6d3b}
 #panel .tpick .tpk{position:relative;border:2px solid transparent;border-radius:12px;padding:0;overflow:hidden;background:none;cursor:pointer;width:96px;height:120px}#panel .tpick .tpk img{width:100%;height:100%;object-fit:cover;display:block}#panel .tpick .tpk .tck{position:absolute;right:6px;top:6px;width:24px;height:24px;border-radius:50%;background:rgba(255,255,255,.9);border:1.5px solid #bbb;display:grid;place-items:center;font-style:normal;font-size:13px;color:transparent}#panel .tpick .tpk[aria-pressed=true]{border-color:var(--wine)}#panel .tpick .tpk[aria-pressed=true] .tck{background:var(--wine);border-color:var(--wine);color:#fff}#panel .tpick .tpk:disabled{opacity:.5;cursor:default}#panel .tpick .tpk em{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.6);color:#fff;font-size:11px;font-style:normal;padding:3px}#panel .tpick .tpk small{position:absolute;left:4px;bottom:4px;background:rgba(255,255,255,.9);border-radius:999px;font-size:10.5px;padding:1px 7px}#panel .tpacts{gap:12px;margin-top:10px;flex-wrap:wrap;align-items:center}
+#panel .skrow{gap:10px;flex-wrap:wrap;align-items:center}#panel .skrow .sel{min-width:200px}#panel .ske{min-width:max-content}#panel .ske td{min-width:176px}#panel .ske input{width:168px;font:500 12.5px ui-monospace,Consolas,monospace;min-height:36px;padding:0 8px}#panel .btn.sm{min-height:34px;padding:0 12px;font-size:13px}
 #panel .modebox{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:12px 0;background:#fff;display:flex;flex-direction:column;gap:8px}#panel .mopt{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer}#panel .mopt.on{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}#panel .mopt input{margin-top:3px;width:18px;height:18px;flex:none}#panel .mopt b{display:block;font-weight:600}#panel .mopt em{display:block;font-style:normal;color:var(--mute);font-size:13.5px;margin-top:2px}#panel .dinc{display:flex;align-items:center;gap:10px;flex-wrap:wrap;cursor:pointer}#panel .dinc input{width:18px;height:18px}#panel .dcard.off{opacity:.5}
 #panel .bkbox{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:#f6fbf7;margin:12px 0}#panel .bkbox p{margin:2px 0 0}#panel .riskbox{border:1px solid #f0c9a0;background:#fff8ef;border-radius:14px;padding:12px 16px;margin:12px 0}#panel .riskbox ul{margin:8px 0;padding-left:18px;font-size:14px}#panel .riskbox li{margin:3px 0}#panel .riskbox .chk{margin-top:10px;font-weight:500}#panel .armed{background:#b3261e!important;color:#fff!important;border-color:#b3261e!important}
 #panel .phsel{position:absolute;left:4px;right:4px;bottom:36px;display:flex;align-items:center;background:rgba(255,255,255,.93);border-radius:999px;height:24px;box-shadow:0 1px 4px rgba(0,0,0,.2);cursor:pointer}#panel .phsel .dot{width:12px;height:12px;border-radius:50%;margin-left:6px;flex:none;border:1px solid rgba(0,0,0,.25)}#panel .phsel:not(.on) .dot{border-style:dashed}#panel .phsel select{appearance:none;-webkit-appearance:none;border:0;background:none;font-family:inherit;font-size:11px;font-weight:500;color:#2b151b;width:100%;min-width:0;padding:0 6px 0 5px;height:24px;cursor:pointer;text-overflow:ellipsis}#panel .phsel:not(.on) select{color:#7a6f72}#panel .phsel.on{background:#fff;box-shadow:0 0 0 1.5px var(--wine),0 1px 4px rgba(0,0,0,.2)}@media(pointer:coarse){#panel .phsel{height:28px;bottom:42px}#panel .phsel select{height:28px;font-size:12px}}

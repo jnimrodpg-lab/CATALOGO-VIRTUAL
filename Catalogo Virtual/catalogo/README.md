@@ -274,6 +274,16 @@ Los conjuntos eliminados quedan en «N conjuntos eliminados con este modelo», c
 
 Los SKU vienen de la columna **Sku** de tu hoja de una fila por talla y color; se guardan al sincronizar.
 
+## Vincular SKU por marca o modelo
+
+Si tu hoja no trae los SKU, hay tres formas de vincularlos (Panel → Hoja de Google → «Vincular SKU por marca o modelo»):
+
+1. **Buscar en Bsale:** elige la marca y pulsa «Buscar en Bsale». Usa los SKU ya leídos del stock (si no hay, primero «Sincronizar todo el stock ahora» en Inicio) y reconoce cada uno por su forma: código del modelo + talla + color abreviado (ej. `JF10026TS-Neg` → 10026, talla S, Negro).
+2. **Subir archivo** (.xlsx o .csv) con la columna **Sku** y, si los tienes, **Código**, **Color** y **Talla** (también **Marca**). Si solo trae el SKU, se reconoce por su forma.
+3. **Un solo modelo:** Modelos → abrir el modelo → «Disponibilidad y SKU» → **✎ Editar SKU**: una casilla por color y talla; se guarda al salir de cada casilla (vacía = quitar).
+
+Antes de vincular verás cuántos SKU se reconocieron, cuáles encontraron su modelo pero no el color o la talla, cuáles no corresponden a ningún modelo y qué modelos siguen sin SKU. Puedes **agregar** a los SKU que ya tienen o **reemplazarlos**. Se guarda un respaldo y se puede deshacer.
+
 ## Agregar modelos sin volver a subir todo
 
 Al sincronizar la hoja o subir un archivo (.xlsx / .csv), el panel pregunta **«¿Qué quieres hacer?»**:
