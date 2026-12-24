@@ -471,8 +471,12 @@ Desde esta versión, además de los 5 archivos de siempre, súbelos también: `m
 
 ## Carrito encendido / apagado
 
-En **Panel → Inicio → Estado de la web** está el interruptor **Carrito «Mi selección»**. Si lo apagas, el catálogo deja de mostrar el botón «Agregar», el contador y el panel Mi selección. Los clientes siguen viendo prendas, tallas, colores y favoritos. Lo que ya estaba guardado en el carrito no se borra y vuelve a aparecer cuando lo enciendas. El ajuste se guarda en `publico/web` (campo `carrito`), así que vale para todos los dispositivos.
+En **Panel → Inicio**, arriba (debajo de los números), está el interruptor **Carrito «Mi selección»**. Si lo apagas, el catálogo deja de mostrar el botón «Agregar», el contador y el panel Mi selección. Los clientes siguen viendo prendas, tallas, colores y favoritos. Lo que ya estaba guardado en el carrito no se borra y vuelve a aparecer cuando lo enciendas. El ajuste se guarda en `publico/web` (campo `carrito`), así que vale para todos los dispositivos.
 
 ## Cantidad por color
 
 Los colores de los SKU ahora se reconocen aunque estén escritos distinto que en la ficha (mayúsculas, guiones o abreviados como «Vino Osc.»). Sin talla elegida, cada color muestra el total de todas sus tallas; con talla elegida, muestra lo que hay de ese color en esa talla. Si los SKU no indican el color, la ficha lo avisa al equipo.
+
+## Cerrar sesión en la tablet
+
+Al final del catálogo, cuando hay una sesión iniciada, aparece **«Cerrar sesión · tu correo»**. Tócalo dos veces (la primera pide confirmar). Arriba, la etiqueta **🔒 Equipo** indica que ese dispositivo está viendo cantidades; ahora sale también con la cuenta de administrador. Tocarla dos veces también cierra la sesión.

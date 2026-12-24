@@ -101,7 +101,7 @@ const mqFull = matchMedia('(pointer:coarse), (max-width:1400px)'), mqLand = matc
 for (const m of [mqFull, mqLand]) m.addEventListener?.('change', () => { if (document.querySelector('#dlg')?.open && cur) drawP() });
 document.addEventListener('toggle', e => { if (e.target.classList?.contains('qmx')) { mxOpen = e.target.open; try { localStorage.setItem('cat-mx', mxOpen ? '1' : '0') } catch (x) { } } }, true);
 let mxOpen = (() => { try { return localStorage.getItem('cat-mx') !== '0' } catch (e) { return true } })();
-function setTeam(on) { TEAM = !!on; document.body.classList.toggle('team', TEAM); const b = $('#teamb'); if (b) { b.hidden = !TEAM || isAdmin; } const f = $('#teamIn'); if (f) f.hidden = !!user }
+function setTeam(on) { TEAM = !!on; document.body.classList.toggle('team', TEAM); const b = $('#teamb'); if (b) { b.hidden = !TEAM; } const f = $('#teamIn'); if (f) f.hidden = !!user; const o = $('#teamOut'); if (o) { o.hidden = !user; o.dataset.arm = ''; o.textContent = user ? `Cerrar sesión · ${user.email}` : '' } }
 function stockOf(p, c, t) {
   if (!STK) return null; let l = skuL(p); if (!l.length) return null;
   if (c) l = l.filter(x => !x.c || cEq(x.c, c)); if (t) l = l.filter(x => !x.t || x.t === String(t).toUpperCase());
@@ -559,7 +559,7 @@ const api = {
 };
 async function openAdmin() {
   if (!isAdmin) return;
-  ADMp ??= import('./admin.js?v=48').then(m => { m.init(api); return m }); ADM = await ADMp;
+  ADMp ??= import('./admin.js?v=50').then(m => { m.init(api); return m }); ADM = await ADMp;
   ADM.open();
 }
 
@@ -977,6 +977,7 @@ document.addEventListener('click', async e => { const b = e.target.closest('[dat
 
 // ======================= acceso del equipo (ver cantidades) =======================
 { const f = document.querySelector('footer .wrap'); if (f && !$('#teamIn')) { const b = document.createElement('button'); b.id = 'teamIn'; b.className = 'teamin'; b.hidden = !!window.__FAKE_FB; b.textContent = 'Acceso del equipo'; b.addEventListener('click', () => login()); f.append(b) }
+  if (f && !$('#teamOut')) { const o = document.createElement('button'); o.id = 'teamOut'; o.className = 'teamin'; o.hidden = true; o.addEventListener('click', async () => { if (o.dataset.arm !== '1') { o.dataset.arm = '1'; o.textContent = 'Toca otra vez para cerrar sesión'; setTimeout(() => { if (o.dataset.arm === '1') { o.dataset.arm = ''; o.textContent = user ? `Cerrar sesión · ${user.email}` : '' } }, 4000); return } try { await fb.au.signOut(fb.auth) } catch (e) { } }); f.append(o) }
   const h = document.querySelector('header .wrap'); if (h && !$('#teamb')) { const b = document.createElement('button'); b.id = 'teamb'; b.className = 'teamb'; b.hidden = true; b.title = 'Ves las cantidades de stock. Toca para cerrar sesión.'; b.innerHTML = '<span aria-hidden="true">🔒</span> Equipo'; b.addEventListener('click', async () => { if (!confirmTeamOut()) return; try { await fb.au.signOut(fb.auth) } catch (e) { } }); h.insertBefore(b, $('#openCart')) }
   if (location.hash === '#equipo' && !user) setTimeout(() => login(), 400);
 }
