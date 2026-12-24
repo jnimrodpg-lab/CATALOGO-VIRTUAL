@@ -263,6 +263,10 @@ Funciones nuevas:
 - **Eliminar conjunto:** deja de aparecer en el catálogo, aunque venga de la hoja (columna `conjunto`) o de una foto. Volver a sincronizar la hoja no lo trae de vuelta.
 - **Desvincular este modelo** (solo en conjuntos de 3 o más prendas): saca solo ese código y el conjunto sigue con las demás prendas.
 
+**Pestaña Conjuntos (panel):** en el menú lateral, debajo de Modelos, ves todos los conjuntos de la marca en una sola pantalla. Puedes buscarlos por código o nombre y filtrarlos (con o sin fotos propias, eliminados). Desde ahí creas uno nuevo («+ Nuevo conjunto», con códigos separados por coma), le pones nombre, subes, ordenas o quitas fotos, lo eliminas o lo restauras. Al tocar el código de una prenda se abre su ficha de edición.
+
+**Fotos del conjunto:** en la misma sección, cada conjunto muestra sus fotos propias con ‹ › para ordenarlas (la primera es la principal) y ✕ para quitar la que no va (aparece «Deshacer» por unos segundos). «+ Foto» funciona también en los conjuntos que vienen de la hoja.
+
 Los conjuntos eliminados quedan en «N conjuntos eliminados con este modelo», con el botón **Restaurar**. Justo después de eliminar también aparece **Deshacer**.
 
 ## Dónde se ve el SKU
@@ -280,7 +284,9 @@ Si tu hoja no trae los SKU, hay tres formas de vincularlos (Panel → Hoja de Go
 
 1. **Buscar en Bsale:** elige la marca y pulsa «Buscar en Bsale». Usa los SKU ya leídos del stock (si no hay, primero «Sincronizar todo el stock ahora» en Inicio) y reconoce cada uno por su forma: código del modelo + talla + color abreviado (ej. `JF10026TS-Neg` → 10026, talla S, Negro).
 2. **Subir archivo** (.xlsx o .csv) con la columna **Sku** y, si los tienes, **Código**, **Color** y **Talla** (también **Marca**). Si solo trae el SKU, se reconoce por su forma.
-3. **Un solo modelo:** Modelos → abrir el modelo → «Disponibilidad y SKU» → **✎ Editar SKU**: una casilla por color y talla; se guarda al salir de cada casilla (vacía = quitar).
+3. **Un solo modelo** (Modelos → abrir el modelo → «Disponibilidad y SKU»):
+   - **📋 Pegar o subir SKU:** pega los SKU (uno por línea, o celdas copiadas de Excel con SKU, color y talla) o sube un archivo, y pulsa «Reconocer». Aparece una tabla con el color y la talla de cada SKU para revisar o completar (los que faltan quedan en rosa) y «Guardar N SKU». Puedes agregar a los que ya tiene o reemplazarlos.
+   - **✎ Editar uno por uno:** una casilla por color y talla; se guarda al salir de cada casilla (vacía = quitar).
 
 Antes de vincular verás cuántos SKU se reconocieron, cuáles encontraron su modelo pero no el color o la talla, cuáles no corresponden a ningún modelo y qué modelos siguen sin SKU. Puedes **agregar** a los SKU que ya tienen o **reemplazarlos**. Se guarda un respaldo y se puede deshacer.
 
@@ -293,6 +299,23 @@ Al sincronizar la hoja o subir un archivo (.xlsx / .csv), el panel pregunta **«
 - **Actualizar la marca completa:** el archivo es la lista completa de la marca: agrega, actualiza y quita los que no estén (los que tienen fotos se conservan). Pide confirmar si parece incompleto.
 
 Cada marca del archivo tiene su casilla: desmarca las que no quieras cambiar (así puedes **actualizar el catálogo por marca** aunque la hoja tenga varias). Cada tarjeta muestra «hoy 16 → 18 modelos». Siempre se guarda un respaldo y se puede deshacer.
+
+## Cantidades de stock solo para el equipo
+
+Los clientes ven solo Disponible / No disponible. Quien inicie sesión con un correo autorizado ve las cantidades:
+- **Ficha:** debajo de cada talla del color elegido: «6+» (verde), «2–5 unid.» (ámbar), «1 unid.» (rojo) o «agotado».
+- **Tarjetas:** etiqueta «Quedan N» cuando al modelo le queda poco en total.
+- **Mi selección:** aviso «⚠ Solo quedan 2» si se piden más unidades de las que hay.
+- **Panel:** la tabla «Disponibilidad y SKU» muestra la cantidad de cada SKU.
+
+Configuración (Panel → Inicio → Stock de Bsale → «🔒 Cantidades para el equipo»):
+- **Mostrar «N+» desde:** el tope (6 por defecto). Las cantidades se guardan ya con ese tope, así nunca queda guardado el stock real completo.
+- **Correos del equipo:** uno por línea. Esas personas entran con «Acceso del equipo» (al pie del catálogo) o con la dirección `…/#equipo`. Solo ven cantidades; no pueden editar. En el encabezado les aparece «🔒 Equipo» (tocar dos veces para cerrar sesión).
+
+Para que funcione:
+1. Publica el `firestore.rules` nuevo (bloques `stockq` y `esEquipo`).
+2. Sube la carpeta `functions` nueva a la **raíz** del repositorio (reemplaza `functions/api/stock.js` y `functions/api/bsale-webhook.js`): ahora traen la cantidad de Bsale y el aviso de cada venta también actualiza las cantidades.
+3. En Inicio pulsa «Sincronizar todo el stock ahora» una vez para cargar las cantidades.
 
 ## Subida segura de modelos
 

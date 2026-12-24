@@ -17,6 +17,13 @@ service cloud.firestore {
     }
 
     // Ajustes del panel (enlace de la hoja, última sincronización): solo administradores.
+    // Equipo (vendedoras): correos en ajustes/equipo → pueden ver las cantidades de stock, no editar.
+    function esEquipo() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() in get(/databases/$(database)/documents/ajustes/equipo).data.correos;
+    }
+
     match /ajustes/{doc} {
       allow read, write: if esAdmin();
     }
@@ -29,6 +36,12 @@ service cloud.firestore {
 
     // Stock por SKU (Bsale, sucursal principal): todos pueden ver, solo los administradores cambian.
     // Las ventas lo actualizan desde Cloudflare con una cuenta de servicio.
+    // Cantidades de stock (con tope, ej. «6+»): solo administradores y equipo.
+    match /stockq/{doc} {
+      allow read: if esAdmin() || esEquipo();
+      allow write: if esAdmin();
+    }
+
     match /stock/{doc} {
       allow read: if true;
       allow write: if esAdmin();

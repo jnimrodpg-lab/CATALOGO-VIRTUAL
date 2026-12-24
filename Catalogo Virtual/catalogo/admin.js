@@ -23,12 +23,14 @@ const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
 const TITLES = {
   inicio: ['Inicio', 'Lo que falta para tener tu catálogo completo'],
   productos: ['Modelos', 'Toca un modelo para editarlo. Los cambios se guardan solos.'],
+  conjuntos: ['Conjuntos', 'Todos los conjuntos de la marca: fotos, nombre, crear y eliminar'],
   fotos: ['Subir fotos', 'Suelta una carpeta: cada foto se asigna sola por su código'],
   hoja: ['Hoja de Google', 'Trae marcas y modelos desde tu Google Sheets'],
   marcas: ['Marcas', 'Orden en el catálogo, exportar y quitar marcas']
 };
 const ICO = {
   inicio: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  conjuntos: '<rect x="3" y="6" width="11" height="14" rx="2"/><path d="M10 3h9a2 2 0 0 1 2 2v12"/>',
   productos: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
   fotos: '<rect x="3" y="5" width="18" height="15" rx="2"/><circle cx="9" cy="11" r="2"/><path d="m21 17-5-5-8 8"/>',
   hoja: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M4 15h16M10 3v18"/>',
@@ -44,7 +46,9 @@ export function init(api) {
   root.innerHTML = SHELL; document.body.append(root);
   bind(); loadAjustes();
 }
-export function open() { root.hidden = false; document.documentElement.style.overflow = 'hidden'; if (!S.brand) S.brand = brands()[0] || ''; refresh() }
+export function open() { root.hidden = false; document.documentElement.style.overflow = 'hidden'; if (!S.brand) S.brand = brands()[0] || ''; refresh(); loadEquipo() }
+let eqLoaded = false;
+async function loadEquipo() { if (eqLoaded) return; eqLoaded = true; try { S.equipo = await A.getEquipo(); const t = $('#tMails'); if (t && !t.value) t.value = (S.equipo || []).join('\n') } catch (err) { S.equipo = [] } }
 export function close() { flushFields(); closeDrawer(); root.hidden = true; document.documentElement.style.overflow = ''; A.closed() }
 export function refresh() {
   if (!root || root.hidden) return;
@@ -55,7 +59,7 @@ export function refresh() {
   const miss = A.ALL.filter(p => !p.imgs.length).length; const bd = $('#nbFotos'); bd.textContent = miss || ''; bd.hidden = !miss;
   const bs = brands(); if (!bs.includes(S.brand)) S.brand = bs[0] || '';
   const fill = () => { for (const sel of root.querySelectorAll('.bsel')) { const v = bs.includes(sel.value) ? sel.value : S.brand; sel.innerHTML = bs.map(b => `<option${b === v ? ' selected' : ''}>${e(b)}</option>`).join('') || '<option value="">Sin marcas</option>' } };
-  fill(); ({ inicio: vInicio, hoja: vHoja, fotos: vFotos, productos: vProductos, marcas: vMarcas })[S.tab]?.(); fill();
+  fill(); ({ inicio: vInicio, hoja: vHoja, fotos: vFotos, productos: vProductos, conjuntos: vConjuntos, marcas: vMarcas })[S.tab]?.(); fill();
   if (S.tab === 'productos') drawRows();
   if (S.dr && !S.dr.isNew && !getP(S.dr.brand, S.dr.code)) closeDrawer();
   else if (S.dr && !root.querySelector('#drawer').contains(document.activeElement)) drawDrawer();
@@ -96,6 +100,12 @@ function stockHTML() {
     <div class="row sb"><div><b class="eh">Stock de Bsale · TIENDAS PG</b><p class="note" style="margin:2px 0 0">Cada SKU (color + talla) se muestra como Disponible o No disponible. Se actualiza solo con cada venta${st.at ? ` · última actualización ${ago(st.at)}` : ''}.</p></div>
       <button class="btn" data-act="stockFull" ${SK.busy ? 'disabled' : ''}>${SK.busy ? '<span class="spin"></span> Sincronizando…' : 'Sincronizar todo el stock ahora'}</button></div>
     <div class="kpis sm"><div><b>${nSku.toLocaleString('es')}</b><span>SKU en tu hoja</span></div><div><b>${known.toLocaleString('es')}</b><span>SKU con stock leído</span></div><div><b>${off}</b><span>modelos no disponibles</span></div></div>
+    <details class="teamset"${S.teamOpen ? ' open' : ''}><summary><b>🔒 Cantidades para el equipo</b> <span class="note">· ${A.stockQ.map ? `${Object.keys(A.stockQ.map).length.toLocaleString('es')} SKU con cantidad · se muestra «${A.stockQ.tope}+» desde ${A.stockQ.tope}` : 'aún sin cantidades: pulsa «Sincronizar todo el stock ahora»'}</span></summary>
+      <p class="note">Quien inicie sesión con un correo de esta lista ve en el catálogo cuántas unidades quedan (por ejemplo «4 unid.» o «${A.stockQ.tope}+»). Los clientes siguen viendo solo Disponible / No disponible. Las vendedoras no pueden editar nada. Para entrar usan el enlace «Acceso del equipo» al pie del catálogo.</p>
+      <div class="grid2"><label class="fld"><span>Mostrar «N+» desde</span><input class="inp" type="number" min="1" max="99" id="tTope" value="${A.stockQ.tope}"></label><span></span></div>
+      <label class="fld"><span>Correos del equipo (uno por línea)</span><textarea class="inp" id="tMails" rows="3" placeholder="vendedora1@gmail.com&#10;vendedora2@gmail.com">${e((S.equipo || []).join('\n'))}</textarea></label>
+      <div class="row" style="gap:10px"><button class="btn" data-act="teamSave">Guardar</button><span class="note" id="tMsg"></span></div>
+    </details>
     ${!nSku ? '<p class="warnbox">Tus modelos aún no tienen SKU guardados. Sincroniza tu hoja (columna <b>Sku</b>) para vincular cada talla y color con Bsale.</p>' : ''}
     ${SK.msg ? `<p class="${SK.err ? 'warnbox' : 'note'}">${SK.msg}</p>` : ''}
     ${nSku && known ? (() => { const miss = withSku.flatMap(p => Object.keys(p.skus)).filter(k => st.map[k.trim().toUpperCase()] === undefined); return miss.length ? `<p class="note">${plural(miss.length, 'SKU de tu hoja no aparece', 'SKU de tu hoja no aparecen')} en Bsale (se muestran como disponibles): ${miss.slice(0, 6).map(e).join(', ')}${miss.length > 6 ? '…' : ''}</p>` : '' })() : ''}
@@ -103,7 +113,7 @@ function stockHTML() {
 }
 async function stockFull() {
   SK.busy = true; SK.err = false; SK.msg = 'Leyendo el stock de Bsale…'; refresh();
-  const map = {}; let offset = 0, n = 0;
+  const map = {}, qmap = {}; let offset = 0, n = 0;
   try {
     for (let i = 0; i < 400; i++) {
       let j;
@@ -112,11 +122,12 @@ async function stockFull() {
         if (!r) throw new Error('Sin conexión');
         if (r.status === 404 || !(r.headers.get('content-type') || '').includes('json')) throw new Error('Falta subir la carpeta «functions» a GitHub (mira la guía, sección Stock de Bsale)');
         j = await r.json(); if (!r.ok || j.error) throw new Error(j.error || 'Bsale no respondió') }
-      for (const it of j.items || []) { const k = String(it.sku || '').trim().toUpperCase(); if (k) map[k] = Math.max(map[k] ?? 0, it.disp ? 1 : 0) }
+      for (const it of j.items || []) { const k = String(it.sku || '').trim().toUpperCase(); if (k) { map[k] = Math.max(map[k] ?? 0, it.disp ? 1 : 0); if (it.qty !== undefined) qmap[k] = Math.min(A.stockQ.tope, (qmap[k] || 0) + Math.max(0, +it.qty || 0)) } }
       n += (j.items || []).length; SK.msg = `Leyendo el stock de Bsale… ${n.toLocaleString('es')} SKU`; const el = root.querySelector('.stockc'); if (el) el.outerHTML = stockHTML();
       if (j.next == null) break; offset = j.next;
     }
     await A.saveStock(map);
+    if (Object.keys(qmap).length) { try { await A.saveStockQ(qmap) } catch (err) { SK.msg = 'Stock guardado, pero las cantidades del equipo no: ' + e(A.errMsg(err)) + ' (publica las reglas nuevas de Firestore).'; SK.err = true } }
     SK.msg = `✓ Stock actualizado: ${Object.keys(map).length.toLocaleString('es')} SKU de TIENDAS PG, ${Object.values(map).filter(v => !v).length.toLocaleString('es')} no disponibles.`;
   } catch (err) { SK.err = true; SK.msg = e(err.message || String(err)) }
   SK.busy = false; refresh();
@@ -363,8 +374,9 @@ function drawDrawer0() {
           <div class="row tpacts"><button class="btn primary" data-tpickgo ${S.tsel?.size ? '' : 'disabled'}>${S.tsel?.size ? `Agregar ${plural(S.tsel.size, 'foto', 'fotos')}` : 'Elige una o más fotos'}</button><button class="lnkb" data-tpickall>Elegir todas</button><button class="lnkb" data-tcopy>Cancelar</button></div></div>` })() : ''}
         ${!(p.imgsT || []).length ? `<p class="note">Sin fotos propias: en la pestaña se usa la foto amarilla si la tiene, o la principal.</p>` : ''}</section>
       <section class="dsec"><h4>Conjuntos</h4>
-        ${(() => { const ss = A.setsOf(p); return ss.length ? `<div class="cjl">${ss.map(g => `<div class="cji">${g.img ? `<img src="${e(A.imgUrl(g.img.t))}" alt="">` : '<span class="ph0"></span>'}<span><b>${g.items.map(x => e(x.codigo)).join(' + ')}</b><small>${e(g.nombre || g.items.map(x => x.nombre).join(' + '))}</small><small class="note">${g.pid ? `creado en el panel · ${plural(g.setImgs.length, 'foto propia', 'fotos propias')}` : 'viene de tu hoja (columna conjunto) o de las fotos'}</small></span>
-          <span class="cja">${g.pid ? `<label class="lnkb">+ Foto<input type="file" accept="image/*" multiple hidden data-cjimg="${e(g.pid)}"></label>` : ''}${g.items.length > 2 ? `<button class="lnkb" data-cjout="${e(g.csig)}" title="El conjunto sigue con las demás prendas">Desvincular este modelo</button>` : ''}<button class="lnkb dangerl" data-cjoff="${e(g.csig)}">Eliminar conjunto</button></span></div>`).join('')}</div>` : '<p class="note">Este modelo no forma conjunto todavía.</p>' })()}
+        ${(() => { const ss = A.setsOf(p); return ss.length ? `<div class="cjl">${ss.map(g => `<div class="cji">${g.img ? `<img src="${e(A.imgUrl(g.img.t))}" alt="">` : '<span class="ph0"></span>'}<span><b>${g.items.map(x => e(x.codigo)).join(' + ')}</b><small>${e(g.nombre || g.items.map(x => x.nombre).join(' + '))}</small><small class="note">${g.pid ? `${plural(g.setImgs.length, 'foto propia', 'fotos propias')}${g.setImgs.length ? '' : ' · usa la foto de la primera prenda'}` : 'viene de tu hoja (columna conjunto) · usa la foto de la primera prenda'}</small></span>
+          ${g.pid && g.setImgs.length ? `<div class="cjph">${g.setImgs.map((im, i, a) => `<figure>${i ? '' : '<span class="main">Principal</span>'}<img src="${e(A.imgUrl(im.t))}" alt="Foto ${i + 1} del conjunto" loading="lazy"><div class="fbar"><button data-cjpmv="${e(g.pid)}|${i}|-1" aria-label="Mover a la izquierda" ${i ? '' : 'disabled'}>‹</button><button class="del" data-cjpdel="${e(g.pid)}|${i}" aria-label="Quitar esta foto" title="Quitar esta foto">✕</button><button data-cjpmv="${e(g.pid)}|${i}|1" aria-label="Mover a la derecha" ${i < a.length - 1 ? '' : 'disabled'}>›</button></div></figure>`).join('')}</div>` : ''}
+          <span class="cja"><label class="lnkb">+ Foto<input type="file" accept="image/*" multiple hidden data-cjimg="${e(g.pid || 'new:' + g.items.map(x => x.codigo).join(','))}"></label>${g.items.length > 2 ? `<button class="lnkb" data-cjout="${e(g.csig)}" title="El conjunto sigue con las demás prendas">Desvincular este modelo</button>` : ''}<button class="lnkb dangerl" data-cjoff="${e(g.csig)}">Eliminar conjunto</button></span></div>`).join('')}</div>` : '<p class="note">Este modelo no forma conjunto todavía.</p>' })()}
         ${(() => { const off = (A.BR[A.slug(S.dr.brand)]?.cjOff || []).filter(x => x.split('+').includes(String(p.codigo))); return off.length ? `<details class="cjoffl"><summary>${plural(off.length, 'conjunto eliminado', 'conjuntos eliminados')} con este modelo</summary>${off.map(x => `<div class="row sb"><span>${e(x.split('+').join(' + '))}</span><button class="lnkb" data-cjon="${e(x)}">Restaurar</button></div>`).join('')}</details>` : '' })()}
         <div class="row"><input class="inp" id="cjNew" list="dlCodes" placeholder="Código de la otra prenda (ej. 10251)" style="flex:1;min-width:180px"><button class="btn ghost sm" data-cjadd>Crear conjunto</button></div>
         <datalist id="dlCodes">${prodsOf(S.dr.brand).filter(x => String(x.codigo) !== String(c)).slice(0, 2000).map(x => `<option value="${e(x.codigo)}">${e(x.nombre)}</option>`).join('')}</datalist>
@@ -377,10 +389,18 @@ function drawDrawer0() {
         <label class="fld"><span>Por mayor</span><input class="inp" data-f="precioMay" type="number" min="0" step="0.01" inputmode="decimal" value="${p.precioMay ?? ''}" placeholder="Opcional"></label></div></section>` : ''}
 
       <section class="dsec" id="dSku"><h4>Disponibilidad y SKU</h4>
-        <div class="row sb" style="margin-bottom:6px"><span></span><button class="btn ghost sm" data-act="skEdit">${S.skEdit ? '✓ Listo' : '✎ Editar SKU'}</button></div>
+        <div class="row skbtns" style="margin-bottom:6px"><button class="btn ghost sm${S.skPaste ? ' on' : ''}" data-act="skPaste">📋 Pegar o subir SKU</button><button class="btn ghost sm${S.skEdit ? ' on' : ''}" data-act="skEdit">${S.skEdit ? '✓ Listo' : '✎ Editar uno por uno'}</button></div>
+        ${S.skPaste ? (() => { const cs = (p.colores || []).map(x => x.n), ts = A.sizes(p), R = S.skp && S.skp.code === String(p.codigo) ? S.skp : null; return `<div class="skpaste">
+          <p class="note">Pega los SKU de este modelo (uno por línea, también puedes copiar celdas de Excel con SKU, color y talla) o sube un archivo. Se reconocen el color y la talla de cada uno; revisa y guarda.</p>
+          <textarea class="inp" id="skTxt" rows="4" placeholder="JF${e(p.codigo)}TS-Neg&#10;JF${e(p.codigo)}TM-Neg&#10;…" spellcheck="false">${e(S.skTxt || '')}</textarea>
+          <div class="row" style="gap:10px;flex-wrap:wrap"><button class="btn sm" data-act="skRead">Reconocer</button><label class="btn ghost sm">Subir archivo<input type="file" id="skOne" accept=".xlsx,.xls,.csv,.tsv,.txt" hidden></label></div>
+          ${R ? `<p class="${R.rows.every(r => r.color) ? 'ok' : 'warn'}" style="margin:10px 0 6px">${plural(R.rows.length, 'SKU leído', 'SKU leídos')}${R.rows.some(r => !r.color || (ts.length && !r.talla)) ? ' · completa el color o la talla de los marcados en rosa' : ' · todos reconocidos'}</p>
+          <div class="sktw"><table class="skt skr"><thead><tr><th></th><th>SKU</th><th>Color</th><th>Talla</th></tr></thead><tbody>${R.rows.map((r, i) => `<tr class="${!r.color || (ts.length && !r.talla) ? 'need' : ''}"><td><input type="checkbox" data-skri="${i}" ${r.on ? 'checked' : ''}></td><td><code>${e(r.sku)}</code>${r.dup ? '<small class="note"> · ya estaba</small>' : ''}</td><td><select class="sel mini" data-skrc="${i}"><option value="">—</option>${cs.map(c => `<option${A.norm(c) === A.norm(r.color) ? ' selected' : ''}>${e(c)}</option>`).join('')}</select></td><td>${ts.length ? `<select class="sel mini" data-skrt="${i}"><option value="">—</option>${ts.map(t => `<option${String(t).toUpperCase() === String(r.talla).toUpperCase() ? ' selected' : ''}>${e(t)}</option>`).join('')}</select>` : '<span class="note">Única</span>'}</td></tr>`).join('')}</tbody></table></div>
+          <div class="row" style="gap:10px;flex-wrap:wrap"><button class="btn primary sm" data-act="skSaveOne">Guardar ${plural(R.rows.filter(r => r.on && r.color && (!ts.length || r.talla)).length, 'SKU', 'SKU')}</button><label class="chk" style="margin:0"><input type="checkbox" id="skOneRepl" ${R.replace ? 'checked' : ''}>Reemplazar los SKU que ya tiene</label></div>` : ''}
+        </div>` })() : ''}
         ${S.skEdit ? (() => { const cs = (p.colores || []).map(x => x.n), ts = A.sizes(p).length ? A.sizes(p) : [''], cur = (c, t) => Object.entries(p.skus || {}).find(([, v]) => A.norm(v[0]) === A.norm(c) && String(v[1]).toUpperCase() === String(t).toUpperCase())?.[0] || ''; return cs.length ? `<p class="note">Escribe el SKU de cada color y talla (el mismo de Bsale). Se guarda al salir de la casilla.</p><div class="sktw"><table class="skt ske"><thead><tr><th></th>${ts.map(t => `<th>${e(t || 'Única')}</th>`).join('')}</tr></thead><tbody>${cs.map(c => `<tr><th>${e(c)}</th>${ts.map(t => `<td><input class="inp mini" data-skc="${e(c)}" data-skt="${e(t)}" value="${e(cur(c, t))}" placeholder="SKU" autocomplete="off" spellcheck="false"></td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<p class="warnbox">Primero agrega los colores del modelo (sección Colores).</p>' })() : ''}
         ${p.skus && Object.keys(p.skus).length ? `<p class="note">${plural(Object.keys(p.skus).length, 'SKU', 'SKU')} de este modelo (el código de Bsale de cada color y talla). Puedes buscar un SKU en «Buscar un modelo».</p>` : '<p class="warnbox">Este modelo todavía no tiene SKU. Se cargan al sincronizar una hoja de una fila por talla y color con la columna <b>Sku</b> (Panel → Hoja de Google → Leer hoja).</p>'}
-        ${!S.skEdit && p.skus && Object.keys(p.skus).length ? (() => { const st = A.stock(), ks = Object.entries(p.skus), cs = [...new Set(ks.map(([, v]) => v[0]))], ts = [...new Set(ks.map(([, v]) => v[1]))].sort((a, z) => { const o = A.sizes(p); return ((o.indexOf(a) + 1) || 99) - ((o.indexOf(z) + 1) || 99) }); const cell = (c, t) => { const k = ks.find(([, v]) => v[0] === c && v[1] === t)?.[0]; if (!k) return '<td class="na">·</td>'; const v = st.map?.[k.trim().toUpperCase()]; return `<td title="${v === undefined ? 'Sin dato de stock' : v ? 'Disponible' : 'No disponible'}" class="${v === undefined ? 'unk' : v ? 'yes' : 'no'}"><span class="sks">${v === undefined ? '?' : v ? '✓' : '✕'}</span><code>${e(k)}</code></td>` }; return `<p class="lbl">Stock en Bsale (TIENDAS PG) por SKU ${st.at ? `<span class="note">· ${ago(st.at)}</span>` : '<span class="note">· aún sin leer</span>'}</p><div class="sktw"><table class="skt"><thead><tr><th></th>${ts.map(t => `<th>${e(t || '—')}</th>`).join('')}</tr></thead><tbody>${cs.map(c => `<tr><th>${e(c || 'Único')}</th>${ts.map(t => cell(c, t)).join('')}</tr>`).join('')}</tbody></table></div>` })() : ''}
+        ${!S.skEdit && p.skus && Object.keys(p.skus).length ? (() => { const st = A.stock(), ks = Object.entries(p.skus), cs = [...new Set(ks.map(([, v]) => v[0]))], ts = [...new Set(ks.map(([, v]) => v[1]))].sort((a, z) => { const o = A.sizes(p); return ((o.indexOf(a) + 1) || 99) - ((o.indexOf(z) + 1) || 99) }); const cell = (c, t) => { const k = ks.find(([, v]) => v[0] === c && v[1] === t)?.[0]; if (!k) return '<td class="na">·</td>'; const v = st.map?.[k.trim().toUpperCase()], q = A.stockQ.map?.[k.trim().toUpperCase()], T = A.stockQ.tope; return `<td title="${v === undefined ? 'Sin dato de stock' : v ? 'Disponible' : 'No disponible'}" class="${v === undefined ? 'unk' : v ? 'yes' : 'no'}"><span class="sks">${q !== undefined ? (q >= T ? T + '+' : q <= 0 ? '✕' : q) : v === undefined ? '?' : v ? '✓' : '✕'}</span><code>${e(k)}</code></td>` }; return `<p class="lbl">Stock en Bsale (TIENDAS PG) por SKU ${st.at ? `<span class="note">· ${ago(st.at)}</span>` : '<span class="note">· aún sin leer</span>'}</p><div class="sktw"><table class="skt"><thead><tr><th></th>${ts.map(t => `<th>${e(t || '—')}</th>`).join('')}</tr></thead><tbody>${cs.map(c => `<tr><th>${e(c || 'Único')}</th>${ts.map(t => cell(c, t)).join('')}</tr>`).join('')}</tbody></table></div>` })() : ''}
         <label class="switch"><input type="checkbox" data-sw="agotado" ${p.agotado ? '' : 'checked'}><i></i><span>${p.agotado ? 'Agotado por completo' : 'Disponible'}</span></label>
         ${!p.agotado && p.colores?.length ? `<p class="lbl">Toca un color o talla para marcarlo agotado:</p><div class="chipset">${p.colores.map(x => `<button class="ochip${(p.agotadoColores || []).includes(x.n) ? ' off' : ''}" data-oc="${e(x.n)}"><span class="dot" style="background:${A.safeHex(x.h) || A.colHex(x.n)}"></span>${e(x.n)}</button>`).join('')}</div>` : ''}
         ${!p.agotado && szs.length ? `<div class="chipset">${szs.map(z => `<button class="ochip${(p.agotadoTallas || []).includes(z) ? ' off' : ''}" data-os="${e(z)}">${e(z)}</button>`).join('')}</div>` : ''}
@@ -461,7 +481,18 @@ const flushAllOrd = () => Promise.all(Object.keys(ORD).map(flushOrd));
 addEventListener('pagehide', () => { flushAllOrd() });
 async function drawerClick(t, D) {
   if (D.pmove === undefined && D.tmove === undefined && Object.keys(ORD).length) flushAllOrd();
-  if (D.act === 'skEdit') { S.skEdit = !S.skEdit; return drawDrawer() }
+  if (D.act === 'skEdit') { S.skEdit = !S.skEdit; if (S.skEdit) S.skPaste = false; return drawDrawer() }
+  if (D.act === 'skPaste') { S.skPaste = !S.skPaste; if (S.skPaste) S.skEdit = false; return drawDrawer() }
+  if (D.act === 'skRead') { S.skTxt = $('#skTxt')?.value || ''; skOneRead(S.skTxt.split(/\r?\n/).map(l => l.split(/\t|;|,/).map(x => x.trim()).filter(Boolean)).filter(r => r.length)); return drawDrawer() }
+  if (D.act === 'skSaveOne') return skOneSave();
+  if (D.cjpdel || D.cjpmv) {
+    const [pid, si, dd] = (D.cjpdel || D.cjpmv).split('|'), i = +si, b = S.dr.brand, before = (A.BR[A.slug(b)]?.conjuntos || []).map(x => ({ ...x, imgs: [...(x.imgs || [])] }));
+    const list = before.map(x => { if (x.id !== pid) return x; const im = [...x.imgs]; if (D.cjpdel) im.splice(i, 1); else { const j = i + +dd; if (j < 0 || j >= im.length) return x; [im[i], im[j]] = [im[j], im[i]] } return { ...x, imgs: im } });
+    setSave('saving');
+    try { await A.saveSets(b, list); setSave('ok'); if (D.cjpdel) toast('Foto quitada del conjunto', false, () => A.saveSets(b, before).then(() => drawDrawer())); drawDrawer() }
+    catch (err) { setSave('err'); toast(A.errMsg(err), true) }
+    return;
+  }
   const b = S.dr.brand, c = S.dr.code, p = getP(b, c);
   const rerender = () => drawDrawer();
   if (D.setcat !== undefined) await patch(b, c, x => ({ ...x, categoria: D.setcat })).then(rerender);
@@ -692,6 +723,101 @@ async function importDrive(id) {
   return { f: variant(url, 1600), t: variant(url, 560), w: 560, h: 700, bg: '' };
 }
 
+
+// ======================= pestaña Conjuntos =======================
+const csigOf = x => (x.codigos || []).map(String).sort().join('+');
+const cjDoc = b => A.BR[A.slug(b)] || {};
+const cjClone = b => (cjDoc(b).conjuntos || []).map(x => ({ ...x, codigos: [...(x.codigos || [])], imgs: [...(x.imgs || [])] }));
+// conjunto propio del panel para esa combinación (lo crea si viene de la hoja)
+function cjEnsure(list, codes) { const sig = codes.map(String).sort().join('+'); let x = list.find(y => csigOf(y) === sig); if (!x) { x = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), codigos: codes.map(String), imgs: [] }; list.push(x) } return x }
+async function cjSave(b, list, off, msg, undo) {
+  const before = { c: cjClone(b), o: [...(cjDoc(b).cjOff || [])] }; setSave('saving');
+  try { await A.saveSets(b, list, off); setSave('ok'); if (msg) toast(msg, false, undo ? () => A.saveSets(b, before.c, before.o).then(() => vConjuntos()) : null); vConjuntos() }
+  catch (err) { setSave('err'); toast(A.errMsg(err), true) }
+}
+function vConjuntos() {
+  const v = $('#v-conjuntos');
+  if (!v.dataset.built) {
+    v.dataset.built = 1;
+    v.innerHTML = `
+    <div class="mtools">
+      <select class="bsel sel" id="cjBrand" aria-label="Marca"></select>
+      <label class="srch">${svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>')}<input id="cjQ" type="search" placeholder="Buscar código o nombre" aria-label="Buscar conjunto"></label>
+      <button class="btn" data-act="cjNewT">+ Nuevo conjunto</button>
+    </div>
+    <div id="cjNewBox"></div>
+    <div class="fchips" id="cjFils" role="group" aria-label="Filtrar conjuntos"></div>
+    <div id="cjGrid" class="cjgrid"></div>`;
+    $('#cjQ').addEventListener('input', ev => { S.cjQ = ev.target.value; drawCj() });
+    $('#cjBrand').addEventListener('change', ev => { S.brand = ev.target.value; drawCj() });
+    v.addEventListener('change', ev => { const t = ev.target; if (t.dataset.cjname !== undefined) cjRename(t.dataset.cjname, t.value.trim()) });
+    v.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.dataset?.cjname !== undefined) ev.target.blur(); if (ev.key === 'Enter' && ev.target.id === 'cjNc') { ev.preventDefault(); v.querySelector('[data-act=cjCreate]')?.click() } });
+  }
+  if (v.querySelector('#cjGrid').contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;
+  drawCj();
+}
+function drawCj() {
+  const b = S.brand, f = S.cjF || '', q = A.norm ? A.norm(S.cjQ || '') : String(S.cjQ || '').toLowerCase();
+  const sel = $('#cjBrand'); if (sel && sel.value !== b) sel.value = b;
+  const all = A.CJ.filter(g => g.marca === b).sort((x, y) => x.csig.localeCompare(y.csig, 'es', { numeric: true }));
+  const off = cjDoc(b).cjOff || [];
+  const words = q.split(/\s+/).filter(Boolean), hay = g => { const t = (A.norm || (x => x.toLowerCase()))([g.csig.replace(/\+/g, ' '), g.nombre, ...g.items.map(p => p.nombre)].join(' ')); return words.every(w => t.includes(w)) };
+  const F = [['', 'Todos', () => true], ['con', 'Con fotos propias', g => g.setImgs.length], ['sin', 'Sin fotos propias', g => !g.setImgs.length]];
+  $('#cjFils').innerHTML = F.map(([k, l, fn]) => `<button class="fchip" data-cjf="${k}" aria-pressed="${f === k}">${l} <em>${all.filter(fn).length}</em></button>`).join('') + (off.length ? `<button class="fchip" data-cjf="off" aria-pressed="${f === 'off'}">Eliminados <em>${off.length}</em></button>` : '');
+  const nb = $('#cjNewBox');
+  nb.innerHTML = S.cjNew ? `<div class="card cjnew"><b>Nuevo conjunto en ${e(b)}</b><p class="note">Escribe los códigos de las prendas separados por coma (ej. 10307, 10314). Luego le puedes subir fotos propias.</p>
+    <div class="row"><input class="inp" id="cjNc" list="dlCjCodes" placeholder="Códigos: 10307, 10314" autocomplete="off"><input class="inp" id="cjNn" placeholder="Nombre (opcional)" maxlength="80"><button class="btn primary" data-act="cjCreate">Crear conjunto</button><button class="lnkb" data-act="cjNewT">Cancelar</button></div>
+    <datalist id="dlCjCodes">${prodsOf(b).slice(0, 2000).map(x => `<option value="${e(x.codigo)}">${e(x.nombre)}</option>`).join('')}</datalist></div>` : '';
+  const grid = $('#cjGrid');
+  if (f === 'off') { grid.innerHTML = off.length ? `<div class="card"><p class="note">Estos conjuntos no se muestran en el catálogo. Restáuralos si los quitaste por error.</p>${off.map(x => `<div class="row sb cjoffrow"><span><b>${e(x.split('+').join(' + '))}</b> <span class="note">${e(x.split('+').map(c => prodsOf(b).find(p => String(p.codigo) === c)?.nombre || c).join(' + '))}</span></span><button class="btn ghost sm" data-cjrest="${e(x)}">Restaurar</button></div>`).join('')}</div>` : '<p class="note">No hay conjuntos eliminados.</p>'; return }
+  const fn = F.find(x => x[0] === f)?.[2] || (() => true), list = all.filter(fn).filter(hay);
+  grid.innerHTML = list.length ? list.map(g => {
+    const cover = g.setImgs[0] || g.items.find(p => p.imgs.length)?.imgs[0];
+    return `<article class="cjc">
+      <div class="cjhead">${cover ? `<img class="cjcov" src="${e(A.imgUrl(cover.t))}" alt="" loading="lazy">` : '<span class="cjcov ph0"></span>'}
+        <div class="cjinfo"><span class="cjcodes">${g.items.map(x => e(x.codigo)).join(' + ')}</span>
+          <input class="inp cjname" data-cjname="${e(g.csig)}" value="${e(g.nombre)}" placeholder="${e(g.items.map(x => x.nombre).join(' + '))}" aria-label="Nombre del conjunto" maxlength="80">
+          <span class="note">${g.pid ? 'Creado en el panel' : 'Viene de tu hoja'} · ${g.setImgs.length ? plural(g.setImgs.length, 'foto propia', 'fotos propias') : 'sin fotos propias: usa la foto de la primera prenda'}</span>
+          <div class="cjitems">${g.items.map(x => `<button class="cjit" data-cjopen="${e(x.codigo)}" title="Editar ${e(x.nombre)}">${x.imgs[0] ? `<img src="${e(A.imgUrl(x.imgs[0].t))}" alt="" loading="lazy">` : '<i></i>'}<span>${e(x.codigo)}</span></button>`).join('')}</div></div></div>
+      <div class="cjph big">${g.setImgs.map((im, i, a) => `<figure>${i ? '' : '<span class="main">Principal</span>'}<img src="${e(A.imgUrl(im.t))}" alt="Foto ${i + 1} del conjunto" loading="lazy"><div class="fbar"><button data-cjtmv="${e(g.csig)}|${i}|-1" aria-label="Mover a la izquierda" ${i ? '' : 'disabled'}>‹</button><button class="del" data-cjtdel="${e(g.csig)}|${i}" aria-label="Quitar esta foto" title="Quitar esta foto">✕</button><button data-cjtmv="${e(g.csig)}|${i}|1" aria-label="Mover a la derecha" ${i < a.length - 1 ? '' : 'disabled'}>›</button></div></figure>`).join('')}
+        ${busy['cj|' + g.csig] ? '<figure class="up"><span class="spin"></span></figure>' : ''}
+        <label class="addph">${svg('<path d="M12 5v14M5 12h14"/>')}<span>Agregar fotos</span><input type="file" accept="image/*" multiple hidden data-cjtimg="${e(g.csig)}"></label></div>
+      <div class="cja"><button class="lnkb dangerl" data-cjtoff="${e(g.csig)}">Eliminar conjunto</button></div>
+    </article>` }).join('') : `<div class="card"><p class="note">${all.length ? 'Ningún conjunto coincide con la búsqueda.' : `${e(b)} todavía no tiene conjuntos. Créalos con «+ Nuevo conjunto», con la columna <b>conjunto</b> de tu hoja o subiendo fotos nombradas «10307-10314».`}</p></div>`;
+}
+const cjG = sig => A.CJ.find(g => g.marca === S.brand && g.csig === sig);
+async function cjRename(sig, nombre) { const g = cjG(sig); if (!g || (g.nombre || '') === nombre) return; const list = cjClone(S.brand), x = cjEnsure(list, g.items.map(p => p.codigo)); if (nombre) x.nombre = nombre; else delete x.nombre; await cjSave(S.brand, list, undefined, nombre ? 'Nombre guardado' : 'Nombre quitado') }
+async function cjTabClick(D) {
+  const b = S.brand;
+  if (D.cjf !== undefined) { S.cjF = D.cjf; return drawCj() }
+  if (D.act === 'cjNewT') { S.cjNew = !S.cjNew; drawCj(); if (S.cjNew) $('#cjNc')?.focus(); return }
+  if (D.cjopen) return openDrawer(b, D.cjopen);
+  if (D.act === 'cjCreate') {
+    const all = prodsOf(b), raw = $('#cjNc').value.split(/[,;+\s]+/).map(x => x.trim()).filter(Boolean);
+    const bad = raw.filter(x => !all.some(q => String(q.codigo).toLowerCase() === x.toLowerCase()));
+    const codes = [...new Set(raw.filter(x => !bad.includes(x)).map(x => String(all.find(q => String(q.codigo).toLowerCase() === x.toLowerCase()).codigo)))];
+    if (bad.length) return toast(`No encuentro ${bad.join(', ')} en ${b}`, true);
+    if (codes.length < 2) return toast('Un conjunto necesita al menos 2 prendas', true);
+    const sig = [...codes].sort().join('+');
+    if (A.CJ.some(g => g.marca === b && g.csig === sig)) return toast('Ese conjunto ya existe', true);
+    const list = cjClone(b), x = cjEnsure(list, codes), nm = $('#cjNn').value.trim(); if (nm) x.nombre = nm;
+    S.cjNew = false; S.cjF = ''; return cjSave(b, list, (cjDoc(b).cjOff || []).filter(y => y !== sig), 'Conjunto creado');
+  }
+  if (D.cjtdel || D.cjtmv) {
+    const [sig, si, dd] = (D.cjtdel || D.cjtmv).split('|'), i = +si, g = cjG(sig); if (!g) return;
+    const list = cjClone(b), x = cjEnsure(list, g.items.map(p => p.codigo)), im = x.imgs;
+    if (D.cjtdel) im.splice(i, 1); else { const j = i + +dd; if (j < 0 || j >= im.length) return; [im[i], im[j]] = [im[j], im[i]] }
+    return cjSave(b, list, undefined, D.cjtdel ? 'Foto quitada del conjunto' : '', !!D.cjtdel);
+  }
+  if (D.cjtoff) { const off = [...new Set([...(cjDoc(b).cjOff || []), D.cjtoff])]; return cjSave(b, cjClone(b), off, 'Conjunto eliminado', true) }
+  if (D.cjrest) return cjSave(b, cjClone(b), (cjDoc(b).cjOff || []).filter(x => x !== D.cjrest), 'Conjunto restaurado', true);
+}
+async function cjTabUpload(t) {
+  const b = S.brand, sig = t.dataset.cjtimg, g = cjG(sig), files = [...t.files]; t.value = ''; if (!g || !files.length) return;
+  busy['cj|' + sig] = 1; drawCj();
+  try { const ims = []; for (const f of files) ims.push((await uploadOne(f)).im); const list = cjClone(b), x = cjEnsure(list, g.items.map(p => p.codigo)); x.imgs.push(...ims); delete busy['cj|' + sig]; await cjSave(b, list, undefined, plural(ims.length, 'foto agregada al conjunto', 'fotos agregadas al conjunto')) }
+  catch (err) { delete busy['cj|' + sig]; $('#saveSt').className = 'savest err'; $('#saveSt').textContent = 'No se guardó'; toast(A.errMsg(err), true); drawCj() }
+}
 
 function vMarcas() {
   const bs = brands();
@@ -1077,6 +1203,30 @@ async function skApply() {
   S.sk = null; $('#skRes').innerHTML = errs.length ? `<p class="bad">${e(errs.join(' · '))}</p>` : `<p class="ok">✓ ${k.n.toLocaleString('es')} SKU vinculados en ${plural(k.models.length, 'modelo', 'modelos')}. <span class="note">🛡 Respaldo guardado.</span> <button class="lnkb" data-act="undoSync" data-arm="0">↩ Deshacer</button></p>`;
 }
 
+// SKU de un solo modelo: pegar, subir archivo y revisar antes de guardar
+function skOneRead(lines) {
+  const p = getP(S.dr.brand, S.dr.code); if (!p) return;
+  const cs = p.colores || [], ts = A.sizes(p), have = new Set(Object.keys(p.skus || {}).map(nk)), seen = new Set(), rows = [];
+  for (const cells of lines) {
+    // la celda que parece SKU: la que tiene letras y números (o la primera)
+    const skuCell = cells.find(c => /\d/.test(c) && /[a-z]/i.test(c) && c.length >= 4) || cells.find(c => /\d/.test(c) && c.length >= 4); if (!skuCell || /^sku$/i.test(skuCell) || seen.has(nk(skuCell))) continue; seen.add(nk(skuCell));
+    let color = '', talla = '';
+    for (const c of cells) { if (c === skuCell) continue; const mc = cs.find(x => A.norm(x.n) === A.norm(c)); if (mc) color = mc.n; const mt = ts.find(x => String(x).toUpperCase() === String(c).toUpperCase().replace(/^TALLA\s*/, '')); if (mt) talla = mt }
+    if (!color || (ts.length && !talla)) { const g = skuGuess(skuCell, [p]); if (g && !g.partial) { color ||= g.color; talla ||= g.talla } }
+    rows.push({ sku: skuCell, color, talla, on: true, dup: have.has(nk(skuCell)) });
+  }
+  S.skp = { code: String(p.codigo), rows, replace: false };
+}
+async function skOneSave() {
+  const R = S.skp, p = getP(S.dr.brand, S.dr.code); if (!R || !p) return; const ts = A.sizes(p);
+  R.replace = !!$('#skOneRepl')?.checked;
+  const ok = R.rows.filter(r => r.on && r.color && (!ts.length || r.talla)); if (!ok.length) return toast('Elige el color (y la talla) de al menos un SKU', true);
+  const add = Object.fromEntries(ok.map(r => [r.sku, [r.color, ts.length ? r.talla : '']]));
+  setSave('saving');
+  try { await patch(S.dr.brand, S.dr.code, x => { const m = R.replace ? {} : { ...(x.skus || {}) }; for (const [k, v] of Object.entries(add)) { for (const [k2, v2] of Object.entries(m)) if (A.norm(v2[0]) === A.norm(v[0]) && String(v2[1]).toUpperCase() === String(v[1]).toUpperCase()) delete m[k2]; m[k] = v } return { ...x, skus: m } }); setSave('ok'); toast(`${plural(ok.length, 'SKU guardado', 'SKU guardados')} en ${p.codigo}`); S.skp = null; S.skTxt = ''; S.skPaste = false; drawDrawer() }
+  catch (err) { setSave('err'); toast(A.errMsg(err), true) }
+}
+
 // ======================= subida segura: respaldo, deshacer y revisiones =======================
 async function backupBrands(names, motivo) {
   const id = Date.now().toString(36), slugs = [], nuevas = [];
@@ -1368,6 +1518,7 @@ function bind() {
       return;
     }
     if (D.undo !== undefined) { const f = undoFn; undoFn = null; hideToast(); f && f(); return }
+    if (t.closest('#v-conjuntos')) return cjTabClick(D);
     if (D.tab) go(D.tab);
     else if (D.go) go(D.go, D.fil !== undefined ? { fil: D.fil, cat: '', q: '' } : {});
     else if (D.filSet !== undefined) { S.fil = D.filSet; S.sel = new Set(); S.shownRows = 80; drawRows() }
@@ -1396,6 +1547,7 @@ function bind() {
     else if (D.driveImp) driveImport(D.driveImp);
     else if (D.act === 'hideDsc') { const by = {}; A.ALL.filter(p => p.descontinuado && !p.oculto).forEach(p => (by[p.marca] ??= []).push(String(p.codigo))); const before = Object.entries(by).map(([b, cs]) => [b, prodsOf(b).filter(p => cs.includes(String(p.codigo))).map(p => JSON.parse(JSON.stringify(p)))]); const n = Object.values(by).flat().length; Promise.all(Object.entries(by).map(([b, cs]) => mutate(b, ps => ps.map(p => cs.includes(String(p.codigo)) ? { ...p, oculto: true } : p)))).then(() => { refresh(); toast(`${plural(n, 'modelo ocultado', 'modelos ocultados')}`, false, () => Promise.all(before.map(([b, l]) => restore(b, l))).then(refresh)) }).catch(err => toast(A.errMsg(err), true)) }
     else if (D.act === 'apply') applyDiff();
+    else if (D.act === 'teamSave') { const m = $('#tMsg'); try { const tope = +$('#tTope').value || 6, list = $('#tMails').value.split(/[\s,;]+/); S.equipo = await A.setEquipo(list); if (tope !== A.stockQ.tope) await A.setTope(tope); S.teamOpen = true; m.innerHTML = `<span class="ok">✓ Guardado · ${plural(S.equipo.length, 'correo', 'correos')}${tope !== A.stockQ.tope ? '' : ''}</span>`; toast('Equipo guardado' + (S.equipo.length ? `: ${S.equipo.length} con acceso al stock` : '')) } catch (err) { m.innerHTML = `<span class="bad">${e(A.errMsg(err))}</span>` } }
     else if (D.act === 'skBsale') { S.skBrand = $('#skBrand')?.value || ''; skFromBsale() }
     else if (D.act === 'skApply') skApply();
     else if (D.act === 'skEdit') { S.skEdit = !S.skEdit; drawDrawer() }
@@ -1426,6 +1578,7 @@ function bind() {
   root.addEventListener('input', ev => { if (ev.target.id === 'fConfirm') { const b = root.querySelector('[data-act=freshGo]'); if (b) b.disabled = ev.target.value.trim().toUpperCase() !== 'BORRAR' } });
   root.addEventListener('input', ev => { const f = ev.target.dataset?.f; if (f && ev.target.closest('#drawer')) queueField(f, ev.target.value) });
   root.addEventListener('focusout', ev => { if (ev.target.dataset?.f) flushFields() });
+  root.addEventListener('change', ev => { if (ev.target.dataset?.cjtimg) cjTabUpload(ev.target) });
   root.addEventListener('change', async ev => { const t = ev.target; if (!t.dataset?.bguia || !t.files?.[0]) return; const b = t.dataset.bguia, cur = A.BR[A.slug(b)]; if (!cur) return; setSave('saving');
     try { const { im } = await uploadOne(t.files[0]); await A.saveBrand(b, cur.productos || [], { orden: cur.orden, guia: im.f }); setSave('ok'); toast('Guía de tallas guardada'); refresh() } catch (err) { setSave('err'); toast(A.errMsg ? A.errMsg(err) : err.message, true) } });
   // Color de cada foto (editor del modelo): al elegir ese color en el catálogo, se muestra esta foto
@@ -1443,6 +1596,9 @@ function bind() {
     if (t.id === 'skBrand') { S.skBrand = t.value; if (S.sk) { S.sk = null; skShow() } return }
     if (t.id === 'skFile' && t.files?.[0]) { S.skBrand = $('#skBrand')?.value || ''; try { await skFromFile(t.files[0]) } catch (err) { $('#skRes').innerHTML = `<p class="bad">${e(A.errMsg(err))}</p>` } t.value = ''; return }
     if (t.id === 'skRepl' && S.sk) { S.sk.replace = t.checked; return }
+    if (S.skp && (t.dataset?.skri !== undefined || t.dataset?.skrc !== undefined || t.dataset?.skrt !== undefined)) { const i = +(t.dataset.skri ?? t.dataset.skrc ?? t.dataset.skrt), r = S.skp.rows[i]; if (!r) return; if (t.dataset.skri !== undefined) r.on = t.checked; else if (t.dataset.skrc !== undefined) r.color = t.value; else r.talla = t.value; return drawDrawer() }
+    if (t.id === 'skOneRepl' && S.skp) { S.skp.replace = t.checked; return }
+    if (t.id === 'skOne' && t.files?.[0] && S.dr) { const f = t.files[0]; try { let aoa; if (/\.(csv|tsv|txt)$/i.test(f.name)) aoa = parseText(await f.text()); else { const X = await loadX(); const wb = X.read(await f.arrayBuffer()); aoa = X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false, defval: '' }) } const p = getP(S.dr.brand, S.dr.code); const lines = aoa.map(r => r.map(x => String(x ?? '').trim()).filter(Boolean)).filter(r => r.length && (!p || r.some(c => nk(c).includes(nk(p.codigo))) || r.length <= 3)); skOneRead(lines); drawDrawer() } catch (err) { toast(A.errMsg(err), true) } t.value = ''; return }
     if (t.dataset?.skc !== undefined && S.dr) {
       const c0 = t.dataset.skc, t0 = t.dataset.skt, v = t.value.trim(), b = S.dr.brand, code = S.dr.code;
       setSave('saving');
@@ -1474,7 +1630,7 @@ function bind() {
     if (t.classList.contains('bsel')) S.brand = t.value;
     if (t.dataset.sw && S.dr) { const k = t.dataset.sw; patch(S.dr.brand, S.dr.code, x => k === 'agotado' ? { ...x, agotado: !t.checked } : k === 'desc' ? { ...x, descontinuado: t.checked } : k === 'oferta' ? { ...x, oferta: t.checked ? (x.oferta || true) : false } : k === 'temp' ? { ...x, temp: t.checked } : { ...x, oculto: !t.checked }).then(drawDrawer) }
     if (t.dataset.dadd !== undefined && t.files.length && S.dr) { addTo(S.dr.code, [...t.files], S.dr.brand); t.value = '' }
-    if (t.dataset.cjimg && t.files.length && S.dr) { const b = S.dr.brand, id = t.dataset.cjimg, files = [...t.files]; t.value = ''; setSave('saving'); try { const ims = []; for (const f of files) ims.push((await uploadOne(f)).im); const list = (A.BR[A.slug(b)]?.conjuntos || []).map(x => x.id === id ? { ...x, imgs: [...(x.imgs || []), ...ims] } : x); await A.saveSets(b, list); setSave('ok'); toast(plural(ims.length, 'foto agregada al conjunto', 'fotos agregadas al conjunto')); drawDrawer() } catch (err) { setSave('err'); toast(A.errMsg(err), true) } }
+    if (t.dataset.cjimg && t.files.length && S.dr) { const b = S.dr.brand, files = [...t.files]; let id = t.dataset.cjimg; t.value = ''; setSave('saving'); try { const ims = []; for (const f of files) ims.push((await uploadOne(f)).im); let base = [...(A.BR[A.slug(b)]?.conjuntos || [])]; if (id.startsWith('new:')) { const codigos = id.slice(4).split(','); id = Date.now().toString(36); base.push({ id, codigos, imgs: [] }) } const list = base.map(x => x.id === id ? { ...x, imgs: [...(x.imgs || []), ...ims] } : x); await A.saveSets(b, list); setSave('ok'); toast(plural(ims.length, 'foto agregada al conjunto', 'fotos agregadas al conjunto')); drawDrawer() } catch (err) { setSave('err'); toast(A.errMsg(err), true) } }
     if (t.dataset.tadd !== undefined && t.files.length && S.dr) { addTo(S.dr.code, [...t.files], S.dr.brand, 'imgsT'); t.value = '' }
     if (t.dataset.catother !== undefined && t.value.trim() && S.dr) { const v = cap(t.value); t.value = ''; patch(S.dr.brand, S.dr.code, x => ({ ...x, categoria: v })).then(drawDrawer) }
   });
@@ -1499,7 +1655,7 @@ function bind() {
 }
 
 // ======================= estructura y estilos =======================
-const NAV = ['inicio', 'productos', 'fotos', 'hoja', 'marcas'];
+const NAV = ['inicio', 'productos', 'conjuntos', 'fotos', 'hoja', 'marcas'];
 const SHELL = `
 <nav class="pnav" aria-label="Secciones del panel">
   <div class="brandp"><b>Panel</b><span>Catálogo 2026</span></div>
@@ -1514,7 +1670,7 @@ const SHELL = `
     <button class="btn" id="pClose">Ver catálogo</button>
   </header>
   <div class="inner">
-    <section class="pv" id="v-inicio"></section><section class="pv" id="v-productos" hidden></section><section class="pv" id="v-fotos" hidden></section>
+    <section class="pv" id="v-inicio"></section><section class="pv" id="v-productos" hidden></section><section class="pv" id="v-conjuntos" hidden></section><section class="pv" id="v-fotos" hidden></section>
     <section class="pv" id="v-hoja" hidden></section><section class="pv" id="v-marcas" hidden></section>
   </div>
 </div>
@@ -1538,6 +1694,10 @@ const CSS = `#panel{position:fixed;inset:0;z-index:50;background:var(--bg);displ
 #panel .okbox{background:color-mix(in srgb,var(--ok,#2e7d4f) 12%,var(--card));border:1px solid color-mix(in srgb,var(--ok,#2e7d4f) 35%,transparent);border-radius:12px;padding:12px 14px;font-size:14px;margin:10px 0}
 #panel .ochip.dchip.on{background:#8a6d3b;color:#fff;border-color:#8a6d3b}
 #panel .tpick .tpk{position:relative;border:2px solid transparent;border-radius:12px;padding:0;overflow:hidden;background:none;cursor:pointer;width:96px;height:120px}#panel .tpick .tpk img{width:100%;height:100%;object-fit:cover;display:block}#panel .tpick .tpk .tck{position:absolute;right:6px;top:6px;width:24px;height:24px;border-radius:50%;background:rgba(255,255,255,.9);border:1.5px solid #bbb;display:grid;place-items:center;font-style:normal;font-size:13px;color:transparent}#panel .tpick .tpk[aria-pressed=true]{border-color:var(--wine)}#panel .tpick .tpk[aria-pressed=true] .tck{background:var(--wine);border-color:var(--wine);color:#fff}#panel .tpick .tpk:disabled{opacity:.5;cursor:default}#panel .tpick .tpk em{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.6);color:#fff;font-size:11px;font-style:normal;padding:3px}#panel .tpick .tpk small{position:absolute;left:4px;bottom:4px;background:rgba(255,255,255,.9);border-radius:999px;font-size:10.5px;padding:1px 7px}#panel .tpacts{gap:12px;margin-top:10px;flex-wrap:wrap;align-items:center}
+#panel .cjgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px;margin-top:12px}#panel .cjc{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:12px}#panel .cjhead{display:flex;gap:12px}#panel .cjcov{width:84px;height:106px;border-radius:12px;object-fit:cover;flex:none;background:var(--soft,#f3eeec)}#panel .cjinfo{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}#panel .cjcodes{font:600 17px Jost,sans-serif}#panel .cjname{min-height:38px;font-size:14px;padding:6px 10px;min-width:0;flex:none;width:100%}#panel .cjinfo .note{font-size:12.5px}#panel .cjitems{display:flex;gap:6px;flex-wrap:wrap}#panel .cjit{display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:3px 10px 3px 3px;font-size:13px;cursor:pointer;min-height:34px}#panel .cjit:hover{border-color:var(--ink)}#panel .cjit img,#panel .cjit i{width:28px;height:28px;border-radius:50%;object-fit:cover;background:var(--soft,#f3eeec)}#panel .cjph.big figure,#panel .cjph.big .addph{width:92px;height:116px}#panel .cjph .addph{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:1.5px dashed var(--line);border-radius:10px;font-size:12px;color:var(--mute);cursor:pointer;text-align:center;padding:4px}#panel .cjph .addph:hover{border-color:var(--ink);color:var(--ink)}#panel .cjph figure.up{display:grid;place-items:center}#panel .cjc .cja{border-top:1px dashed var(--line);padding-top:8px}#panel .cjnew .row .inp{min-width:160px}#panel .cjoffrow{border-top:1px solid var(--line);padding:10px 0}@media(max-width:760px){#panel .cjgrid{grid-template-columns:1fr}}
+#panel .cjph{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;margin:2px 0}#panel .cjph figure{position:relative;width:78px;height:98px;margin:0;border-radius:10px;overflow:hidden;background:var(--soft,#f3eeec)}#panel .cjph img{width:100%;height:100%;object-fit:cover;display:block}#panel .cjph .main{position:absolute;left:4px;top:4px;background:var(--wine);color:#fff;font-size:9.5px;font-weight:600;padding:1px 6px;border-radius:999px}#panel .cjph .fbar{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;padding:3px;background:linear-gradient(transparent,rgba(0,0,0,.45))}#panel .cjph .fbar button{width:24px;height:24px;border-radius:50%;border:0;background:rgba(255,255,255,.92);font-size:13px;line-height:1;cursor:pointer;padding:0}#panel .cjph .fbar button:disabled{opacity:.35}#panel .cjph .fbar .del{color:#b3261e;font-weight:700}@media(pointer:coarse){#panel .cjph figure{width:92px;height:116px}#panel .cjph .fbar button{width:30px;height:30px}}
+#panel .skbtns{gap:8px;flex-wrap:wrap}#panel .btn.sm.on{background:var(--ink);color:#fff}#panel .skpaste{border:1px dashed var(--line);border-radius:12px;padding:12px;margin:6px 0 12px;display:flex;flex-direction:column;gap:8px}#panel .skpaste textarea{font:500 12.5px ui-monospace,Consolas,monospace}#panel .skr td{text-align:left}#panel .skr code{font:500 12px ui-monospace,Consolas,monospace}#panel .skr tr.need td{background:#fdeef3}#panel .sel.mini{min-height:34px;padding:0 6px;font-size:13px}
+#panel .teamset{border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:10px 0;background:#f6fbf7}#panel .teamset summary{cursor:pointer}#panel .teamset[open] summary{margin-bottom:8px}
 #panel .skrow{gap:10px;flex-wrap:wrap;align-items:center}#panel .skrow .sel{min-width:200px}#panel .ske{min-width:max-content}#panel .ske td{min-width:176px}#panel .ske input{width:168px;font:500 12.5px ui-monospace,Consolas,monospace;min-height:36px;padding:0 8px}#panel .btn.sm{min-height:34px;padding:0 12px;font-size:13px}
 #panel .modebox{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:12px 0;background:#fff;display:flex;flex-direction:column;gap:8px}#panel .mopt{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer}#panel .mopt.on{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}#panel .mopt input{margin-top:3px;width:18px;height:18px;flex:none}#panel .mopt b{display:block;font-weight:600}#panel .mopt em{display:block;font-style:normal;color:var(--mute);font-size:13.5px;margin-top:2px}#panel .dinc{display:flex;align-items:center;gap:10px;flex-wrap:wrap;cursor:pointer}#panel .dinc input{width:18px;height:18px}#panel .dcard.off{opacity:.5}
 #panel .bkbox{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:#f6fbf7;margin:12px 0}#panel .bkbox p{margin:2px 0 0}#panel .riskbox{border:1px solid #f0c9a0;background:#fff8ef;border-radius:14px;padding:12px 16px;margin:12px 0}#panel .riskbox ul{margin:8px 0;padding-left:18px;font-size:14px}#panel .riskbox li{margin:3px 0}#panel .riskbox .chk{margin-top:10px;font-weight:500}#panel .armed{background:#b3261e!important;color:#fff!important;border-color:#b3261e!important}
