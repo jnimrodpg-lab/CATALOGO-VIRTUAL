@@ -1,5 +1,6 @@
 // Cloudflare Pages Function · /api/stock?offset=0
 // Lee de Bsale el stock de la sucursal principal (TIENDAS PG) por SKU, en tandas.
+// Devuelve también la cantidad (qty); el panel la guarda con tope (ej. 6+) en un documento privado para el equipo.
 // Solo responde a los administradores del catálogo (correo en config.js) con sesión iniciada.
 // Variables en Cloudflare: BSALE_TOKEN (secreto), BSALE_SUCURSAL (opcional, por defecto "TIENDAS PG").
 
@@ -22,7 +23,8 @@ export async function onRequestGet({ request, env }) {
         let v = it.variant || {};
         if (!v.code && !v.barCode && v.id && calls < 45) { try { v = await bs(`/v1/variants/${v.id}.json`) } catch (e) { } }
         const sku = String(v.code || v.barCode || '').trim(); if (!sku) continue;
-        items.push({ sku, disp: (+it.quantityAvailable || 0) > 0 });
+        const q = Math.max(0, Math.floor(+it.quantityAvailable || 0));
+        items.push({ sku, disp: q > 0, qty: q });
       }
       off += 50;
       if (!j.items?.length || off >= (j.count ?? 0)) { next = null; break }

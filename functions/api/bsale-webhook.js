@@ -31,15 +31,26 @@ async function process(body, env) {
   if (!path) return;
   const j = await bs(path);
   const items = Array.isArray(j.items) ? j.items : [j];
-  const upd = {};
+  const upd = {}, qty = {};
   for (const it of items) {
     const oid = it.office?.id ?? it.officeId; if (oid != null && +oid !== +office.id) continue;
     const vid = it.variant?.id ?? it.variantId; let code = it.variant?.code;
     if (!code && vid) { code = VAR.get(vid); if (!code) { const v = await bs(`/v1/variants/${vid}.json`); code = v.code || v.barCode; if (code) VAR.set(vid, code) } }
     if (!code) continue;
-    upd[String(code).trim().toUpperCase()] = (+it.quantityAvailable || 0) > 0 ? 1 : 0;
+    const k = String(code).trim().toUpperCase(), q = Math.max(0, Math.floor(+it.quantityAvailable || 0));
+    upd[k] = q > 0 ? 1 : 0; qty[k] = q;
   }
-  if (Object.keys(upd).length) await saveStock(env, upd);
+  if (!Object.keys(upd).length) return;
+  await saveStock(env, upd, 'stock/pg');
+  // Cantidades para el equipo (documento privado): se guardan con tope, por ejemplo 6 = «6+»
+  try { const tope = await getTope(env); await saveStock(env, Object.fromEntries(Object.entries(qty).map(([k, q]) => [k, Math.min(q, tope)])), 'stockq/pg') } catch (e) { console.log('stockq', e.message) }
+}
+let TOPE = null, TOPE_AT = 0;
+async function getTope(env) {
+  if (TOPE && Date.now() - TOPE_AT < 10 * 60 * 1000) return TOPE;
+  const sa = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT), tok = await gToken(sa);
+  const r = await fetch(`https://firestore.googleapis.com/v1/projects/${sa.project_id}/databases/(default)/documents/stockq/pg?mask.fieldPaths=tope`, { headers: { authorization: 'Bearer ' + tok } });
+  const j = r.ok ? await r.json() : {}; TOPE = Math.max(1, +(j.fields?.tope?.integerValue || 6)); TOPE_AT = Date.now(); return TOPE;
 }
 
 async function officeId(env, bs) {
@@ -53,12 +64,12 @@ async function officeId(env, bs) {
 }
 
 // ---- Firestore con la cuenta de servicio (no depende de las reglas) ----
-async function saveStock(env, upd) {
+async function saveStock(env, upd, doc = 'stock/pg') {
   const sa = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT), tok = await gToken(sa);
   const fp = k => 'd.`' + k.replace(/[`\\]/g, '\\$&') + '`';
   const qs = [...Object.keys(upd).map(fp), 'updated'].map(f => 'updateMask.fieldPaths=' + encodeURIComponent(f)).join('&');
   const fields = { d: { mapValue: { fields: Object.fromEntries(Object.entries(upd).map(([k, v]) => [k, { integerValue: String(v) }])) } }, updated: { integerValue: String(Date.now()) } };
-  const r = await fetch(`https://firestore.googleapis.com/v1/projects/${sa.project_id}/databases/(default)/documents/stock/pg?${qs}`, { method: 'PATCH', headers: { authorization: 'Bearer ' + tok, 'content-type': 'application/json' }, body: JSON.stringify({ fields }) });
+  const r = await fetch(`https://firestore.googleapis.com/v1/projects/${sa.project_id}/databases/(default)/documents/${doc}?${qs}`, { method: 'PATCH', headers: { authorization: 'Bearer ' + tok, 'content-type': 'application/json' }, body: JSON.stringify({ fields }) });
   if (!r.ok) throw new Error('Firestore ' + r.status + ' ' + (await r.text()).slice(0, 200));
 }
 const b64u = b => btoa(typeof b === 'string' ? unescape(encodeURIComponent(b)) : String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
