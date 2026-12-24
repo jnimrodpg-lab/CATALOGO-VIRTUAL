@@ -61,7 +61,7 @@ export function refresh() {
   const fill = () => { for (const sel of root.querySelectorAll('.bsel')) { const v = bs.includes(sel.value) ? sel.value : S.brand; sel.innerHTML = bs.map(b => `<option${b === v ? ' selected' : ''}>${e(b)}</option>`).join('') || '<option value="">Sin marcas</option>' } };
   fill(); ({ inicio: vInicio, hoja: vHoja, fotos: vFotos, productos: vProductos, conjuntos: vConjuntos, marcas: vMarcas })[S.tab]?.(); fill();
   if (S.tab === 'productos') drawRows();
-  if (S.dr && !S.dr.isNew && !getP(S.dr.brand, S.dr.code)) closeDrawer();
+  if (S.dr && !S.dr.isNew && !getP(S.dr.brand, S.dr.code) && !(S.dr.pend && getP(S.dr.brand, S.dr.pend))) closeDrawer();
   else if (S.dr && !root.querySelector('#drawer').contains(document.activeElement)) drawDrawer();
 }
 async function loadAjustes() { try { S.aj = await A.getAjustes() || {} } catch (err) { S.aj = {}; S.ajErr = A.errMsg(err) } refresh() }
@@ -74,14 +74,14 @@ function setSave(st) {
   if (st === 'saving') { saving++; el.className = 'savest busy'; el.textContent = 'Guardando…' }
   else { saving = Math.max(0, saving - 1); if (st === 'err') { el.className = 'savest err'; el.textContent = 'No se guardó' } else if (!saving) { el.className = 'savest ok'; el.textContent = '✓ Guardado' } }
 }
-function mutate(brand, fn) {
+function mutate(brand, fn, extraFn) {
   const k = A.slug(brand); setSave('saving');
   chain[k] = (chain[k] || Promise.resolve()).catch(() => { }).then(async () => {
     const srv = A.BR[k], loc = local[k];
     const base = loc && loc.updated >= (srv?.updated || 0) ? loc : srv;
     const next = fn(JSON.parse(JSON.stringify(base?.productos || [])));
     const orden = srv?.orden ?? base?.orden ?? Object.keys(A.BR).length + 1;
-    await A.saveBrand(brand, next, { orden });
+    await A.saveBrand(brand, next, { orden, ...(extraFn ? extraFn(srv || {}) : {}) });
     local[k] = { updated: Date.now(), productos: next, orden };
   });
   chain[k].then(() => setSave('ok'), () => setSave('err'));
@@ -304,7 +304,7 @@ async function bulkGo() {
 function restore(b, before) { const m = new Map(before.map(p => [String(p.codigo), p])); return mutate(b, ps => { const have = new Set(ps.map(p => String(p.codigo))); return [...ps.map(p => m.get(String(p.codigo)) || p), ...before.filter(p => !have.has(String(p.codigo)))] }).then(() => toast('Cambios deshechos')) }
 
 // ======================= Modelos: editor lateral =======================
-function openDrawer(brand, code) { flushFields(); flushAllOrd(); S.tpick = false; S.dr = { brand, code: String(code) }; S.active = String(code); root.querySelector('#drawer').hidden = false; root.classList.add('dopen'); drawDrawer(); root.querySelectorAll('.mcard').forEach(r => r.classList.toggle('act', r.dataset.code === String(code))); setTimeout(() => $('#drawer .dbody').scrollTop = 0) }
+function openDrawer(brand, code) { flushFields(); flushAllOrd(); S.tpick = false; S.dupOpen = false; S.dr = { brand, code: String(code) }; S.active = String(code); root.querySelector('#drawer').hidden = false; root.classList.add('dopen'); drawDrawer(); root.querySelectorAll('.mcard').forEach(r => r.classList.toggle('act', r.dataset.code === String(code))); setTimeout(() => $('#drawer .dbody').scrollTop = 0) }
 function newModel() { flushFields(); S.dr = { brand: S.brand || brands()[0] || '', isNew: true }; root.querySelector('#drawer').hidden = false; root.classList.add('dopen'); drawDrawer(); setTimeout(() => $('#nmCode')?.focus(), 50) }
 function closeDrawer() { flushFields(); flushAllOrd(); S.dr = null; const d = root.querySelector('#drawer'); if (d) d.hidden = true; root.classList.remove('dopen'); root.querySelectorAll('.mcard.act').forEach(r => r.classList.remove('act')) }
 function navDrawer(dir) { const l = S.tab === 'productos' && S.dr?.brand === S.brand ? visible() : A.ALL.filter(p => p.marca === S.dr.brand); const i = l.findIndex(p => String(p.codigo) === S.dr.code); const n = l[i + dir]; if (n) openDrawer(n.marca, n.codigo) }
@@ -410,7 +410,8 @@ function drawDrawer0() {
         <label class="switch"><input type="checkbox" data-sw="visible" ${p.oculto ? '' : 'checked'}><i></i><span>${p.oculto ? 'Oculto: no aparece en el catálogo' : 'Visible en el catálogo'}</span></label></section>
 
       <section class="dsec"><h4>Datos del modelo ${linked ? '<span class="note">si cambias algo aquí, cámbialo también en tu hoja</span>' : ''}</h4>
-        <label class="fld"><span>Nombre</span><input class="inp" data-f="nombre" value="${e(p.nombre)}"></label>
+        <div class="grid2 codrow"><label class="fld"><span>Código del modelo</span><span class="row nowrap"><input class="inp" id="recodeIn" value="${e(c)}" autocomplete="off" aria-label="Código del modelo"><button class="btn ghost sm" data-recode>Cambiar</button></span></label>
+        <label class="fld"><span>Nombre</span><input class="inp" data-f="nombre" value="${e(p.nombre)}"></label></div>
         <div class="grid2"><label class="fld"><span>Línea</span><input class="inp" data-f="linea" value="${e(p.linea || '')}" placeholder="Ej. Sensual"></label>
         <label class="fld"><span>Conjunto (código)</span><input class="inp" data-f="conjunto" value="${e(p.conjunto && p.conjunto !== c ? p.conjunto : '')}" placeholder="Se arma con…"></label></div>
         <label class="fld"><span>Tallas</span><input class="inp" data-f="tallas" value="${e(p.tallas || '')}" placeholder="S-M-L o 32-34-36"></label>
@@ -419,7 +420,12 @@ function drawDrawer0() {
           <div class="row addcol"><input class="inp" id="ncName" placeholder="Nuevo color, ej. Lila" autocomplete="off"><input type="color" id="ncHex" value="#c9bfc2" aria-label="Tono"><button class="btn ghost" data-addcol type="button">Agregar</button></div></div>
       </section>
 
-      <section class="dsec danger-zone"><div class="row"><button class="btn ghost" data-dup>Duplicar modelo</button><button class="btn ghost dangerb2" data-pdelm>Eliminar modelo</button></div></section>
+      <section class="dsec danger-zone"><div class="row"><button class="btn ghost" data-dup aria-expanded="${S.dupOpen ? 'true' : 'false'}">Duplicar modelo</button><button class="btn ghost dangerb2" data-pdelm>Eliminar modelo</button></div>
+        ${S.dupOpen ? `<div class="dupbox"><b>Nueva copia de ${e(c)}</b><p class="note">Se copian colores, tallas, descripción, categoría y etiquetas. Escribe el código y el nombre del nuevo modelo.</p>
+          <div class="grid2"><label class="fld"><span>Código nuevo</span><input class="inp" id="dupC" value="${e(S.dupCode || '')}" autocomplete="off" placeholder="Ej. ${e(c)}A"></label><label class="fld"><span>Nombre nuevo</span><input class="inp" id="dupN" value="${e(p.nombre)}"></label></div>
+          <label class="chk"><input type="checkbox" id="dupF" ${(p.imgs || []).length ? 'checked' : 'disabled'}> Copiar también las fotos${(p.imgs || []).length ? ` (${p.imgs.length})` : ''}</label>
+          <p class="note small">Los SKU no se copian: cada SKU de Bsale es de un solo modelo. Vincula los del nuevo modelo en «Disponibilidad y SKU».</p>
+          <div class="row"><button class="btn primary" data-dupgo>Crear copia</button><button class="lnkb" data-dup>Cancelar</button></div></div>` : ''}</section>
     </div>`;
   $('#ncName').oninput = ev => { const h = A.colHex(ev.target.value); if (h !== '#c9bfc2') $('#ncHex').value = h };
   const ph = $('#dPhotos');
@@ -553,7 +559,27 @@ async function drawerClick(t, D) {
   else if (D.pdel !== undefined) { const before = JSON.parse(JSON.stringify(p.imgs)); await patch(b, c, x => { const im = [...x.imgs]; im.splice(+D.pdel, 1); return { ...x, imgs: im } }).then(rerender); toast('Foto quitada', false, () => patch(b, c, x => ({ ...x, imgs: before })).then(rerender)) }
   else if (D.rmcol !== undefined) { const i = +D.rmcol; await patch(b, c, x => { const cs = [...(x.colores || [])]; const [r] = cs.splice(i, 1); return { ...x, colores: cs, agotadoColores: (x.agotadoColores || []).filter(n => n !== r?.n) } }).then(rerender) }
   else if (D.addcol !== undefined) { const n = cap($('#ncName').value); if (!n) return $('#ncName').focus(); const h = $('#ncHex').value; await patch(b, c, x => ({ ...x, colores: [...(x.colores || []).filter(y => A.norm(y.n) !== A.norm(n)), { n, h }] })).then(rerender) }
-  else if (D.dup !== undefined) { let code = c + '-copia', i = 2; while (prodsOf(b).some(x => String(x.codigo) === code)) code = `${c}-copia${i++}`; const src = strip(p); await mutate(b, ps => [...ps, { ...src, codigo: code, nombre: p.nombre + ' (copia)', conjunto: code }]); toast(`Copia creada: ${code}`); drawRows(); openDrawer(b, code) }
+  else if (D.dup !== undefined) { S.dupOpen = !S.dupOpen; if (S.dupOpen) { let code = c + 'A', i = 66; while (prodsOf(b).some(x => String(x.codigo).toLowerCase() === code.toLowerCase()) && i < 91) code = c + String.fromCharCode(i++); S.dupCode = code } rerender(); if (S.dupOpen) setTimeout(() => { const x = $('#dupC'); x?.focus(); x?.select(); x?.scrollIntoView({ block: 'center', behavior: 'smooth' }) }, 30) }
+  else if (D.dupgo !== undefined) {
+    const code = ($('#dupC')?.value || '').trim(), nombre = ($('#dupN')?.value || '').trim() || p.nombre, fotos = !!$('#dupF')?.checked;
+    if (!code) return toast('Escribe el código del nuevo modelo', true);
+    if (prodsOf(b).some(x => String(x.codigo).toLowerCase() === code.toLowerCase())) return toast(`Ya existe un modelo ${code} en ${b}`, true);
+    const { skus, conjunto, imgs, imgsT, ...src } = strip(p);
+    await mutate(b, ps => [...ps, { ...src, codigo: code, nombre, imgs: fotos ? (imgs || []) : [], ...(fotos && imgsT ? { imgsT } : {}) }]);
+    S.dupOpen = false; toast(`Copia creada: ${code} · ${nombre}`); drawRows(); openDrawer(b, code);
+  }
+  else if (D.recode !== undefined) {
+    await flushFields(); const linked = (S.aj.sheets || []).length;
+    const nc = ($('#recodeIn')?.value || '').trim(); if (!nc || nc === String(c)) return;
+    if (prodsOf(b).some(x => String(x.codigo).toLowerCase() === nc.toLowerCase() && String(x.codigo) !== String(c))) return toast(`Ya existe un modelo ${nc} en ${b}`, true);
+    const oc = String(c), swap = l => l.map(x => String(x) === oc ? nc : x), sig = l => l.map(String).sort().join('+');
+    S.dr.code = nc; S.dr.pend = oc; S.active = nc;
+    try {
+      await mutate(b, ps => ps.map(x => String(x.codigo) === oc ? { ...x, codigo: nc, ...(String(x.conjunto || '') === oc ? { conjunto: nc } : {}) } : x),
+        srv => ({ ...(srv.conjuntos ? { conjuntos: srv.conjuntos.map(x => ({ ...x, codigos: swap(x.codigos || []) })) } : {}), ...(srv.cjOff?.length ? { cjOff: srv.cjOff.map(k => sig(swap(k.split('+')))) } : {}) }));
+      if (S.dr) delete S.dr.pend; toast(`Código cambiado: ${oc} → ${nc}${linked ? '. Cámbialo también en tu hoja para que la próxima sincronización no vuelva a crear el ' + oc : ''}`); drawRows(); drawDrawer();
+    } catch (err) { if (S.dr) { S.dr.code = oc; delete S.dr.pend; S.active = oc } toast(A.errMsg(err), true); drawDrawer() }
+  }
   else if (D.pdelm !== undefined) {
     if (!t.classList.contains('armed')) { t.classList.add('armed'); t.textContent = '¿Seguro? Toca otra vez'; setTimeout(() => { if (t.isConnected) { t.classList.remove('armed'); t.textContent = 'Eliminar modelo' } }, 4000); return }
     const before = [JSON.parse(JSON.stringify(prodsOf(b).find(x => String(x.codigo) === c)))]; closeDrawer();
@@ -1623,6 +1649,8 @@ function bind() {
     if (ev.key === 'Enter' && (t.dataset?.catother !== undefined || t.dataset?.tagnew !== undefined)) { ev.preventDefault(); const v = cap(t.value); if (!v || !S.dr) return; t.value = ''; const isCat = t.dataset.catother !== undefined; patch(S.dr.brand, S.dr.code, x => isCat ? { ...x, categoria: v } : { ...x, etiquetas: [...new Set([...A.tagsOf(x), v])] }).then(drawDrawer) }
     if (ev.key === 'Enter' && t.id === 'ncName') { ev.preventDefault(); root.querySelector('[data-addcol]')?.click() }
     if (ev.key === 'Enter' && t.id === 'bVal') { ev.preventDefault(); bulkGo() }
+    if (ev.key === 'Enter' && t.id === 'recodeIn') { ev.preventDefault(); root.querySelector('[data-recode]')?.click() }
+    if (ev.key === 'Enter' && (t.id === 'dupC' || t.id === 'dupN')) { ev.preventDefault(); root.querySelector('[data-dupgo]')?.click() }
   });
   root.addEventListener('change', async ev => {
     const t = ev.target;
@@ -1696,7 +1724,7 @@ const CSS = `#panel{position:fixed;inset:0;z-index:50;background:var(--bg);displ
 #panel .okbox{background:color-mix(in srgb,var(--ok,#2e7d4f) 12%,var(--card));border:1px solid color-mix(in srgb,var(--ok,#2e7d4f) 35%,transparent);border-radius:12px;padding:12px 14px;font-size:14px;margin:10px 0}
 #panel .ochip.dchip.on{background:#8a6d3b;color:#fff;border-color:#8a6d3b}
 #panel .tpick .tpk{position:relative;border:2px solid transparent;border-radius:12px;padding:0;overflow:hidden;background:none;cursor:pointer;width:96px;height:120px}#panel .tpick .tpk img{width:100%;height:100%;object-fit:cover;display:block}#panel .tpick .tpk .tck{position:absolute;right:6px;top:6px;width:24px;height:24px;border-radius:50%;background:rgba(255,255,255,.9);border:1.5px solid #bbb;display:grid;place-items:center;font-style:normal;font-size:13px;color:transparent}#panel .tpick .tpk[aria-pressed=true]{border-color:var(--wine)}#panel .tpick .tpk[aria-pressed=true] .tck{background:var(--wine);border-color:var(--wine);color:#fff}#panel .tpick .tpk:disabled{opacity:.5;cursor:default}#panel .tpick .tpk em{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.6);color:#fff;font-size:11px;font-style:normal;padding:3px}#panel .tpick .tpk small{position:absolute;left:4px;bottom:4px;background:rgba(255,255,255,.9);border-radius:999px;font-size:10.5px;padding:1px 7px}#panel .tpacts{gap:12px;margin-top:10px;flex-wrap:wrap;align-items:center}
-#panel .ecart{margin:14px 0}#panel .ecart .row{flex-wrap:nowrap}#panel .ecart .switch{flex:none}#panel .cjgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px;margin-top:12px}#panel .cjc{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:12px}#panel .cjhead{display:flex;gap:12px}#panel .cjcov{width:84px;height:106px;border-radius:12px;object-fit:cover;flex:none;background:var(--soft,#f3eeec)}#panel .cjinfo{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}#panel .cjcodes{font:600 17px Jost,sans-serif}#panel .cjname{min-height:38px;font-size:14px;padding:6px 10px;min-width:0;flex:none;width:100%}#panel .cjinfo .note{font-size:12.5px}#panel .cjitems{display:flex;gap:6px;flex-wrap:wrap}#panel .cjit{display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:3px 10px 3px 3px;font-size:13px;cursor:pointer;min-height:34px}#panel .cjit:hover{border-color:var(--ink)}#panel .cjit img,#panel .cjit i{width:28px;height:28px;border-radius:50%;object-fit:cover;background:var(--soft,#f3eeec)}#panel .cjph.big figure,#panel .cjph.big .addph{width:92px;height:116px}#panel .cjph .addph{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:1.5px dashed var(--line);border-radius:10px;font-size:12px;color:var(--mute);cursor:pointer;text-align:center;padding:4px}#panel .cjph .addph:hover{border-color:var(--ink);color:var(--ink)}#panel .cjph figure.up{display:grid;place-items:center}#panel .cjc .cja{border-top:1px dashed var(--line);padding-top:8px}#panel .cjnew .row .inp{min-width:160px}#panel .cjoffrow{border-top:1px solid var(--line);padding:10px 0}@media(max-width:760px){#panel .cjgrid{grid-template-columns:1fr}}
+#panel .dupbox{border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px;display:flex;flex-direction:column;gap:10px;background:var(--card)}#panel .codrow .row.nowrap{flex-wrap:nowrap;gap:8px}#panel .codrow .row.nowrap .inp{min-width:0}#panel .ecart{margin:14px 0}#panel .ecart .row{flex-wrap:nowrap}#panel .ecart .switch{flex:none}#panel .cjgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px;margin-top:12px}#panel .cjc{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:12px}#panel .cjhead{display:flex;gap:12px}#panel .cjcov{width:84px;height:106px;border-radius:12px;object-fit:cover;flex:none;background:var(--soft,#f3eeec)}#panel .cjinfo{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}#panel .cjcodes{font:600 17px Jost,sans-serif}#panel .cjname{min-height:38px;font-size:14px;padding:6px 10px;min-width:0;flex:none;width:100%}#panel .cjinfo .note{font-size:12.5px}#panel .cjitems{display:flex;gap:6px;flex-wrap:wrap}#panel .cjit{display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:3px 10px 3px 3px;font-size:13px;cursor:pointer;min-height:34px}#panel .cjit:hover{border-color:var(--ink)}#panel .cjit img,#panel .cjit i{width:28px;height:28px;border-radius:50%;object-fit:cover;background:var(--soft,#f3eeec)}#panel .cjph.big figure,#panel .cjph.big .addph{width:92px;height:116px}#panel .cjph .addph{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:1.5px dashed var(--line);border-radius:10px;font-size:12px;color:var(--mute);cursor:pointer;text-align:center;padding:4px}#panel .cjph .addph:hover{border-color:var(--ink);color:var(--ink)}#panel .cjph figure.up{display:grid;place-items:center}#panel .cjc .cja{border-top:1px dashed var(--line);padding-top:8px}#panel .cjnew .row .inp{min-width:160px}#panel .cjoffrow{border-top:1px solid var(--line);padding:10px 0}@media(max-width:760px){#panel .cjgrid{grid-template-columns:1fr}}
 #panel .cjph{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;margin:2px 0}#panel .cjph figure{position:relative;width:78px;height:98px;margin:0;border-radius:10px;overflow:hidden;background:var(--soft,#f3eeec)}#panel .cjph img{width:100%;height:100%;object-fit:cover;display:block}#panel .cjph .main{position:absolute;left:4px;top:4px;background:var(--wine);color:#fff;font-size:9.5px;font-weight:600;padding:1px 6px;border-radius:999px}#panel .cjph .fbar{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;padding:3px;background:linear-gradient(transparent,rgba(0,0,0,.45))}#panel .cjph .fbar button{width:24px;height:24px;border-radius:50%;border:0;background:rgba(255,255,255,.92);font-size:13px;line-height:1;cursor:pointer;padding:0}#panel .cjph .fbar button:disabled{opacity:.35}#panel .cjph .fbar .del{color:#b3261e;font-weight:700}@media(pointer:coarse){#panel .cjph figure{width:92px;height:116px}#panel .cjph .fbar button{width:30px;height:30px}}
 #panel .skbtns{gap:8px;flex-wrap:wrap}#panel .btn.sm.on{background:var(--ink);color:#fff}#panel .skpaste{border:1px dashed var(--line);border-radius:12px;padding:12px;margin:6px 0 12px;display:flex;flex-direction:column;gap:8px}#panel .skpaste textarea{font:500 12.5px ui-monospace,Consolas,monospace}#panel .skr td{text-align:left}#panel .skr code{font:500 12px ui-monospace,Consolas,monospace}#panel .skr tr.need td{background:#fdeef3}#panel .sel.mini{min-height:34px;padding:0 6px;font-size:13px}
 #panel .teamset{border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:10px 0;background:#f6fbf7}#panel .teamset summary{cursor:pointer}#panel .teamset[open] summary{margin-bottom:8px}

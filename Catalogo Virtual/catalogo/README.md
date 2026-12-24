@@ -480,3 +480,8 @@ Los colores de los SKU ahora se reconocen aunque estén escritos distinto que en
 ## Cerrar sesión en la tablet
 
 Al final del catálogo, cuando hay una sesión iniciada, aparece **«Cerrar sesión · tu correo»**. Tócalo dos veces (la primera pide confirmar). Arriba, la etiqueta **🔒 Equipo** indica que ese dispositivo está viendo cantidades; ahora sale también con la cuenta de administrador. Tocarla dos veces también cierra la sesión.
+
+## Duplicar un modelo y cambiar su código
+
+- **Duplicar:** en el editor del modelo, abajo, toca «Duplicar modelo». Escribe el **código nuevo** y el **nombre nuevo** y elige si copiar las fotos. Luego toca «Crear copia». Se copian colores, tallas, descripción, categoría y etiquetas. Los **SKU no se copian**, porque cada SKU de Bsale pertenece a un solo modelo; vincula los del nuevo en «Disponibilidad y SKU».
+- **Cambiar el código** de cualquier modelo: en «Datos del modelo», escribe el código nuevo y toca «Cambiar» (o Enter). Los conjuntos donde estaba se actualizan solos. Si el modelo viene de tu hoja, cambia el código también en la hoja; si no, la próxima sincronización volverá a crear el código viejo.
