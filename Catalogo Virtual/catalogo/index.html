@@ -910,21 +910,26 @@ body.kiosk .pside{box-shadow:0 18px 44px -14px rgba(0,0,0,.6)}
 #dlg .pdx.pfl .main{height:100dvh;aspect-ratio:auto}
 #dlg .pdx.pfl .info{padding:16px 26px 30px;gap:13px}
 .pdx.pfl .phd{min-height:36px}
-.pdx.pfl .pmn{display:none}
+.pdx.pfs .pmn{display:none}
 .pdx.pfl .ptl{font-size:clamp(24px,2.5vw,32px)}
 .pdx.pfl .pref{margin-top:-6px}
-.pdx.pfl .psides{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.pdx.pfl .pside{position:static!important;transform:none!important;width:auto!important;display:grid!important;grid-template-columns:40px 1fr;grid-template-rows:auto auto;column-gap:10px;align-items:center;text-align:left;padding:6px 12px 6px 6px!important;border-radius:12px!important;box-shadow:none;border:1px solid var(--line);background:#fff;min-height:58px}
-.pdx.pfl .pside.n{grid-template-columns:1fr 40px;text-align:right;padding:6px 6px 6px 12px!important}
-.pdx.pfl .pside img,.pdx.pfl .pside .ph0{grid-row:1/3;width:40px!important;height:50px!important;border-radius:7px!important}
-.pdx.pfl .pside.n img,.pdx.pfl .pside.n .ph0{grid-column:2}
-.pdx.pfl .pside small{font-size:10px;letter-spacing:.12em}.pdx.pfl .pside.n small{justify-content:flex-end}
-.pdx.pfl .pside b{font-size:13px;-webkit-line-clamp:1}.pdx.pfl .pside em{display:none}
-.pdx.pfl .pside.none{display:block!important;visibility:hidden;border:0}
-.pdx.pfl .pside:hover{transform:none!important;border-color:#cfc6c2}
+.pdx.pfs .psides{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pdx.pfs .pside{position:static!important;transform:none!important;width:auto!important;display:grid!important;grid-template-columns:40px 1fr;grid-template-rows:auto auto;column-gap:10px;align-items:center;text-align:left;padding:6px 12px 6px 6px!important;border-radius:12px!important;box-shadow:none;border:1px solid var(--line);background:#fff;min-height:58px}
+.pdx.pfs .pside.n{grid-template-columns:1fr 40px;text-align:right;padding:6px 6px 6px 12px!important}
+.pdx.pfs .pside img,.pdx.pfs .pside .ph0{grid-row:1/3;width:40px!important;height:50px!important;border-radius:7px!important}
+.pdx.pfs .pside.n img,.pdx.pfs .pside.n .ph0{grid-column:2}
+.pdx.pfs .pside small{font-size:10px;letter-spacing:.12em}.pdx.pfs .pside.n small{justify-content:flex-end}
+.pdx.pfs .pside b{font-size:13px;-webkit-line-clamp:1}.pdx.pfs .pside em{display:none}
+.pdx.pfs .pside.none{display:block!important;visibility:hidden;border:0}
+.pdx.pfs .pside:hover{transform:none!important;border-color:#cfc6c2}
 .pdx.pfl .ppanel{min-height:0}
 #dlg .pdx.pfs:not(.pfl) .main{height:46dvh;aspect-ratio:auto}
-#dlg .pdx.pfs:not(.pfl) .info{padding:20px 30px calc(96px + env(safe-area-inset-bottom))}
+#dlg .pdx.pfs:not(.pfl) .info{padding:16px 24px calc(30px + env(safe-area-inset-bottom))!important;gap:13px}
+.pdx.pfs:not(.pfl) .ptl{font-size:clamp(24px,4.6vw,32px)}
+.pdx.pfs .phd{padding-right:56px;min-height:36px}
+@media(max-width:600px){#dlg .pdx.pfs:not(.pfl) .main{height:50dvh}#dlg .pdx.pfs:not(.pfl) .info{padding:14px 16px calc(24px + env(safe-area-inset-bottom))!important}.pdx.pfs .pside small{font-size:9px}}
+#dlg .pdx.pfs{grid-template-columns:1fr}
+#dlg .pdx.pfs.pfl{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 /* app instalada */
 @media(display-mode:standalone){.promo{display:none}}
 </style>

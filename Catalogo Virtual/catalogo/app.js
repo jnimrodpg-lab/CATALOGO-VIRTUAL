@@ -92,7 +92,7 @@ function qDiag(p) {
   if (qtySum(p) === undefined) return 'Los SKU de este modelo no aparecen en Bsale. Revisa que coincidan con los de Bsale.';
   return '';
 }
-const mqFull = matchMedia('(min-width:761px) and (pointer:coarse), (min-width:761px) and (max-width:1400px)'), mqLand = matchMedia('(orientation:landscape)');
+const mqFull = matchMedia('(pointer:coarse), (max-width:1400px)'), mqLand = matchMedia('(orientation:landscape)');
 for (const m of [mqFull, mqLand]) m.addEventListener?.('change', () => { if (document.querySelector('#dlg')?.open && cur) drawP() });
 document.addEventListener('toggle', e => { if (e.target.classList?.contains('qmx')) { mxOpen = e.target.open; try { localStorage.setItem('cat-mx', mxOpen ? '1' : '0') } catch (x) { } } }, true);
 let mxOpen = (() => { try { return localStorage.getItem('cat-mx') !== '0' } catch (e) { return true } })();
@@ -386,7 +386,7 @@ function drawP() {
   const fs = mqFull.matches, inl = fs && mqLand.matches;
   const navH = navL.length > 1 && ni >= 0 ? `<nav class="psides" aria-label="Otros modelos">${side(-1, 'Anterior')}${side(1, 'Siguiente')}</nav>` : '';
   $('#pd').className = 'pd pdx' + (fs ? ' pfs' : '') + (inl ? ' pfl' : '');
-  $('#pd').innerHTML = `${inl ? '' : navH}<div class="media">
+  $('#pd').innerHTML = `${fs ? '' : navH}<div class="media">
   <div class="main${pageV ? ' page' : ''}" ${mainSrc && !pageV ? 'data-zoom' : ''} style="${safeHex(im?.bg) && !pageV ? `background:${im.bg}` : ''}">${mainSrc ? `<img src="${esc(!pageV && im?.t && im.f && im.f !== im.t ? imgUrl(im.t) : mainSrc)}" ${!pageV && im?.t && im.f && im.f !== im.t ? `data-full="${esc(mainSrc)}"` : ''} alt="${esc(g.title)}" decoding="async">` : '<span class="noimg">Foto pendiente</span>'}</div>
   ${nI > 1 && !pageV ? `<span class="pcnt">${vi + 1} / ${nI}</span>` : pageV ? '<span class="pcnt">Catálogo impreso</span>' : ''}
   <div class="ptools">${hasPg ? `<button class="ptool${pageV ? ' on' : ''}" data-view="${pageV ? 0 : 'page'}" title="Ver la página del catálogo impreso">${SVG('<path d="M4 5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-2z"/><path d="M8 7h6M8 11h6"/>')}<span>${pageV ? 'Fotos' : 'Pág. ' + +p0.pag}</span></button>` : ''}${mainSrc && !pageV ? `<button class="ptool" data-zoomb title="Ampliar la foto">${SVG('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M11 8v6M8 11h6"/>')}<span>Ampliar</span></button>` : ''}</div>
@@ -396,7 +396,7 @@ function drawP() {
  </div>
  <div class="info">
   <div class="phd"><span class="pcr">${crumbs.map(esc).join('<i>•</i>')}</span>${navL.length > 1 && ni >= 0 ? `<span class="pmn"><button data-pn="-1" aria-label="Modelo anterior" ${ni > 0 ? '' : 'disabled'}>${SVG('<path d="m15 6-6 6 6 6"/>')}</button><em>${ni + 1} de ${navL.length}</em><button data-pn="1" aria-label="Modelo siguiente" ${ni < navL.length - 1 ? '' : 'disabled'}>${SVG('<path d="m9 6 6 6-6 6"/>')}</button></span>` : ''}</div>
-  ${inl ? navH : ''}
+  ${fs ? navH : ''}
   ${ref ? `<span class="pref">Ref. ${esc(ref)}</span>` : ''}
   <h2 class="ptl">${esc(g.title)}</h2>
   ${SHOWP && isFinite(g.price) ? `<p class="pprice">${g.items.length > 1 ? 'desde ' : ''}${money(g.price)}</p>` : ''}
@@ -545,7 +545,7 @@ const api = {
 };
 async function openAdmin() {
   if (!isAdmin) return;
-  ADMp ??= import('./admin.js?v=46').then(m => { m.init(api); return m }); ADM = await ADMp;
+  ADMp ??= import('./admin.js?v=47').then(m => { m.init(api); return m }); ADM = await ADMp;
   ADM.open();
 }
 
