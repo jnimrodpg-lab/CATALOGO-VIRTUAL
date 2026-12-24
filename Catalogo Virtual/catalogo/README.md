@@ -265,6 +265,16 @@ Funciones nuevas:
 
 Los conjuntos eliminados quedan en «N conjuntos eliminados con este modelo», con el botón **Restaurar**. Justo después de eliminar también aparece **Deshacer**.
 
+## Agregar modelos sin volver a subir todo
+
+Al sincronizar la hoja o subir un archivo (.xlsx / .csv), el panel pregunta **«¿Qué quieres hacer?»**:
+
+- **Agregar y actualizar** (lo normal para archivos): agrega los modelos nuevos y actualiza los que vienen en el archivo. **No quita ninguno.** Sirve para subir un archivo solo con los modelos nuevos: si tenías 16 y el archivo trae 2 nuevos, quedas con 18.
+- **Solo agregar modelos nuevos:** suma los modelos cuyo código aún no existe; los que ya están no se tocan aunque vengan en el archivo.
+- **Actualizar la marca completa:** el archivo es la lista completa de la marca: agrega, actualiza y quita los que no estén (los que tienen fotos se conservan). Pide confirmar si parece incompleto.
+
+Cada marca del archivo tiene su casilla: desmarca las que no quieras cambiar (así puedes **actualizar el catálogo por marca** aunque la hoja tenga varias). Cada tarjeta muestra «hoy 16 → 18 modelos». Siempre se guarda un respaldo y se puede deshacer.
+
 ## Subida segura de modelos
 
 Cada sincronización de la hoja (y «Volver a cargar desde cero») trabaja con red de seguridad:

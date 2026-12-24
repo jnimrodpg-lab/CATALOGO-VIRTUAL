@@ -900,7 +900,8 @@ function computeDiff(rows, bad, errs) {
 function diffHTML(d) {
   const tot = k => d.brands.reduce((a, b) => a + b[k].length, 0);
   const list = (arr, f) => arr.length ? `<p class="note">${arr.slice(0, 40).map(f).join(', ')}${arr.length > 40 ? '…' : ''}</p>` : '';
-  const nothing = !tot('nuevos') && !tot('cambios') && !tot('fotos') && !(d.prune && tot('quitar'));
+  const M = d.mode || 'merge', on = d.brands.filter(b => !b.off), totOn = k => on.reduce((a, b) => a + b[k].length, 0);
+  const nothing = !on.length || (!totOn('nuevos') && (M === 'add' || !totOn('cambios')) && !totOn('fotos') && !(M === 'brand' && totOn('quitar')));
   const qFoto = d.brands.reduce((a, b) => a + b.quitar.filter(p => p.imgs?.length).length, 0);
   if (d.fresh) return freshHTML(d);
   return `${d.errs.map(x => `<p class="bad">${e(x)}</p>`).join('')}
@@ -911,12 +912,16 @@ function diffHTML(d) {
   ${d.skuN ? `<p class="okbox">✓ <b>${d.skuN.toLocaleString('es')} SKU</b> leídos de la columna «${e(d.skuCol)}»: cada uno queda vinculado a su color y talla para el stock de Bsale.</p>` : `<p class="warnbox">No encontré SKU en tu hoja: agrega o revisa la columna <b>Sku</b> (un código por fila, el mismo de Bsale).</p>`}` : ''}
   ${d.bad.length ? `<p class="warn">${d.bad.length} filas sin marca, código o nombre se omiten (${e(d.bad.slice(0, 5).join(', '))}${d.bad.length > 5 ? '…' : ''}).</p>` : ''}
   ${d.dup.length ? `<p class="warn">Códigos repetidos (se usa la última fila): ${e(d.dup.slice(0, 8).join(', '))}</p>` : ''}
+  <div class="modebox"><p class="lbl">¿Qué quieres hacer con ${d.fromFile ? 'este archivo' : 'la hoja'}?</p>
+    <label class="mopt${M === 'merge' ? ' on' : ''}"><input type="radio" name="smode" value="merge" ${M === 'merge' ? 'checked' : ''}><span><b>Agregar y actualizar</b><em>Agrega los modelos nuevos y actualiza los que vienen ${d.fromFile ? 'en el archivo' : 'en la hoja'}. No quita ninguno.</em></span></label>
+    <label class="mopt${M === 'add' ? ' on' : ''}"><input type="radio" name="smode" value="add" ${M === 'add' ? 'checked' : ''}><span><b>Solo agregar modelos nuevos</b><em>Suma ${plural(totOn('nuevos'), 'modelo nuevo', 'modelos nuevos')}. Los que ya están en el catálogo no se tocan.</em></span></label>
+    <label class="mopt${M === 'brand' ? ' on' : ''}"><input type="radio" name="smode" value="brand" ${M === 'brand' ? 'checked' : ''}><span><b>Actualizar la marca completa</b><em>${d.fromFile ? 'El archivo' : 'La hoja'} es la lista completa de cada marca marcada abajo: se agregan y actualizan sus modelos y se quitan los que no estén (los que tienen fotos se conservan).</em></span></label>
+    ${d.brands.length > 1 ? `<p class="note" style="margin-top:8px">Marcas incluidas: ${on.length} de ${d.brands.length}. Desmarca abajo las que no quieras cambiar.</p>` : ''}</div>
   ${(() => { const r = d.risks = riskList(d); if (!r.length && !d.needSure) return ''; const hard = r.filter(x => x.hard), soft = r.filter(x => !x.hard); return `<div class="riskbox"><b>⚠ Revisa antes de aplicar</b>${hard.map(x => `<p class="bad">${x.t}</p>`).join('')}${soft.length ? `<ul>${soft.slice(0, 12).map(x => `<li>${x.t}</li>`).join('')}</ul>${soft.length > 12 ? `<p class="note">…y ${soft.length - 12} avisos más.</p>` : ''}` : ''}${d.needSure ? `<label class="chk"><input type="checkbox" id="dSure">Revisé los avisos y quiero aplicar los cambios${d.qn ? ` (incluye quitar ${d.qn.toLocaleString('es')} modelos si dejas marcada esa casilla)` : ''}</label>` : ''}<p class="note">Igual se guarda un respaldo antes de aplicar y puedes deshacerlo.</p></div>` })()}
-  <div class="dgrid">${d.brands.map(b => `<div class="dcard"><b>${e(b.marca)}</b>
-    <div class="dnums"><span class="ok">+${b.nuevos.length} nuevos</span><span>${b.cambios.length} cambian</span><span class="mute">${b.iguales.length} sin cambios</span>${b.quitar.length ? `<span class="badt">${b.quitar.length} ya no están</span>` : ''}${b.fotos.length ? `<span>${b.fotos.length} fotos por importar</span>` : ''}</div>
-    ${list(b.nuevos, r => '<b>' + e(r.codigo) + '</b> ' + e(r.nombre))}${b.cambios.length ? '<p class="lbl">Cambian:</p>' + list(b.cambios, r => e(r.codigo)) : ''}${b.quitar.length ? '<p class="lbl">No están en la hoja:</p>' + list(b.quitar, r => e(r.codigo)) : ''}
-  </div>`).join('')}</div>
-  ${tot('quitar') ? `<label class="chk"><input type="checkbox" id="dPrune" ${d.prune || d.inv ? 'checked' : ''}>Quitar del catálogo los ${(tot('quitar') - qFoto).toLocaleString('es')} modelos que ya no están en la hoja${qFoto ? ` <span class="note">(los ${qFoto} que tienen fotos se conservan; puedes borrarlos en Modelos)</span>` : ''}</label>` : ''}
+  <div class="dgrid">${d.brands.map(b => { const nOld = prodsOf(b.marca).length, qf = b.quitar.filter(p => p.imgs?.length).length; return `<div class="dcard${b.off ? ' off' : ''}"><label class="dinc"><input type="checkbox" data-bon="${e(b.marca)}" ${b.off ? '' : 'checked'}><b>${e(b.marca)}</b><span class="note">${nOld ? `hoy ${nOld} → ${(M === 'add' ? nOld + b.nuevos.length : M === 'brand' ? nOld + b.nuevos.length - (b.quitar.length - qf) : nOld + b.nuevos.length).toLocaleString('es')} modelos` : 'marca nueva'}</span></label>
+    <div class="dnums"><span class="ok">+${plural(b.nuevos.length, 'nuevo', 'nuevos')}</span>${M === 'add' ? `<span class="mute">${plural(b.cambios.length + b.iguales.length, 'existente no se toca', 'existentes no se tocan')}</span>` : `<span>${b.cambios.length} se actualizan</span><span class="mute">${b.iguales.length} sin cambios</span>`}${M === 'brand' && b.quitar.length ? `<span class="badt">−${b.quitar.length - qf} se quitan</span>` : b.quitar.length ? `<span class="mute">${b.quitar.length} del catálogo no vienen ${d.fromFile ? 'en el archivo' : 'en la hoja'} (se mantienen)</span>` : ''}${b.fotos.length ? `<span>${b.fotos.length} fotos por importar</span>` : ''}</div>
+    ${list(b.nuevos, r => '<b>' + e(r.codigo) + '</b> ' + e(r.nombre))}${M !== 'add' && b.cambios.length ? '<p class="lbl">Se actualizan:</p>' + list(b.cambios, r => e(r.codigo)) : ''}${M === 'brand' && b.quitar.length ? `<p class="lbl">Se quitan${qf ? ` (los ${qf} con fotos se conservan)` : ''}:</p>` + list(b.quitar.filter(p => !p.imgs?.length), r => e(r.codigo)) : ''}
+  </div>` }).join('')}</div>
   ${tot('fotos') ? `<label class="chk"><input type="checkbox" id="dFotos" ${d.fotosOn ? 'checked' : ''}>Importar ${tot('fotos').toLocaleString('es')} fotos desde los enlaces de la hoja <span class="note">(${tot('fotos') > 200 ? 'puede tardar varios minutos; deja esta pestaña abierta' : 'se suben solas a Cloudinary'})</span></label>` : ''}
   <div class="row"><button class="btn" data-act="apply" ${nothing ? 'disabled' : ''}>${nothing ? 'Todo está al día' : 'Aplicar cambios'}</button><span class="note" id="aMsg"></span></div>
   <div class="prog" id="aProg" hidden><i></i></div>`;
@@ -937,6 +942,8 @@ async function runSync(fromFile) {
     }
   } catch (err) { errs.push(err.message) }
   S.diff = computeDiff(rows, bad, errs); S.diff.fromFile = !!fromFile; S.diff.ferr = [...new Set(ERRS)]; S.diff.inv = inv; S.diff.nModels = rows.length; S.diff.skuN = skuN; S.diff.skuCol = skuCol;
+  // modo: un archivo suele traer solo modelos nuevos → «agregar y actualizar»; la hoja vinculada completa → «reemplazar la marca» solo si no parece incompleta
+  { const d = S.diff; const shrink = d.brands.some(b => { const n = prodsOf(b.marca).length; return n >= 10 && b.rows.length < n * .5 }); d.mode = !fromFile && d.inv && !shrink ? 'brand' : 'merge' }
   if (S.tab !== 'hoja') { S.tab = 'hoja'; refresh() } else $('#diff').innerHTML = diffHTML(S.diff);
 }
 // ---------- volver a cargar desde cero ----------
@@ -1015,13 +1022,15 @@ async function bkInfoHTML() {
 // Revisiones antes de aplicar: qué podría salir mal
 function riskList(d) {
   const out = [], skuAt = new Map();
+  const mode = d.mode || 'merge';
   for (const b of d.brands) {
+    if (b.off) continue;
     const old = new Map(prodsOf(b.marca).map(p => [String(p.codigo), p]));
-    if (old.size >= 10 && b.rows.length < old.size * .5) out.push({ hard: true, t: `La hoja trae solo <b>${b.rows.length}</b> de los <b>${old.size}</b> modelos de ${e(b.marca)}. ¿Falta una parte de la hoja o un filtro está activo?` });
+    if (mode === 'brand' && old.size >= 10 && b.rows.length < old.size * .5) out.push({ hard: true, t: `La hoja trae solo <b>${b.rows.length}</b> de los <b>${old.size}</b> modelos de ${e(b.marca)}. ¿Falta una parte de la hoja o un filtro está activo?` });
     for (const r of b.rows) {
       const o = old.get(String(r.codigo));
       for (const k of Object.keys(r.skus || {})) { const key = k.toUpperCase(), prev = skuAt.get(key); if (prev && prev !== b.marca + ' ' + r.codigo) out.push({ t: `El SKU <b>${e(k)}</b> está en dos modelos: ${e(prev)} y ${e(b.marca + ' ' + r.codigo)}.` }); else skuAt.set(key, b.marca + ' ' + r.codigo) }
-      if (!o) continue;
+      if (!o || mode === 'add') continue;
       if (o.nombre && r.nombre && A.norm(o.nombre) !== A.norm(r.nombre) && !A.norm(r.nombre).includes(A.norm(o.nombre)) && !A.norm(o.nombre).includes(A.norm(r.nombre))) out.push({ t: `${e(b.marca)} ${e(r.codigo)}: el nombre cambia de «${e(o.nombre)}» a «${e(r.nombre)}».` });
       const lostC = (o.colores || []).map(c => c.n).filter(n => !(r.colores || []).some(c => A.norm(c.n) === A.norm(n)));
       if (lostC.length && (r.colores || []).length) out.push({ t: `${e(b.marca)} ${e(r.codigo)}: se quitan ${lostC.length === 1 ? 'el color' : 'los colores'} ${lostC.slice(0, 4).map(e).join(', ')}.` });
@@ -1029,29 +1038,33 @@ function riskList(d) {
       if (lostT.length && A.sizes(r).length) out.push({ t: `${e(b.marca)} ${e(r.codigo)}: se ${lostT.length === 1 ? 'quita la talla' : 'quitan las tallas'} ${lostT.slice(0, 5).map(e).join(', ')}.` });
     }
   }
-  const qn = d.brands.reduce((a, b) => a + b.quitar.filter(p => !p.imgs?.length).length, 0), tot = d.brands.reduce((a, b) => a + prodsOf(b.marca).length, 0);
+  const qn = mode === 'brand' ? d.brands.filter(b => !b.off).reduce((a, b) => a + b.quitar.filter(p => !p.imgs?.length).length, 0) : 0, tot = d.brands.filter(b => !b.off).reduce((a, b) => a + prodsOf(b.marca).length, 0);
   d.needSure = out.some(x => x.hard) || (qn >= 20 || (tot && qn / tot > .1));
   d.qn = qn; return out;
 }
 async function applyDiff() {
-  const d = S.diff; if (!d) return; d.prune = !!$('#dPrune')?.checked; d.fotosOn = !!$('#dFotos')?.checked;
+  const d = S.diff; if (!d) return; d.prune = d.mode === 'brand'; d.fotosOn = !!$('#dFotos')?.checked;
+  if (!d.brands.some(b => !b.off)) { $('#aMsg').innerHTML = '<span class="bad">Marca al menos una marca para aplicar.</span>'; return }
   const msg = $('#aMsg'), prog = $('#aProg'); const errs = [];
   if (d.needSure && (d.prune || d.risks?.some(x => x.hard)) && !$('#dSure')?.checked) { msg.innerHTML = '<span class="bad">Marca la casilla «Revisé los avisos» para continuar.</span>'; $('#dSure')?.focus(); return }
   const btn = root.querySelector('[data-act=apply]'); btn.disabled = true;
   msg.textContent = 'Guardando respaldo…';
-  try { await backupBrands(d.brands.map(b => b.marca), 'sync') } catch (err) { btn.disabled = false; msg.innerHTML = `<span class="bad">No se pudo guardar el respaldo, así que no cambié nada: ${e(A.errMsg(err))}</span>`; return }
+  try { await backupBrands(d.brands.filter(b => !b.off).map(b => b.marca), 'sync') } catch (err) { btn.disabled = false; msg.innerHTML = `<span class="bad">No se pudo guardar el respaldo, así que no cambié nada: ${e(A.errMsg(err))}</span>`; return }
   for (const b of d.brands) {
+    if (b.off) continue;
     msg.textContent = `Guardando ${b.marca}…`;
     try {
       await mutate(b.marca, old => {
         const om = new Map(old.map(p => [String(p.codigo), p]));
+        // «Solo agregar nuevos»: los modelos que ya existen no se tocan
+        if (d.mode === 'add') return [...old, ...b.rows.filter(r => !om.has(String(r.codigo))).map(r => mergeRow(undefined, r))];
         const inSheet = new Set(b.rows.map(r => String(r.codigo)));
         const keep = old.filter(p => !inSheet.has(String(p.codigo)) && (!d.prune || p.imgs?.length));
         return [...keep, ...b.rows.map(r => { const o = om.get(String(r.codigo)); return mergeRow(o, r) })];
       });
     } catch (err) { errs.push(`${b.marca}: ${A.errMsg(err)}`) }
   }
-  const fotos = d.fotosOn ? d.brands.flatMap(b => b.fotos.map(([c, u, col]) => [b.marca, c, u, col])) : [];
+  const fotos = d.fotosOn ? d.brands.filter(b => !b.off).flatMap(b => { const nw = new Set(b.nuevos.map(r => String(r.codigo))); return b.fotos.filter(([c]) => d.mode !== 'add' || nw.has(String(c))).map(([c, u, col]) => [b.marca, c, u, col]) }) : [];
   if (fotos.length) {
     if (!A.CLD_OK && !window.__FAKE_CLD) errs.push('Hay fotos por importar pero falta configurar Cloudinary.');
     else {
@@ -1343,6 +1356,12 @@ function bind() {
     try { await patch(b, c, x => { const im = [...(x.imgs || [])]; if (!im[i]) return x; im[i] = { ...im[i] }; if (v) im[i].c = v; else delete im[i].c; return { ...x, imgs: im } }); setSave('ok'); toast(v ? `Foto ${i + 1} vinculada a «${v}»` : `La foto ${i + 1} ya no tiene color`); drawDrawer() }
     catch (err) { setSave('err'); toast(A.errMsg(err), true) }
   });
+  // Modo de sincronización y marcas incluidas
+  root.addEventListener('change', ev => {
+    const t = ev.target, d = S.diff; if (!d || !(t.name === 'smode' || t.dataset?.bon !== undefined)) return;
+    if (t.name === 'smode') d.mode = t.value; else { const b = d.brands.find(x => x.marca === t.dataset.bon); if (b) b.off = !t.checked }
+    d.fotosOn = !!$('#dFotos')?.checked; const x = $('#diff'); if (x) x.innerHTML = diffHTML(d);
+  });
   root.addEventListener('change', async ev => { const t = ev.target, k = t.dataset?.web; if (!k) return;
     const cur = A.tcfg(), v = t.type === 'checkbox' ? t.checked : t.value.trim() || A.TDEF[k];
     setSave('saving'); try { await A.setWeb({ temporada: { ...cur, [k]: v } }); setSave('ok'); refresh(); if (k === 'activa') toast(v ? `${cur.nombre} activado: ya se ve la pestaña en el catálogo` : `${cur.nombre} apagado`) } catch (err) { setSave('err'); toast(/permission/i.test(String(err?.code || err?.message)) ? 'Sin permiso: actualiza las reglas de Firestore (archivo firestore.rules) y vuelve a intentarlo' : A.errMsg(err), true); t.checked = !!cur[k] } });
@@ -1425,6 +1444,7 @@ const CSS = `#panel{position:fixed;inset:0;z-index:50;background:var(--bg);displ
 #panel .okbox{background:color-mix(in srgb,var(--ok,#2e7d4f) 12%,var(--card));border:1px solid color-mix(in srgb,var(--ok,#2e7d4f) 35%,transparent);border-radius:12px;padding:12px 14px;font-size:14px;margin:10px 0}
 #panel .ochip.dchip.on{background:#8a6d3b;color:#fff;border-color:#8a6d3b}
 #panel .tpick .tpk{position:relative;border:2px solid transparent;border-radius:12px;padding:0;overflow:hidden;background:none;cursor:pointer;width:96px;height:120px}#panel .tpick .tpk img{width:100%;height:100%;object-fit:cover;display:block}#panel .tpick .tpk .tck{position:absolute;right:6px;top:6px;width:24px;height:24px;border-radius:50%;background:rgba(255,255,255,.9);border:1.5px solid #bbb;display:grid;place-items:center;font-style:normal;font-size:13px;color:transparent}#panel .tpick .tpk[aria-pressed=true]{border-color:var(--wine)}#panel .tpick .tpk[aria-pressed=true] .tck{background:var(--wine);border-color:var(--wine);color:#fff}#panel .tpick .tpk:disabled{opacity:.5;cursor:default}#panel .tpick .tpk em{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.6);color:#fff;font-size:11px;font-style:normal;padding:3px}#panel .tpick .tpk small{position:absolute;left:4px;bottom:4px;background:rgba(255,255,255,.9);border-radius:999px;font-size:10.5px;padding:1px 7px}#panel .tpacts{gap:12px;margin-top:10px;flex-wrap:wrap;align-items:center}
+#panel .modebox{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:12px 0;background:#fff;display:flex;flex-direction:column;gap:8px}#panel .mopt{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer}#panel .mopt.on{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}#panel .mopt input{margin-top:3px;width:18px;height:18px;flex:none}#panel .mopt b{display:block;font-weight:600}#panel .mopt em{display:block;font-style:normal;color:var(--mute);font-size:13.5px;margin-top:2px}#panel .dinc{display:flex;align-items:center;gap:10px;flex-wrap:wrap;cursor:pointer}#panel .dinc input{width:18px;height:18px}#panel .dcard.off{opacity:.5}
 #panel .bkbox{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:#f6fbf7;margin:12px 0}#panel .bkbox p{margin:2px 0 0}#panel .riskbox{border:1px solid #f0c9a0;background:#fff8ef;border-radius:14px;padding:12px 16px;margin:12px 0}#panel .riskbox ul{margin:8px 0;padding-left:18px;font-size:14px}#panel .riskbox li{margin:3px 0}#panel .riskbox .chk{margin-top:10px;font-weight:500}#panel .armed{background:#b3261e!important;color:#fff!important;border-color:#b3261e!important}
 #panel .phsel{position:absolute;left:4px;right:4px;bottom:36px;display:flex;align-items:center;background:rgba(255,255,255,.93);border-radius:999px;height:24px;box-shadow:0 1px 4px rgba(0,0,0,.2);cursor:pointer}#panel .phsel .dot{width:12px;height:12px;border-radius:50%;margin-left:6px;flex:none;border:1px solid rgba(0,0,0,.25)}#panel .phsel:not(.on) .dot{border-style:dashed}#panel .phsel select{appearance:none;-webkit-appearance:none;border:0;background:none;font-family:inherit;font-size:11px;font-weight:500;color:#2b151b;width:100%;min-width:0;padding:0 6px 0 5px;height:24px;cursor:pointer;text-overflow:ellipsis}#panel .phsel:not(.on) select{color:#7a6f72}#panel .phsel.on{background:#fff;box-shadow:0 0 0 1.5px var(--wine),0 1px 4px rgba(0,0,0,.2)}@media(pointer:coarse){#panel .phsel{height:28px;bottom:42px}#panel .phsel select{height:28px;font-size:12px}}
 #panel .phc{position:absolute;left:6px;bottom:34px;background:rgba(0,0,0,.6);color:#fff;font-size:11px;padding:2px 8px;border-radius:999px}
