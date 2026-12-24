@@ -880,6 +880,51 @@ body.kiosk .pside{box-shadow:0 18px 44px -14px rgba(0,0,0,.6)}
 .it .qok{display:block;color:#2f7a4f;font-size:11.5px}
 .teamb{display:inline-flex;align-items:center;gap:6px;border:1px solid #cfe5d7;background:#eef8f1;color:#1f6b43;border-radius:999px;min-height:40px;padding:0 14px;font:600 13px Jost,sans-serif;cursor:pointer;white-space:nowrap}
 .teamin{border:0;background:none;color:var(--mute);font:500 12.5px Jost,sans-serif;text-decoration:underline;cursor:pointer;margin-left:auto;padding:8px 0}
+/* ficha: talla primero, semáforo y matriz del equipo */
+.pdx .lcnt{font-weight:400;color:var(--mute);font-size:13px}
+.pdx .opt.soft{opacity:.55;border-style:dashed}
+.pdx .opt.soft[aria-pressed=true]{opacity:1}
+.pdx .opt.cpill small.qn,.pdx .opt.cpill .nosz{margin-left:2px;font-size:11px;font-weight:600}
+.pdx .opt.cpill .nosz{color:var(--mute);font-weight:500}
+.pdx .qn{display:inline-flex;align-items:center;gap:4px}
+.pdx .qd{width:8px;height:8px;border-radius:50%;background:currentColor;display:inline-block;flex:none}
+.pdx .qdiag{margin:0;font-size:12.5px;color:#6b5a1e;background:#fdf6e3;border:1px solid #f1e2b3;border-radius:10px;padding:8px 12px;line-height:1.4}
+.pdx .qmx{border:1px solid #cfe5d7;background:#f4faf6;border-radius:12px;padding:8px 12px}
+.pdx .qmx summary{cursor:pointer;font-size:13.5px;font-weight:600;color:#1f6b43;min-height:32px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pdx .qmx summary span{font-weight:400;color:var(--mute);font-size:12px}
+.pdx .qmxw{overflow-x:auto;margin-top:6px}
+.pdx .qmx table{border-collapse:separate;border-spacing:4px;font-size:13px}
+.pdx .qmx th{font-weight:500;color:var(--mute);text-align:center;white-space:nowrap;padding:0 2px}
+.pdx .qmx tbody th{text-align:left;color:var(--ink);padding-right:8px}
+.pdx .qmx tbody th i{display:inline-block;width:12px;height:12px;border-radius:50%;border:1px solid rgba(0,0,0,.15);margin-right:6px;vertical-align:-1px}
+.pdx .qc{min-width:44px;height:36px;border-radius:8px;border:1px solid transparent;font:600 13px Jost,sans-serif;cursor:pointer;background:#fff}
+.pdx .qc.q-hi{background:#dff1e6;color:#1f6b43}.pdx .qc.q-mid{background:#fdf0cf;color:#7a5400}.pdx .qc.q-lo{background:#fde0dc;color:#a4261b}.pdx .qc.q-out{background:#eeeae8;color:#9b9395}.pdx .qc.q-na{background:transparent;color:#c4bcbc;cursor:default}
+.pdx .qc[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.pdx .qleg{margin:6px 0 0;font-size:11.5px;color:var(--mute);display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.pdx .qleg i{width:10px;height:10px;border-radius:3px;display:inline-block;margin-left:6px}.pdx .qleg i:first-child{margin-left:0}
+.pdx .qleg i.q-hi{background:#9fd4b3}.pdx .qleg i.q-mid{background:#f2cf74}.pdx .qleg i.q-lo{background:#ef9c92}.pdx .qleg i.q-out{background:#d7d0ce}
+/* ficha a pantalla completa en tablet y pantallas medianas */
+#dlg[open]:has(.pfs){max-width:100vw!important;width:100vw;height:100dvh;max-height:100dvh;margin:0;border-radius:0}
+#dlg .pdx.pfl{grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:100dvh}
+#dlg .pdx.pfl .media{height:100dvh}
+#dlg .pdx.pfl .main{height:100dvh;aspect-ratio:auto}
+#dlg .pdx.pfl .info{padding:16px 26px 30px;gap:13px}
+.pdx.pfl .phd{min-height:36px}
+.pdx.pfl .pmn{display:none}
+.pdx.pfl .ptl{font-size:clamp(24px,2.5vw,32px)}
+.pdx.pfl .pref{margin-top:-6px}
+.pdx.pfl .psides{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pdx.pfl .pside{position:static!important;transform:none!important;width:auto!important;display:grid!important;grid-template-columns:40px 1fr;grid-template-rows:auto auto;column-gap:10px;align-items:center;text-align:left;padding:6px 12px 6px 6px!important;border-radius:12px!important;box-shadow:none;border:1px solid var(--line);background:#fff;min-height:58px}
+.pdx.pfl .pside.n{grid-template-columns:1fr 40px;text-align:right;padding:6px 6px 6px 12px!important}
+.pdx.pfl .pside img,.pdx.pfl .pside .ph0{grid-row:1/3;width:40px!important;height:50px!important;border-radius:7px!important}
+.pdx.pfl .pside.n img,.pdx.pfl .pside.n .ph0{grid-column:2}
+.pdx.pfl .pside small{font-size:10px;letter-spacing:.12em}.pdx.pfl .pside.n small{justify-content:flex-end}
+.pdx.pfl .pside b{font-size:13px;-webkit-line-clamp:1}.pdx.pfl .pside em{display:none}
+.pdx.pfl .pside.none{display:block!important;visibility:hidden;border:0}
+.pdx.pfl .pside:hover{transform:none!important;border-color:#cfc6c2}
+.pdx.pfl .ppanel{min-height:0}
+#dlg .pdx.pfs:not(.pfl) .main{height:46dvh;aspect-ratio:auto}
+#dlg .pdx.pfs:not(.pfl) .info{padding:20px 30px calc(96px + env(safe-area-inset-bottom))}
 /* app instalada */
 @media(display-mode:standalone){.promo{display:none}}
 </style>

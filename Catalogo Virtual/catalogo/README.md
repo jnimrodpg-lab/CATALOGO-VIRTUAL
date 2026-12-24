@@ -460,3 +460,11 @@ Desde esta versión, además de los 5 archivos de siempre, súbelos también: `m
 | `data.json` | Datos iniciales de Jacky Form (120 modelos, sin fotos) |
 | `firestore.rules` | Reglas de seguridad para pegar en Firebase |
 | `_headers` | Hace que los cambios de configuración se vean al momento |
+
+
+## Ficha: talla primero, stock del equipo y pantalla completa
+
+- **Talla primero:** al abrir una prenda no hay color elegido (salvo que tenga uno solo). Tocas la talla y los colores muestran cuáles hay en esa talla; los que no hay salen tenues con «sin 34». También funciona al revés: si eliges primero el color, las tallas que no hay en ese color salen tenues. Si tocas una opción tenue, cambia a esa y se quita la que no combina.
+- **Equipo (con sesión):** cada talla y cada color muestra su semáforo (● verde 6+, ámbar 2–5, rojo 1, gris agotado) con la cantidad. Debajo del botón Agregar aparece la tabla **Stock por talla y color**; al tocar una casilla se eligen ese color y esa talla. Los clientes no ven nada de esto.
+- **Si no ves cantidades** (con sesión), la ficha te dice el motivo: faltan las reglas de Firestore, el modelo no tiene SKU vinculados, aún no se sincronizó el stock, o los SKU no coinciden con Bsale.
+- **Tablet y pantallas de hasta 1400 px:** la ficha ocupa toda la pantalla. En horizontal la foto va a la izquierda y la talla y el color a la derecha, arriba, sin hacer scroll; anterior y siguiente van arriba de la ficha. La descripción, los detalles y el ajuste pasan debajo del botón Agregar.
