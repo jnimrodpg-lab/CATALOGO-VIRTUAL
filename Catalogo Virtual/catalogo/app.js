@@ -70,10 +70,14 @@ let STK = null; // { SKU: 0|1 } ; null = aún sin datos de Bsale
 // Cantidades para el equipo (documento privado stockq/pg, con tope: TOPE = «TOPE+»). null = sin acceso o sin datos
 let STQ = null, TOPE = 6, STQ_AT = 0, TEAM = false, stqUnsub = null;
 const skN = v => String(v || '').trim().toUpperCase();
-const skuL = p => Object.entries(p.skus || {}).map(([k, [c, t]]) => ({ k: skN(k), c: norm(c || ''), t: String(t || '').toUpperCase() }));
+// colores de la hoja y de los SKU pueden venir escritos distinto («Vino Osc.», «VINO OSCURO», «Vino-Oscuro»)
+const cK = v => norm(String(v || '')).replace(/[^a-z0-9]/g, '');
+const cEq = (a, b) => { const x = cK(a), y = cK(b); if (!x || !y) return false; return x === y || (Math.min(x.length, y.length) >= 3 && (x.startsWith(y) || y.startsWith(x))) };
+const skuLC = new WeakMap();
+const skuL = p => { let l = skuLC.get(p); if (!l || l.src !== p.skus) { l = Object.entries(p.skus || {}).map(([k, [c, t]]) => ({ k: skN(k), c: String(c || ''), t: String(t || '').toUpperCase() })); l.src = p.skus; skuLC.set(p, l) } return l };
 // true = disponible, false = no disponible, null = sin datos
 // SKU de una combinación color + talla (el de Bsale), si la hoja lo trae
-function skuOf(p, c, t) { if (!p?.skus || !c) return ''; const nc = norm(c), nt = String(t || '').toUpperCase(); for (const [k, v] of Object.entries(p.skus)) if (norm(v[0]) === nc && (!t || String(v[1]).toUpperCase() === nt)) return k; return '' }
+function skuOf(p, c, t) { if (!p?.skus || !c) return ''; const nt = String(t || '').toUpperCase(); let hit = ''; for (const [k, v] of Object.entries(p.skus)) if (cEq(v[0], c) && (!t || String(v[1]).toUpperCase() === nt)) { if (cK(v[0]) === cK(c)) return k; hit ||= k } return hit }
 // ---------- cantidades (solo equipo) ----------
 function qtyOf(p, c, t) { if (!TEAM || !STQ) return undefined; const k = skuOf(p, c, t); if (!k) return undefined; const v = STQ[skN(k)]; return v === undefined ? undefined : +v }
 const plural2 = (n, a, b) => `${n} ${n === 1 ? a : b}`;
@@ -82,7 +86,7 @@ const qLbl = n => n >= TOPE ? `${TOPE}+` : n <= 0 ? 'agotado' : `${n} unid.`;
 const qCls = n => n >= TOPE ? 'q-hi' : n <= 0 ? 'q-out' : n === 1 ? 'q-lo' : 'q-mid';
 function qtyTotal(p) { if (!TEAM || !STQ || !p?.skus) return undefined; let t = 0, any = false; for (const k of Object.keys(p.skus)) { const v = STQ[skN(k)]; if (v !== undefined) { any = true; t += +v } } return any ? t : undefined }
 // suma de cantidades (equipo) para un color y/o talla; undefined = sin datos
-function qtySum(p, c, t) { if (!TEAM || !STQ || !p?.skus) return undefined; const nc = c ? norm(c) : '', nt = t ? String(t).toUpperCase() : ''; let n = 0, any = false; for (const [k, v] of Object.entries(p.skus)) { if (nc && norm(v[0] || '') !== nc) continue; if (nt && String(v[1] || '').toUpperCase() !== nt) continue; const q = STQ[skN(k)]; if (q !== undefined) { any = true; n += +q } } return any ? n : undefined }
+function qtySum(p, c, t) { if (!TEAM || !STQ || !p?.skus) return undefined; const nt = t ? String(t).toUpperCase() : ''; let n = 0, any = false; for (const x of skuL(p)) { if (c && !cEq(x.c, c)) continue; if (nt && x.t !== nt) continue; const q = STQ[x.k]; if (q !== undefined) { any = true; n += +q } } return any ? n : undefined }
 // por qué no se ven cantidades (solo a quien inició sesión)
 function qDiag(p) {
   if (!user && !isAdmin) return '';
@@ -90,6 +94,7 @@ function qDiag(p) {
   if (!p.skus || !Object.keys(p.skus).length) return 'Este modelo no tiene SKU vinculados. Vincúlalos en Panel → el modelo → «Disponibilidad y SKU», o sincroniza tu hoja con la columna SKU.';
   if (!STQ || !Object.keys(STQ).length) return 'Aún no hay cantidades guardadas. Ve a Panel → Inicio → Stock y presiona «Sincronizar todo el stock ahora».';
   if (qtySum(p) === undefined) return 'Los SKU de este modelo no aparecen en Bsale. Revisa que coincidan con los de Bsale.';
+  if ((p.colores || []).length > 1 && (p.colores || []).every(c => qtySum(p, c.n) === undefined)) return 'Los SKU de este modelo no indican el color (o usan otro nombre de color). Revísalos en Panel → el modelo → «Disponibilidad y SKU».';
   return '';
 }
 const mqFull = matchMedia('(pointer:coarse), (max-width:1400px)'), mqLand = matchMedia('(orientation:landscape)');
@@ -99,10 +104,11 @@ let mxOpen = (() => { try { return localStorage.getItem('cat-mx') !== '0' } catc
 function setTeam(on) { TEAM = !!on; document.body.classList.toggle('team', TEAM); const b = $('#teamb'); if (b) { b.hidden = !TEAM || isAdmin; } const f = $('#teamIn'); if (f) f.hidden = !!user }
 function stockOf(p, c, t) {
   if (!STK) return null; let l = skuL(p); if (!l.length) return null;
-  if (c) l = l.filter(x => !x.c || x.c === norm(c)); if (t) l = l.filter(x => !x.t || x.t === String(t).toUpperCase());
+  if (c) l = l.filter(x => !x.c || cEq(x.c, c)); if (t) l = l.filter(x => !x.t || x.t === String(t).toUpperCase());
   const known = l.filter(x => STK[x.k] !== undefined); if (!l.length || !known.length) return null;
   return known.some(x => STK[x.k] > 0) || known.length < l.length;
 }
+const cShort = n => { const w = String(n).trim().split(/\s+/); return w.length > 1 && n.length > 10 ? [...w.slice(0, -1), w.at(-1).slice(0, 3) + '.'].join(' ') : n };
 const outC = (p, c) => p.agotado || (p.agotadoColores || []).some(x => norm(x) === norm(c)) || stockOf(p, c) === false;
 const outS = (p, s, c) => p.agotado || (p.agotadoTallas || []).some(x => String(x).toUpperCase() === String(s).toUpperCase()) || stockOf(p, c, s) === false;
 const noDisp = p => p.agotado || stockOf(p) === false;
@@ -164,7 +170,13 @@ function setProducts(list) {
   regen(); drawCart(); if (cur) reopen(); ADM?.refresh();
 }
 // Filtro de público (barra superior): todo lo demás trabaja sobre V (modelos) y GV (tarjetas)
+// varias novedades seguidas (stock, cantidades, ajustes) → un solo redibujo
+let soonT = 0;
+function soon() { if (soonT) return; soonT = requestAnimationFrame(() => { soonT = 0; if (!P.length) return; render(true); if ($('#dlg').open && cur) drawP(); drawCart(); ADM?.refresh() }) }
+const cartOn = () => WEB.carrito !== false;
+function applyCart() { const on = cartOn(); document.body.classList.toggle('nocart', !on); if (!on && document.body.classList.contains('cartdock')) { document.body.classList.remove('cartdock'); $('#cart')?.close?.() } }
 function regen() {
+  applyCart();
   const have = GENS.filter(g => P.some(p => p._gen === g[0]));
   if (st.gen && !have.some(g => g[0] === st.gen)) st.gen = '';
   const nOf = P.filter(p => p.oferta).length; if (!nOf) st.of = false;
@@ -386,7 +398,7 @@ function drawP() {
   const fs = mqFull.matches, inl = fs && mqLand.matches;
   const navH = navL.length > 1 && ni >= 0 ? `<nav class="psides" aria-label="Otros modelos">${side(-1, 'Anterior')}${side(1, 'Siguiente')}</nav>` : '';
   $('#pd').className = 'pd pdx' + (fs ? ' pfs' : '') + (inl ? ' pfl' : '');
-  $('#pd').innerHTML = `${fs ? '' : navH}<div class="media">
+  $('#pd').innerHTML = `${fs ? '' : navH}<div class="media">${fs && !inl ? navH : ''}
   <div class="main${pageV ? ' page' : ''}" ${mainSrc && !pageV ? 'data-zoom' : ''} style="${safeHex(im?.bg) && !pageV ? `background:${im.bg}` : ''}">${mainSrc ? `<img src="${esc(!pageV && im?.t && im.f && im.f !== im.t ? imgUrl(im.t) : mainSrc)}" ${!pageV && im?.t && im.f && im.f !== im.t ? `data-full="${esc(mainSrc)}"` : ''} alt="${esc(g.title)}" decoding="async">` : '<span class="noimg">Foto pendiente</span>'}</div>
   ${nI > 1 && !pageV ? `<span class="pcnt">${vi + 1} / ${nI}</span>` : pageV ? '<span class="pcnt">Catálogo impreso</span>' : ''}
   <div class="ptools">${hasPg ? `<button class="ptool${pageV ? ' on' : ''}" data-view="${pageV ? 0 : 'page'}" title="Ver la página del catálogo impreso">${SVG('<path d="M4 5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-2z"/><path d="M8 7h6M8 11h6"/>')}<span>${pageV ? 'Fotos' : 'Pág. ' + +p0.pag}</span></button>` : ''}${mainSrc && !pageV ? `<button class="ptool" data-zoomb title="Ampliar la foto">${SVG('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M11 8v6M8 11h6"/>')}<span>Ampliar</span></button>` : ''}</div>
@@ -396,17 +408,17 @@ function drawP() {
  </div>
  <div class="info">
   <div class="phd"><span class="pcr">${crumbs.map(esc).join('<i>•</i>')}</span>${navL.length > 1 && ni >= 0 ? `<span class="pmn"><button data-pn="-1" aria-label="Modelo anterior" ${ni > 0 ? '' : 'disabled'}>${SVG('<path d="m15 6-6 6 6 6"/>')}</button><em>${ni + 1} de ${navL.length}</em><button data-pn="1" aria-label="Modelo siguiente" ${ni < navL.length - 1 ? '' : 'disabled'}>${SVG('<path d="m9 6 6 6-6 6"/>')}</button></span>` : ''}</div>
-  ${fs ? navH : ''}
+  ${inl ? navH : ''}
   ${ref ? `<span class="pref">Ref. ${esc(ref)}</span>` : ''}
-  <h2 class="ptl">${esc(g.title)}</h2>
+  <div class="ptlrow"><h2 class="ptl">${esc(g.title)}</h2>${fs ? `<div class="pbads">${badges}</div>` : ''}</div>
   ${SHOWP && isFinite(g.price) ? `<p class="pprice">${g.items.length > 1 ? 'desde ' : ''}${money(g.price)}</p>` : ''}
-  <div class="pbads">${badges}</div>
+  ${fs ? '' : `<div class="pbads">${badges}</div>`}
   ${g.items.map(p => {
     const S = sel[p._id], sz = sizes(p);
     return `<section class="it2${multi ? ' sub' : ''}">${multi ? `<p class="psub"><b>${esc(p.nombre)}</b>${codeL(p) ? `<span>${esc(codeL(p))}</span>` : ''}</p>` : ''}
    ${p.agotado ? '<p class="outmsg">No disponible por ahora</p>' : p.descontinuado ? '<p class="outmsg dsc">Modelo descontinuado</p>' : ''}
    ${sz.length ? `<div class="pblk"><p class="lbl lblrow"><span>${S.s ? `Talla: <b>${esc(S.s)}</b>` : 'Elige tu talla'}</span><button class="glink" data-guia="${esc(p._id)}">${SVG('<path d="M3 17 17 3l4 4L7 21z"/><path d="m7 13 2 2M10 10l2 2M13 7l2 2"/>')}Guía de tallas</button></p><div class="opts sopts">${sz.map(s => { const q = qtySum(p, S.c, s), all = outS(p, s, ''), oc = !all && S.c && outS(p, s, S.c); return `<button class="opt sbox${all ? ' off' : ''}${oc ? ' soft' : ''}${q !== undefined ? ' hasq' : ''}" data-k="${esc(p._id)}" data-s="${esc(s)}" aria-pressed="${S.s === s}" ${all ? 'disabled title="No disponible"' : oc ? `title="No hay en ${esc(S.c)}: toca para ver qué colores hay"` : dscS(p, s) ? 'title="Talla descontinuada"' : ''}>${esc(s)}${q !== undefined ? `<small class="qn ${qCls(q)}"><i class="qd"></i>${qLbl(q)}</small>` : ''}</button>` }).join('')}</div></div>` : ''}
-   ${p.colores.length ? (() => { const cs = cOrder(p), cOff = c => outC(p, c) || (S.s ? outS(p, S.s, c) : false), nOk = cs.filter(c => !cOff(c.n)).length; return `<div class="pblk"><p class="lbl">${S.c ? `Color: <b>${esc(S.c)}</b>` : S.s ? `Colores en talla <b>${esc(S.s)}</b>` : 'Color'}${S.s ? ` <span class="lcnt">· ${nOk ? plural2(nOk, 'disponible', 'disponibles') : 'ninguno disponible'}</span>` : ''}</p><div class="opts copts">${cs.map(c => { const all = outC(p, c.n), os = !all && S.s && outS(p, S.s, c.n), q = qtySum(p, c.n, S.s); return `<button class="opt cpill${all ? ' off' : ''}${os ? ' soft' : ''}" data-k="${esc(p._id)}" data-c="${esc(c.n)}" aria-pressed="${S.c === c.n}" ${all ? 'disabled title="No disponible"' : os ? `title="No hay en talla ${esc(S.s)}"` : dscC(p, c.n) ? 'title="Color descontinuado"' : ''}><span class="dot" style="background:${safeHex(c.h) || colHex(c.n)}"></span>${esc(c.n)}${os ? `<small class="nosz">sin ${esc(S.s)}</small>` : q !== undefined ? `<small class="qn ${qCls(q)}"><i class="qd"></i>${qLbl(q)}</small>` : ''}${dscC(p, c.n) && !p.descontinuado ? '<small class="dsct">descont.</small>' : ''}</button>` }).join('')}</div>${S.s && !nOk ? `<p class="note small">La talla ${esc(S.s)} no está disponible en ningún color por ahora.</p>` : ''}</div>` })() : ''}
+   ${p.colores.length ? (() => { const cs = cOrder(p), cOff = c => outC(p, c) || (S.s ? outS(p, S.s, c) : false), nOk = cs.filter(c => !cOff(c.n)).length; return `<div class="pblk"><p class="lbl">${S.c ? `Color: <b>${esc(S.c)}</b>` : S.s ? `Colores en talla <b>${esc(S.s)}</b>` : 'Color'}${S.s ? ` <span class="lcnt">· ${nOk ? plural2(nOk, 'disponible', 'disponibles') : 'ninguno disponible'}</span>` : ''}</p><div class="opts copts">${cs.map(c => { const all = outC(p, c.n), os = !all && S.s && outS(p, S.s, c.n), q = qtySum(p, c.n, S.s); return `<button class="opt cpill${all ? ' off' : ''}${os ? ' soft' : ''}" data-k="${esc(p._id)}" data-c="${esc(c.n)}" aria-pressed="${S.c === c.n}" ${all ? 'disabled title="No disponible"' : os ? `title="No hay en talla ${esc(S.s)}"` : dscC(p, c.n) ? 'title="Color descontinuado"' : ''}><span class="dot" style="background:${safeHex(c.h) || colHex(c.n)}"></span>${esc(fs ? cShort(c.n) : c.n)}${os ? `<small class="nosz">sin ${esc(S.s)}</small>` : q !== undefined ? `<small class="qn ${qCls(q)}"><i class="qd"></i>${qLbl(q)}</small>` : ''}${dscC(p, c.n) && !p.descontinuado ? '<small class="dsct">descont.</small>' : ''}</button>` }).join('')}</div>${S.s && !nOk ? `<p class="note small">La talla ${esc(S.s)} no está disponible en ningún color por ahora.</p>` : ''}</div>` })() : ''}
    <div class="pbuy"><div class="qty"><button data-k="${esc(p._id)}" data-q="-1" aria-label="Menos">−</button><span>${S.n}</span><button data-k="${esc(p._id)}" data-q="1" aria-label="Más">+</button></div><button class="btn padd" data-k="${esc(p._id)}" data-add ${p.agotado ? 'disabled' : ''}>${SVG('<path d="M6 7h12l-1 13H7z"/><path d="M9 7a3 3 0 0 1 6 0"/>')}Agregar ${multi ? esc(String(p.nombre).split(' ')[0].toLowerCase()) : 'a mi selección'}</button>${multi ? '' : `<button class="pfav" data-fav="${esc(g.id)}" aria-pressed="${fav}" aria-label="${fav ? 'Quitar de favoritos' : 'Guardar en favoritos'}" title="${fav ? 'Quitar de favoritos' : 'Guardar en favoritos'}">${SVG('<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>')}</button>`}</div>
    ${(() => { const k = skuOf(p, S.c, S.s); return k ? `<p class="psku">SKU <b>${esc(k)}</b><button class="lnkb" data-copysku="${esc(k)}">Copiar</button></p>` : p.skus && Object.keys(p.skus).length && (!S.c || (sz.length && !S.s)) ? '<p class="psku mute">Elige color y talla para ver el SKU</p>' : '' })()}
    ${(() => { if (!TEAM || !STQ || !p.skus || !sz.length || !p.colores.length || qtySum(p) === undefined) { const d = qDiag(p); return d ? `<p class="qdiag">🔒 ${esc(d)}</p>` : '' } const cs = cOrder(p); return `<details class="qmx" ${mxOpen ? 'open' : ''}><summary>🔒 Stock por talla y color <span>${STQ_AT ? 'Bsale ' + agoTxt(STQ_AT) : ''} · solo lo ve el equipo</span></summary><div class="qmxw"><table><thead><tr><th></th>${sz.map(s => `<th>${esc(s)}</th>`).join('')}</tr></thead><tbody>${cs.map(c => `<tr><th><i style="background:${safeHex(c.h) || colHex(c.n)}"></i>${esc(c.n)}</th>${sz.map(s => { const q = qtyOf(p, c.n, s); return `<td><button class="qc ${q === undefined ? 'q-na' : qCls(q)}" data-k="${esc(p._id)}" data-mx="${esc(c.n)}|${esc(s)}" aria-pressed="${S.c === c.n && S.s === s}" aria-label="${esc(c.n)} talla ${esc(s)}: ${q === undefined ? 'sin dato' : qLbl(q)}">${q === undefined ? '–' : q <= 0 ? '0' : q >= TOPE ? TOPE + '+' : q}</button></td>` }).join('')}</tr>`).join('')}</tbody></table></div><p class="qleg"><i class="q-hi"></i>${TOPE}+ <i class="q-mid"></i>2–${TOPE - 1} <i class="q-lo"></i>1 <i class="q-out"></i>agotado · toca una casilla para elegirla</p></details>` })()}
@@ -428,7 +440,9 @@ function drawP() {
   ${rel.length ? `<div class="psim"><p class="lbl">Modelos similares</p><div class="rel">${rel.map(x => `<button data-g="${esc(x.id)}">${x.img ? `<img loading="lazy" src="${esc(imgUrl(x.img.t))}" alt="">` : '<span class="ph0"></span>'}<b>${x.items.map(p => esc(p.nombre)).join(' + ')}</b>${x.marca !== g.marca ? `<em>${esc(x.marca)}</em>` : ''}${SHOWP && isFinite(x.price) ? `<em>${money(x.price)}</em>` : ''}</button>`).join('')}</div></div>` : ''}
  </div>`;
 }
-function similar(g) {
+const simC = new Map(); let simV = null;
+function similar(g) { if (simV !== GV) { simC.clear(); simV = GV } let r = simC.get(g.id); if (!r) { r = similar0(g); simC.set(g.id, r) } return r }
+function similar0(g) {
   const cats = new Set(g.items.map(p => p._cat)), tags = new Set(g.items.flatMap(p => p._tags)), cols = new Set(g.items.flatMap(fams)), szs = new Set(g.items.flatMap(sizes)), lin = g.cat;
   return GV.filter(x => x !== g && !x.out).map(x => {
     const xc = x.items.map(p => p._cat); if (!xc.some(c => cats.has(c))) return null;
@@ -520,16 +534,16 @@ const api = {
   stock() { return { map: STK, at: STOCK_AT } },
   get stockQ() { return { map: STQ, tope: TOPE, at: STQ_AT, team: TEAM } },
   qtyOf: (p, c, t) => qtyOf(p, c, t),
-  setStockQ(v, ok) { STQ = v?.d ? Object.fromEntries(Object.entries(v.d).map(([k, x]) => [skN(k), +x])) : (ok ? {} : null); TOPE = Math.max(1, +v?.tope || 6); STQ_AT = v?.updated || 0; setTeam(!!ok); if (P.length) { render(true); if ($('#dlg').open) drawP(); drawCart() } ADM?.refresh() },
+  setStockQ(v, ok) { STQ = v?.d ? Object.fromEntries(Object.entries(v.d).map(([k, x]) => [skN(k), +x])) : (ok ? {} : null); TOPE = Math.max(1, +v?.tope || 6); STQ_AT = v?.updated || 0; setTeam(!!ok); soon() },
   async saveStockQ(map, tope = TOPE) { const v = { d: map, tope, updated: Date.now() }; if (window.__FAKE_FB) { try { localStorage.setItem('catalogo-preview-stockq', JSON.stringify(v)) } catch (e) { } api.setStockQ(v, true); return } await FS.setDoc(FS.doc(fb.db, 'stockq', 'pg'), v) },
   async setTope(n) { n = Math.max(1, Math.min(99, Math.round(+n) || 6)); if (window.__FAKE_FB) { const v = { d: Object.fromEntries(Object.entries(STQ || {}).map(([k, q]) => [k, Math.min(q, n)])), tope: n, updated: STQ_AT || Date.now() }; return api.saveStockQ(v.d, n) } await FS.setDoc(FS.doc(fb.db, 'stockq', 'pg'), { tope: n }, { merge: true }) },
   async getEquipo() { if (window.__FAKE_FB) return JSON.parse(localStorage.getItem('catalogo-preview-equipo') || '[]'); const d = await FS.getDoc(FS.doc(fb.db, 'ajustes', 'equipo')); return d.exists() ? d.data().correos || [] : [] },
   async setEquipo(list) { const correos = [...new Set(list.map(x => String(x).trim().toLowerCase()).filter(x => /@/.test(x)))]; if (window.__FAKE_FB) { localStorage.setItem('catalogo-preview-equipo', JSON.stringify(correos)); return correos } await FS.setDoc(FS.doc(fb.db, 'ajustes', 'equipo'), { correos, updated: Date.now() }); return correos },
-  setStockState(v) { STK = v?.d ? Object.fromEntries(Object.entries(v.d).map(([k, x]) => [skN(k), +x])) : null; STOCK_AT = v?.updated || 0; applyStock(); if (P.length) render(true) },
+  setStockState(v) { STK = v?.d ? Object.fromEntries(Object.entries(v.d).map(([k, x]) => [skN(k), +x])) : null; STOCK_AT = v?.updated || 0; applyStock(); soon() },
   async saveStock(map) { const v = { d: map, updated: Date.now(), full: Date.now() }; if (window.__FAKE_STOCK) { window.__FAKE_STOCK.set(v); api.setStockState(v); ADM?.refresh(); return } await FS.setDoc(FS.doc(fb.db, 'stock', 'pg'), v) },
   stockOf, noDisp,
-  webErr() { return WEB_ERR },
-  setWebState(v) { WEB = v || {} },
+  webErr() { return WEB_ERR }, web() { return WEB },
+  setWebState(v) { WEB = v || {}; applyCart() },
   async setWeb(v) { if (window.__FAKE_WEBST) { WEB = { ...WEB, ...v }; window.__FAKE_WEBST.set(WEB); regen(); ADM?.refresh(); return } await FS.setDoc(FS.doc(fb.db, 'publico', 'web'), v, { merge: true }) },
   tempWhy, tcfg, TDEF,
   // ---------- respaldos: copia de cada marca antes de sincronizar, para poder deshacer ----------
@@ -545,7 +559,7 @@ const api = {
 };
 async function openAdmin() {
   if (!isAdmin) return;
-  ADMp ??= import('./admin.js?v=47').then(m => { m.init(api); return m }); ADM = await ADMp;
+  ADMp ??= import('./admin.js?v=48').then(m => { m.init(api); return m }); ADM = await ADMp;
   ADM.open();
 }
 
@@ -581,6 +595,7 @@ document.addEventListener('click', e => {
   else if (D.k && D.mx) { const [c, s2] = D.mx.split('|'), S = sel[D.k]; S.c = c; S.s = s2; S.m = ''; const imgs = gImgs(cur); const j = imgs.findIndex(x => x.c && norm(x.c) === norm(c)); if (j >= 0) view = j; drawP() }
   else if (D.k && D.q) { sel[D.k].n = Math.max(1, sel[D.k].n + +D.q); drawP() }
   else if (D.k && D.add !== undefined) {
+    if (!cartOn()) return;
     const S = sel[D.k], p = P.find(x => x._id === D.k);
     if (noDisp(p)) return;
     if (sizes(p).length && !S.s) { S.m = 'Elige una talla para agregarlo.'; drawP(); return }
@@ -625,7 +640,7 @@ try {
   const d = await (await fetch('data.json')).json();
   SP = d.spots || {}; PG = d.pages || []; SEED = d.seed || [];
 } catch (e) { }
-if (window.__FAKE_FB) { await window.__FAKE_FB({ setStockState: v => api.setStockState(v), setWebState: v => { WEB = v || {} }, setBR: v => { BR = v; setProducts(Object.values(BR).flatMap(b => (b.productos || []).map(p => ({ ...p, marca: b.nombre })))) }, setFS: (f, db) => { FS = f; fb.db = db }, setAdmin: () => { isAdmin = true; $('#openAdmin').hidden = false; render(true); if (location.hash === '#admin') openAdmin() } }); try { const v = JSON.parse(localStorage.getItem('catalogo-preview-stockq') || 'null'); api.setStockQ(v || {}, true) } catch (e) { } }
+if (window.__FAKE_FB) { await window.__FAKE_FB({ setStockState: v => api.setStockState(v), setWebState: v => { WEB = v || {}; applyCart() }, setBR: v => { BR = v; setProducts(Object.values(BR).flatMap(b => (b.productos || []).map(p => ({ ...p, marca: b.nombre })))) }, setFS: (f, db) => { FS = f; fb.db = db }, setAdmin: () => { isAdmin = true; $('#openAdmin').hidden = false; render(true); if (location.hash === '#admin') openAdmin() } }); try { const v = JSON.parse(localStorage.getItem('catalogo-preview-stockq') || 'null'); api.setStockQ(v || {}, true) } catch (e) { } }
 else if (CONFIG_OK) {
   $('#login').hidden = false;
   initFirebase().catch(e => { $('#demo').hidden = false; $('#demo').textContent = 'No se pudo conectar con Firebase: ' + (e.message || e) + '. Mostrando la copia de Jacky Form.'; setProducts(SEED) });

@@ -930,6 +930,28 @@ body.kiosk .pside{box-shadow:0 18px 44px -14px rgba(0,0,0,.6)}
 @media(max-width:600px){#dlg .pdx.pfs:not(.pfl) .main{height:50dvh}#dlg .pdx.pfs:not(.pfl) .info{padding:14px 16px calc(24px + env(safe-area-inset-bottom))!important}.pdx.pfs .pside small{font-size:9px}}
 #dlg .pdx.pfs{grid-template-columns:1fr}
 #dlg .pdx.pfs.pfl{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+/* ficha vertical (tablet/celular): anterior y siguiente sobre el borde de la foto */
+#dlg .pdx.pfs:not(.pfl) .media{position:relative;overflow:visible;z-index:3;align-self:auto}
+#dlg .pdx.pfs:not(.pfl) .main{overflow:hidden}
+.pdx.pfs:not(.pfl) .media .psides{position:absolute;left:14px;right:14px;bottom:-30px;display:flex;justify-content:space-between;gap:10px;pointer-events:none;z-index:5}
+.pdx.pfs:not(.pfl) .media .pside{pointer-events:auto;position:static!important;transform:none!important;width:auto!important;min-width:140px;max-width:32%;display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:10px 16px!important;border-radius:16px!important;border:0;background:rgba(255,255,255,.97);box-shadow:0 12px 30px -14px rgba(0,0,0,.45);min-height:60px;text-align:center}
+.pdx.pfs:not(.pfl) .media .pside img,.pdx.pfs:not(.pfl) .media .pside .ph0,.pdx.pfs:not(.pfl) .media .pside em{display:none!important}
+.pdx.pfs:not(.pfl) .media .pside b{font-size:13.5px;-webkit-line-clamp:1;max-width:100%}
+.pdx.pfs:not(.pfl) .media .pside small{font-size:10.5px;letter-spacing:.14em;justify-content:center!important}
+.pdx.pfs:not(.pfl) .media .pside.none{display:block!important;visibility:hidden;min-width:0;width:0!important;padding:0!important}
+#dlg .pdx.pfs:not(.pfl) .thumbs{bottom:-30px;padding:6px;gap:6px}#dlg .pdx.pfs:not(.pfl) .thumbs button{width:46px;height:58px}
+#dlg .pdx.pfs:not(.pfl) .info{padding-top:46px!important;position:relative;z-index:1}
+.pdx.pfs:not(.pfl) .phd{padding-right:0}
+.pdx.pfs:not(.pfl) .pref{align-self:flex-end;margin-top:-49px;line-height:36px;min-height:36px}
+.pdx .ptlrow{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}
+.pdx .ptlrow .pbads{margin:0}
+@media(max-width:600px){.pdx.pfs:not(.pfl) .media .pside{min-width:0;max-width:40%;padding:8px 12px!important}.pdx.pfs:not(.pfl) .pref{margin-top:0;align-self:flex-start}}
+/* carrito apagado desde el panel */
+body.nocart #openCart,body.nocart #cart,body.nocart .pdx .pbuy .qty,body.nocart .pdx .padd,body.nocart #cdock{display:none!important}
+body.nocart{padding-right:0!important}
+body.nocart .pdx .pbuy .pfav:not(.wide){width:auto;padding:0 18px;display:inline-flex;align-items:center;gap:8px;min-height:50px;font:500 14px Jost,sans-serif}
+body.nocart .pdx .pbuy .pfav:not(.wide)::after{content:"Guardar en favoritos"}
+body.nocart .pdx .pbuy .pfav[aria-pressed=true]:not(.wide)::after{content:"En favoritos"}
 /* app instalada */
 @media(display-mode:standalone){.promo{display:none}}
 </style>

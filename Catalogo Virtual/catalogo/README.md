@@ -468,3 +468,11 @@ Desde esta versión, además de los 5 archivos de siempre, súbelos también: `m
 - **Equipo (con sesión):** cada talla y cada color muestra su semáforo (● verde 6+, ámbar 2–5, rojo 1, gris agotado) con la cantidad. Debajo del botón Agregar aparece la tabla **Stock por talla y color**; al tocar una casilla se eligen ese color y esa talla. Los clientes no ven nada de esto.
 - **Si no ves cantidades** (con sesión), la ficha te dice el motivo: faltan las reglas de Firestore, el modelo no tiene SKU vinculados, aún no se sincronizó el stock, o los SKU no coinciden con Bsale.
 - **Tablet, celular y pantallas de hasta 1400 px:** la ficha ocupa toda la pantalla (también si la tablet tiene teclado o mouse Bluetooth). En vertical la foto usa menos de la mitad y anterior/siguiente van dentro de la ficha, sin tapar los colores. En horizontal la foto va a la izquierda y la talla y el color a la derecha, arriba, sin hacer scroll; anterior y siguiente van arriba de la ficha. La descripción, los detalles y el ajuste pasan debajo del botón Agregar.
+
+## Carrito encendido / apagado
+
+En **Panel → Inicio → Estado de la web** está el interruptor **Carrito «Mi selección»**. Si lo apagas, el catálogo deja de mostrar el botón «Agregar», el contador y el panel Mi selección. Los clientes siguen viendo prendas, tallas, colores y favoritos. Lo que ya estaba guardado en el carrito no se borra y vuelve a aparecer cuando lo enciendas. El ajuste se guarda en `publico/web` (campo `carrito`), así que vale para todos los dispositivos.
+
+## Cantidad por color
+
+Los colores de los SKU ahora se reconocen aunque estén escritos distinto que en la ficha (mayúsculas, guiones o abreviados como «Vino Osc.»). Sin talla elegida, cada color muestra el total de todas sus tallas; con talla elegida, muestra lo que hay de ese color en esa talla. Si los SKU no indican el color, la ficha lo avisa al equipo.
