@@ -34,6 +34,11 @@ service cloud.firestore {
       allow write: if esAdmin();
     }
 
+    // Respaldos automáticos antes de cada sincronización (para «Deshacer»): solo administradores.
+    match /respaldos/{doc} {
+      allow read, write: if esAdmin();
+    }
+
     // Todo lo demás queda cerrado.
     match /{document=**} {
       allow read, write: if false;

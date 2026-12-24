@@ -491,6 +491,11 @@ const api = {
   setWebState(v) { WEB = v || {} },
   async setWeb(v) { if (window.__FAKE_WEBST) { WEB = { ...WEB, ...v }; window.__FAKE_WEBST.set(WEB); regen(); ADM?.refresh(); return } await FS.setDoc(FS.doc(fb.db, 'publico', 'web'), v, { merge: true }) },
   tempWhy, tcfg, TDEF,
+  // ---------- respaldos: copia de cada marca antes de sincronizar, para poder deshacer ----------
+  async bkPut(id, v) { if (window.__FAKE_FB) { const all = JSON.parse(localStorage.getItem('catalogo-preview-respaldos') || '{}'); all[id] = JSON.parse(JSON.stringify(v)); try { localStorage.setItem('catalogo-preview-respaldos', JSON.stringify(all)) } catch (e) { throw new Error('El navegador no tiene espacio para el respaldo de la vista previa') } return } await FS.setDoc(FS.doc(fb.db, 'respaldos', id), v) },
+  async bkGet(id) { if (window.__FAKE_FB) return JSON.parse(localStorage.getItem('catalogo-preview-respaldos') || '{}')[id] || null; const d = await FS.getDoc(FS.doc(fb.db, 'respaldos', id)); return d.exists() ? d.data() : null },
+  async bkDel(id) { if (window.__FAKE_FB) { const all = JSON.parse(localStorage.getItem('catalogo-preview-respaldos') || '{}'); delete all[id]; localStorage.setItem('catalogo-preview-respaldos', JSON.stringify(all)); return } await FS.deleteDoc(FS.doc(fb.db, 'respaldos', id)) },
+  async restoreDoc(sl, data) { if (window.__FAKE_FB) { if (data) await FS.setDoc(FS.doc(fb.db, 'marcas', sl), data); else await FS.deleteDoc(FS.doc(fb.db, 'marcas', sl)); return } if (data) await FS.setDoc(FS.doc(fb.db, 'marcas', sl), data); else await FS.deleteDoc(FS.doc(fb.db, 'marcas', sl)) },
   async getAjustes() { if (window.__FAKE_AJ) return window.__FAKE_AJ.get(); const s = await FS.getDoc(FS.doc(fb.db, 'ajustes', 'general')); return s.exists() ? s.data() : {} },
   async setAjustes(v) { if (window.__FAKE_AJ) return window.__FAKE_AJ.set(v); await FS.setDoc(FS.doc(fb.db, 'ajustes', 'general'), v, { merge: true }) },
   async deleteBrand(nombre) { await FS.deleteDoc(FS.doc(fb.db, 'marcas', slug(nombre))) },
@@ -499,7 +504,7 @@ const api = {
 };
 async function openAdmin() {
   if (!isAdmin) return;
-  ADMp ??= import('./admin.js?v=37').then(m => { m.init(api); return m }); ADM = await ADMp;
+  ADMp ??= import('./admin.js?v=38').then(m => { m.init(api); return m }); ADM = await ADMp;
   ADM.open();
 }
 

@@ -540,6 +540,7 @@ function vHoja() {
   <div class="card">
     <div class="row sb"><h3>2 · Sincronizar</h3><span class="note">Última: ${e(when(S.aj.lastSync))}</span></div>
     <div class="row"><button class="btn" data-act="sync" ${sheets.length ? '' : 'disabled'}>Leer hoja y ver cambios</button><label class="up ghostb">o sube un archivo .xlsx / .csv<input type="file" id="sheetFile" accept=".xlsx,.xls,.csv,.tsv,.ods"></label></div>
+    <div id="bkInfo"></div>
     <div id="diff">${S.diff ? diffHTML(S.diff) : ''}</div>
   </div>
   <details class="card fresh"><summary><b>🔄 Volver a cargar desde cero</b> <span class="note">· borra lo anterior y deja solo lo que hay en la hoja</span></summary>
@@ -562,6 +563,7 @@ function vHoja() {
     <p class="note"><b>¿Tu hoja tiene una fila por talla y color?</b> (columnas como <i>Sku</i>, <i>Variante</i> o «Talla S Negro»). No hace falta cambiarla: se reconoce sola y se agrupa por marca + código de modelo.</p>
     <p class="note">* obligatorias. Si una celda opcional está vacía, se conserva lo que editaste en el panel. Las fotos subidas desde el panel siempre se conservan.</p>
   </details>`;
+  bkInfoHTML().then(h => { const x = $('#bkInfo'); if (x) x.innerHTML = h });
 }
 
 function vFotos() {
@@ -909,6 +911,7 @@ function diffHTML(d) {
   ${d.skuN ? `<p class="okbox">✓ <b>${d.skuN.toLocaleString('es')} SKU</b> leídos de la columna «${e(d.skuCol)}»: cada uno queda vinculado a su color y talla para el stock de Bsale.</p>` : `<p class="warnbox">No encontré SKU en tu hoja: agrega o revisa la columna <b>Sku</b> (un código por fila, el mismo de Bsale).</p>`}` : ''}
   ${d.bad.length ? `<p class="warn">${d.bad.length} filas sin marca, código o nombre se omiten (${e(d.bad.slice(0, 5).join(', '))}${d.bad.length > 5 ? '…' : ''}).</p>` : ''}
   ${d.dup.length ? `<p class="warn">Códigos repetidos (se usa la última fila): ${e(d.dup.slice(0, 8).join(', '))}</p>` : ''}
+  ${(() => { const r = d.risks = riskList(d); if (!r.length && !d.needSure) return ''; const hard = r.filter(x => x.hard), soft = r.filter(x => !x.hard); return `<div class="riskbox"><b>⚠ Revisa antes de aplicar</b>${hard.map(x => `<p class="bad">${x.t}</p>`).join('')}${soft.length ? `<ul>${soft.slice(0, 12).map(x => `<li>${x.t}</li>`).join('')}</ul>${soft.length > 12 ? `<p class="note">…y ${soft.length - 12} avisos más.</p>` : ''}` : ''}${d.needSure ? `<label class="chk"><input type="checkbox" id="dSure">Revisé los avisos y quiero aplicar los cambios${d.qn ? ` (incluye quitar ${d.qn.toLocaleString('es')} modelos si dejas marcada esa casilla)` : ''}</label>` : ''}<p class="note">Igual se guarda un respaldo antes de aplicar y puedes deshacerlo.</p></div>` })()}
   <div class="dgrid">${d.brands.map(b => `<div class="dcard"><b>${e(b.marca)}</b>
     <div class="dnums"><span class="ok">+${b.nuevos.length} nuevos</span><span>${b.cambios.length} cambian</span><span class="mute">${b.iguales.length} sin cambios</span>${b.quitar.length ? `<span class="badt">${b.quitar.length} ya no están</span>` : ''}${b.fotos.length ? `<span>${b.fotos.length} fotos por importar</span>` : ''}</div>
     ${list(b.nuevos, r => '<b>' + e(r.codigo) + '</b> ' + e(r.nombre))}${b.cambios.length ? '<p class="lbl">Cambian:</p>' + list(b.cambios, r => e(r.codigo)) : ''}${b.quitar.length ? '<p class="lbl">No están en la hoja:</p>' + list(b.quitar, r => e(r.codigo)) : ''}
@@ -971,6 +974,7 @@ async function freshGo() {
   const keep = $('#fKeepPh').checked, backup = $('#fBackup').checked, fotosOn = !!$('#fFotos')?.checked;
   const msg = $('#fMsg'), btn = root.querySelector('[data-act=freshGo]'); btn.disabled = true; setSave('saving');
   if (backup) { const data = Object.fromEntries(Object.entries(A.BR).map(([k, v]) => [k, v])); const blob = new Blob([JSON.stringify({ fecha: new Date().toISOString(), marcas: data }, null, 1)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `copia-catalogo-${new Date().toISOString().slice(0, 10)}.json`; document.body.append(a); a.click(); a.remove() }
+  try { msg.textContent = 'Guardando respaldo…'; await backupBrands([...new Set([...brands(), ...d.brands.map(b => b.marca)])], 'cero') } catch (err) { btn.disabled = false; setSave('err'); msg.innerHTML = `<span class="bad">No se pudo guardar el respaldo, así que no cambié nada: ${e(A.errMsg(err))}</span>`; return }
   const errs = [], inSheet = new Set(d.brands.map(b => b.marca));
   for (const b of brands().filter(b => !inSheet.has(b))) { msg.textContent = `Borrando ${b}…`; try { await A.deleteBrand(b) } catch (err) { errs.push(`${b}: ${A.errMsg(err)}`) } }
   const order = [...inSheet].sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' }));
@@ -988,10 +992,54 @@ async function freshGo() {
   msg.innerHTML = errs.length ? `<span class="bad">${e(errs.join(' · '))}</span>` : '';
   if (!errs.length) { $('#diff').innerHTML = `<p class="ok">✓ Catálogo cargado desde cero: ${plural(d.brands.length, 'marca', 'marcas')} y ${plural(d.brands.reduce((a, b) => a + b.rows.length, 0), 'modelo', 'modelos')}.</p>`; toast('Listo: el catálogo quedó igual que tu hoja') }
 }
+// ======================= subida segura: respaldo, deshacer y revisiones =======================
+async function backupBrands(names, motivo) {
+  const id = Date.now().toString(36), slugs = [], nuevas = [];
+  for (const n of names) { const sl = A.slug(n), cur = A.BR[sl]; await A.bkPut('m-' + sl, { id, at: Date.now(), marca: n, data: cur ? JSON.parse(JSON.stringify(cur)) : null }); slugs.push(sl); if (!cur) nuevas.push(n) }
+  const info = { id, at: Date.now(), motivo, marcas: names, slugs, nuevas, quien: A.user?.email || '' };
+  await A.bkPut('ultimo', info); S.bk = info; return info;
+}
+async function undoSync() {
+  const info = S.bk || await A.bkGet('ultimo'); if (!info) return toast('No hay ninguna sincronización para deshacer', true);
+  setSave('saving'); const errs = [];
+  for (const sl of info.slugs) { try { const b = await A.bkGet('m-' + sl); if (!b || b.id !== info.id) { errs.push(sl); continue } await A.restoreDoc(sl, b.data) } catch (err) { errs.push(`${sl}: ${A.errMsg(err)}`) } }
+  if (errs.length) { setSave('err'); toast('No se pudo deshacer todo: ' + errs.slice(0, 3).join(', '), true); return }
+  await A.bkDel('ultimo').catch(() => { }); S.bk = null; setSave('ok');
+  toast(`Se deshizo la sincronización: ${info.marcas.length === 1 ? info.marcas[0] : info.marcas.length + ' marcas'} volvieron a como estaban`); if (S.tab === 'hoja') vHoja();
+}
+async function bkInfoHTML() {
+  let info = S.bk; if (info === undefined) { try { info = S.bk = await A.bkGet('ultimo') } catch (err) { info = null } }
+  if (!info) return '<p class="note">🛡 Antes de cada sincronización se guarda un respaldo automático de las marcas que cambian. Así siempre puedes volver atrás.</p>';
+  return `<div class="bkbox"><div><b>🛡 Respaldo de la última sincronización</b><p class="note">${e(when(info.at))} · ${info.marcas.length === 1 ? e(info.marcas[0]) : info.marcas.length + ' marcas'}${info.nuevas?.length ? ` · ${plural(info.nuevas.length, 'marca nueva', 'marcas nuevas')} (se quitarían)` : ''}${info.motivo === 'cero' ? ' · fue «Volver a cargar desde cero»' : ''}</p></div><button class="btn ghost" data-act="undoSync" data-arm="0">↩ Deshacer esa sincronización</button></div>`;
+}
+// Revisiones antes de aplicar: qué podría salir mal
+function riskList(d) {
+  const out = [], skuAt = new Map();
+  for (const b of d.brands) {
+    const old = new Map(prodsOf(b.marca).map(p => [String(p.codigo), p]));
+    if (old.size >= 10 && b.rows.length < old.size * .5) out.push({ hard: true, t: `La hoja trae solo <b>${b.rows.length}</b> de los <b>${old.size}</b> modelos de ${e(b.marca)}. ¿Falta una parte de la hoja o un filtro está activo?` });
+    for (const r of b.rows) {
+      const o = old.get(String(r.codigo));
+      for (const k of Object.keys(r.skus || {})) { const key = k.toUpperCase(), prev = skuAt.get(key); if (prev && prev !== b.marca + ' ' + r.codigo) out.push({ t: `El SKU <b>${e(k)}</b> está en dos modelos: ${e(prev)} y ${e(b.marca + ' ' + r.codigo)}.` }); else skuAt.set(key, b.marca + ' ' + r.codigo) }
+      if (!o) continue;
+      if (o.nombre && r.nombre && A.norm(o.nombre) !== A.norm(r.nombre) && !A.norm(r.nombre).includes(A.norm(o.nombre)) && !A.norm(o.nombre).includes(A.norm(r.nombre))) out.push({ t: `${e(b.marca)} ${e(r.codigo)}: el nombre cambia de «${e(o.nombre)}» a «${e(r.nombre)}».` });
+      const lostC = (o.colores || []).map(c => c.n).filter(n => !(r.colores || []).some(c => A.norm(c.n) === A.norm(n)));
+      if (lostC.length && (r.colores || []).length) out.push({ t: `${e(b.marca)} ${e(r.codigo)}: se quitan ${lostC.length === 1 ? 'el color' : 'los colores'} ${lostC.slice(0, 4).map(e).join(', ')}.` });
+      const lostT = A.sizes(o).filter(x => !A.sizes(r).includes(x));
+      if (lostT.length && A.sizes(r).length) out.push({ t: `${e(b.marca)} ${e(r.codigo)}: se ${lostT.length === 1 ? 'quita la talla' : 'quitan las tallas'} ${lostT.slice(0, 5).map(e).join(', ')}.` });
+    }
+  }
+  const qn = d.brands.reduce((a, b) => a + b.quitar.filter(p => !p.imgs?.length).length, 0), tot = d.brands.reduce((a, b) => a + prodsOf(b.marca).length, 0);
+  d.needSure = out.some(x => x.hard) || (qn >= 20 || (tot && qn / tot > .1));
+  d.qn = qn; return out;
+}
 async function applyDiff() {
   const d = S.diff; if (!d) return; d.prune = !!$('#dPrune')?.checked; d.fotosOn = !!$('#dFotos')?.checked;
-  const btn = root.querySelector('[data-act=apply]'); btn.disabled = true;
   const msg = $('#aMsg'), prog = $('#aProg'); const errs = [];
+  if (d.needSure && (d.prune || d.risks?.some(x => x.hard)) && !$('#dSure')?.checked) { msg.innerHTML = '<span class="bad">Marca la casilla «Revisé los avisos» para continuar.</span>'; $('#dSure')?.focus(); return }
+  const btn = root.querySelector('[data-act=apply]'); btn.disabled = true;
+  msg.textContent = 'Guardando respaldo…';
+  try { await backupBrands(d.brands.map(b => b.marca), 'sync') } catch (err) { btn.disabled = false; msg.innerHTML = `<span class="bad">No se pudo guardar el respaldo, así que no cambié nada: ${e(A.errMsg(err))}</span>`; return }
   for (const b of d.brands) {
     msg.textContent = `Guardando ${b.marca}…`;
     try {
@@ -1014,8 +1062,8 @@ async function applyDiff() {
     }
   }
   if (!d.fromFile) { try { await A.setAjustes({ lastSync: Date.now() }); S.aj.lastSync = Date.now() } catch (err) { } }
-  msg.innerHTML = errs.length ? `<span class="bad">${e(errs.join(' · '))}</span>` : '<span class="ok">Listo: el catálogo ya está actualizado.</span>';
-  S.diff = null; setTimeout(() => { if (S.tab === 'hoja' && !errs.length) { const x = $('#diff'); if (x) x.innerHTML = '<p class="ok">✓ Catálogo actualizado ' + e(when(Date.now())) + '</p>' } }, 600);
+  msg.innerHTML = (errs.length ? `<span class="bad">${e(errs.join(' · '))}</span>` : '<span class="ok">Listo: el catálogo ya está actualizado.</span>') + ' <span class="note">🛡 Se guardó un respaldo.</span> <button class="lnkb" data-act="undoSync" data-arm="0">↩ Deshacer</button>';
+  S.diff = null; setTimeout(() => { if (S.tab === 'hoja' && !errs.length) { const x = $('#diff'); if (x) x.innerHTML = '<p class="ok">✓ Catálogo actualizado ' + e(when(Date.now())) + '. <button class="lnkb" data-act="undoSync" data-arm="0">↩ Deshacer</button></p>'; const bi = $('#bkInfo'); if (bi) bkInfoHTML().then(h => bi.innerHTML = h) } }, 600);
 }
 
 // ======================= fotos: procesado y subida =======================
@@ -1257,6 +1305,7 @@ function bind() {
     else if (D.driveImp) driveImport(D.driveImp);
     else if (D.act === 'hideDsc') { const by = {}; A.ALL.filter(p => p.descontinuado && !p.oculto).forEach(p => (by[p.marca] ??= []).push(String(p.codigo))); const before = Object.entries(by).map(([b, cs]) => [b, prodsOf(b).filter(p => cs.includes(String(p.codigo))).map(p => JSON.parse(JSON.stringify(p)))]); const n = Object.values(by).flat().length; Promise.all(Object.entries(by).map(([b, cs]) => mutate(b, ps => ps.map(p => cs.includes(String(p.codigo)) ? { ...p, oculto: true } : p)))).then(() => { refresh(); toast(`${plural(n, 'modelo ocultado', 'modelos ocultados')}`, false, () => Promise.all(before.map(([b, l]) => restore(b, l))).then(refresh)) }).catch(err => toast(A.errMsg(err), true)) }
     else if (D.act === 'apply') applyDiff();
+    else if (D.act === 'undoSync') { if (t.dataset.arm !== '1') { t.dataset.arm = '1'; const old = t.textContent; t.textContent = '¿Seguro? Toca otra vez para deshacer'; t.classList.add('armed'); setTimeout(() => { if (t.isConnected) { t.dataset.arm = '0'; t.textContent = old; t.classList.remove('armed') } }, 5000); return } undoSync() }
     else if (D.act === 'freshRead') freshRead();
     else if (D.act === 'stockFull') stockFull();
     else if (D.act === 'freshGo') freshGo();
@@ -1376,6 +1425,7 @@ const CSS = `#panel{position:fixed;inset:0;z-index:50;background:var(--bg);displ
 #panel .okbox{background:color-mix(in srgb,var(--ok,#2e7d4f) 12%,var(--card));border:1px solid color-mix(in srgb,var(--ok,#2e7d4f) 35%,transparent);border-radius:12px;padding:12px 14px;font-size:14px;margin:10px 0}
 #panel .ochip.dchip.on{background:#8a6d3b;color:#fff;border-color:#8a6d3b}
 #panel .tpick .tpk{position:relative;border:2px solid transparent;border-radius:12px;padding:0;overflow:hidden;background:none;cursor:pointer;width:96px;height:120px}#panel .tpick .tpk img{width:100%;height:100%;object-fit:cover;display:block}#panel .tpick .tpk .tck{position:absolute;right:6px;top:6px;width:24px;height:24px;border-radius:50%;background:rgba(255,255,255,.9);border:1.5px solid #bbb;display:grid;place-items:center;font-style:normal;font-size:13px;color:transparent}#panel .tpick .tpk[aria-pressed=true]{border-color:var(--wine)}#panel .tpick .tpk[aria-pressed=true] .tck{background:var(--wine);border-color:var(--wine);color:#fff}#panel .tpick .tpk:disabled{opacity:.5;cursor:default}#panel .tpick .tpk em{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.6);color:#fff;font-size:11px;font-style:normal;padding:3px}#panel .tpick .tpk small{position:absolute;left:4px;bottom:4px;background:rgba(255,255,255,.9);border-radius:999px;font-size:10.5px;padding:1px 7px}#panel .tpacts{gap:12px;margin-top:10px;flex-wrap:wrap;align-items:center}
+#panel .bkbox{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:#f6fbf7;margin:12px 0}#panel .bkbox p{margin:2px 0 0}#panel .riskbox{border:1px solid #f0c9a0;background:#fff8ef;border-radius:14px;padding:12px 16px;margin:12px 0}#panel .riskbox ul{margin:8px 0;padding-left:18px;font-size:14px}#panel .riskbox li{margin:3px 0}#panel .riskbox .chk{margin-top:10px;font-weight:500}#panel .armed{background:#b3261e!important;color:#fff!important;border-color:#b3261e!important}
 #panel .phsel{position:absolute;left:4px;right:4px;bottom:36px;display:flex;align-items:center;background:rgba(255,255,255,.93);border-radius:999px;height:24px;box-shadow:0 1px 4px rgba(0,0,0,.2);cursor:pointer}#panel .phsel .dot{width:12px;height:12px;border-radius:50%;margin-left:6px;flex:none;border:1px solid rgba(0,0,0,.25)}#panel .phsel:not(.on) .dot{border-style:dashed}#panel .phsel select{appearance:none;-webkit-appearance:none;border:0;background:none;font-family:inherit;font-size:11px;font-weight:500;color:#2b151b;width:100%;min-width:0;padding:0 6px 0 5px;height:24px;cursor:pointer;text-overflow:ellipsis}#panel .phsel:not(.on) select{color:#7a6f72}#panel .phsel.on{background:#fff;box-shadow:0 0 0 1.5px var(--wine),0 1px 4px rgba(0,0,0,.2)}@media(pointer:coarse){#panel .phsel{height:28px;bottom:42px}#panel .phsel select{height:28px;font-size:12px}}
 #panel .phc{position:absolute;left:6px;bottom:34px;background:rgba(0,0,0,.6);color:#fff;font-size:11px;padding:2px 8px;border-radius:999px}
 #panel .qm .cl{color:var(--wine);font-weight:600}

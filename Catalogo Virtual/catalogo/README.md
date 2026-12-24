@@ -265,6 +265,22 @@ Funciones nuevas:
 
 Los conjuntos eliminados quedan en «N conjuntos eliminados con este modelo», con el botón **Restaurar**. Justo después de eliminar también aparece **Deshacer**.
 
+## Subida segura de modelos
+
+Cada sincronización de la hoja (y «Volver a cargar desde cero») trabaja con red de seguridad:
+
+1. **Revisión antes de aplicar.** El resumen muestra un recuadro «⚠ Revisa antes de aplicar» cuando:
+   - la hoja trae muchos menos modelos de una marca que los que ya hay (por ejemplo 3 de 120: falta una parte de la hoja o hay un filtro activo);
+   - un modelo cambia de nombre por completo;
+   - a un modelo se le quitan colores o tallas;
+   - un mismo SKU aparece en dos modelos;
+   - se quitarían 20 modelos o más (o más del 10 %).
+   En los casos graves hay que marcar «Revisé los avisos…» para poder aplicar.
+2. **Respaldo automático.** Justo antes de aplicar se guarda una copia de cada marca que va a cambiar. Si el respaldo no se puede guardar, no se cambia nada.
+3. **Deshacer.** Al terminar aparece «↩ Deshacer», y en Hoja de Google queda el recuadro «🛡 Respaldo de la última sincronización» con el botón «Deshacer esa sincronización» (pide tocar dos veces). Devuelve las marcas a como estaban y quita las marcas que esa sincronización había creado. Se guarda el respaldo de la última sincronización.
+
+Requiere las reglas de Firestore actualizadas (bloque `respaldos`): copia `firestore.rules` en Firebase → Firestore → Reglas → Publicar.
+
 ## Estado de la web: Año Nuevo (u otra temporada)
 
 En **Panel → Inicio → Estado de la web** activas una temporada. Al activarla aparece en el catálogo una pestaña **✦ Año Nuevo** y una franja amarilla con el acceso directo; al apagarla desaparecen.
