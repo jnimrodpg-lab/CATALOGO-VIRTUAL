@@ -115,6 +115,8 @@ const noDisp = p => p.agotado || stockOf(p) === false;
 function applyStock() { for (const g of G) g.out = g.items.every(noDisp) }
 
 let WEB = {}, WEB_ERR = '', STOCK_AT = 0, STOCK_CHK = 0;
+const NSH = 8, SHID = Array.from({ length: NSH }, (_, i) => 's' + i);
+const normSh = v => { const m = {}; let n = 0; if (v?.d) for (const [k, x] of Object.entries(v.d)) { m[skN(k)] = +x; n++ } return { m, n, at: +v?.updated || 0 } };
 let ALL = [], P = [], G = [], CJ = [], CJV = [], V = [], GV = [], SP = {}, PG = [], SEED = [], BR = {}, st = { cj: false, tp: false, of: false, gen: (() => { try { return localStorage.getItem('cat-gen') || '' } catch (e) { return '' } })(), q: '', sort: 'cat' }, F = newF(), shown = 36;
 function newF() { return { gen: new Set(), marca: new Set(), tipo: new Set(), talla: new Set(), color: new Set(), tag: new Set(), linea: new Set() } }
 let FS = null, user = null, isAdmin = false;
@@ -496,14 +498,27 @@ async function initFirebase() {
     setProducts(Object.values(BR).flatMap(b => (b.productos || []).map(p => ({ ...p, marca: b.nombre }))));
     if (!routed) { routed = true; route() }
   }, err => { clearTimeout(tm); $('#dbnote').textContent = ' · no se pudo leer la base de datos (' + (err.code || 'error') + '). Revisa las reglas de Firestore.' });
-  fsm.onSnapshot(fsm.doc(fb.db, 'stock', 'pg'), d => { const v = d.exists() ? d.data() : null; STOCK_CHK = v?.chk || 0; if (STK && v && (v.updated || 0) === STOCK_AT) { ADM?.refresh(); return } STK = v?.d ? Object.fromEntries(Object.entries(v.d).map(([k, x]) => [skN(k), +x])) : null; STOCK_AT = v?.updated || 0; applyStock(); if (P.length) { render(true); if ($('#dlg').open) drawP() } ADM?.refresh() }, () => { });
+  // stock repartido en 8 documentos (stock/s0…s7): cada venta solo cambia uno pequeño. stock/pg = formato anterior
+  const shS = Array(NSH).fill(undefined); let legS;
+  const pubS = () => { if (legS === undefined || shS.some(x => x === undefined)) return; const m = Object.assign({}, legS.m, ...shS.map(x => x.m)); const at = Math.max(legS.at, ...shS.map(x => x.at)); const any = legS.n || shS.some(x => x.n); STK = any ? m : null; STOCK_AT = at; applyStock(); soon() };
+  fsm.onSnapshot(fsm.doc(fb.db, 'stock', 'pg'), d => { legS = normSh(d.exists() ? d.data() : null); pubS() }, () => { legS = normSh(null); pubS() });
+  SHID.forEach((id, i) => fsm.onSnapshot(fsm.doc(fb.db, 'stock', id), d => { shS[i] = normSh(d.exists() ? d.data() : null); pubS() }, () => { shS[i] = normSh(null); pubS() }));
   fsm.onSnapshot(fsm.doc(fb.db, 'publico', 'web'), d => { WEB_ERR = ''; WEB = d.exists() ? d.data() || {} : {}; if (P.length) regen(); ADM?.refresh() }, err => { WEB_ERR = err.code || 'error'; ADM?.refresh() });
   au.onAuthStateChanged(fb.auth, u => {
     user = u; isAdmin = !!(u && u.emailVerified && ADMINS.includes(String(u.email).toLowerCase()));
     $('#login').hidden = !!u; $('#openAdmin').hidden = !isAdmin;
     { const w = $('#who'); if (w) w.textContent = u ? `Sesión: ${u.email}` : '' }
     stqUnsub?.(); stqUnsub = null; setTeam(false);
-    if (u) stqUnsub = fsm.onSnapshot(fsm.doc(fb.db, 'stockq', 'pg'), d => { const v = d.exists() ? d.data() : {}; api.setStockQ(v, true) }, err => { setTeam(false); if (!isAdmin) alertMsg(`La cuenta ${u.email} no tiene acceso al stock ni al panel. Pide que la agreguen en Panel → Inicio → Stock → Equipo.`) });
+    if (u) {
+      // cantidades del equipo: stockq/pg (tope) + stockq/s0…s7
+      const shQ = Array(NSH).fill(undefined); let legQ, warned = false; const uns = [];
+      const pubQ = () => { if (legQ === undefined || shQ.some(x => x === undefined)) return; STQ = Object.assign({}, legQ.m, ...shQ.map(x => x.m)); TOPE = Math.max(1, +legQ.tope || 6); STQ_AT = Math.max(legQ.at, ...shQ.map(x => x.at)); setTeam(true); soon() };
+      const fail = () => { setTeam(false); if (!isAdmin && !warned) { warned = true; alertMsg(`La cuenta ${u.email} no tiene acceso al stock ni al panel. Pide que la agreguen en Panel → Inicio → Stock → Equipo.`) } };
+      uns.push(fsm.onSnapshot(fsm.doc(fb.db, 'stockq', 'pg'), d => { const v = d.exists() ? d.data() : null; legQ = { ...normSh(v), tope: v?.tope }; pubQ() }, fail));
+      SHID.forEach((id, i) => uns.push(fsm.onSnapshot(fsm.doc(fb.db, 'stockq', id), d => { shQ[i] = normSh(d.exists() ? d.data() : null); pubQ() }, fail)));
+      if (isAdmin) uns.push(fsm.onSnapshot(fsm.doc(fb.db, 'stock', 'estado'), d => { STOCK_CHK = d.exists() ? +d.data().chk || 0 : 0; ADM?.refresh() }, () => { }));
+      stqUnsub = () => uns.forEach(f => f());
+    }
     render(true); if (isAdmin && location.hash === '#admin') openAdmin();
   });
   au.getRedirectResult(fb.auth).catch(() => { });
@@ -559,7 +574,7 @@ const api = {
 };
 async function openAdmin() {
   if (!isAdmin) return;
-  ADMp ??= import('./admin.js?v=52').then(m => { m.init(api); return m }); ADM = await ADMp;
+  ADMp ??= import('./admin.js?v=53').then(m => { m.init(api); return m }); ADM = await ADMp;
   ADM.open();
 }
 

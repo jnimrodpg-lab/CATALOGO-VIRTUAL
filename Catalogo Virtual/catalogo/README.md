@@ -501,3 +501,11 @@ La función `functions/api/stock-sync.js` mantiene el stock al día aunque el we
 
 En **Panel → Inicio → Stock de Bsale** se ve «revisión automática hace X». Si pasa más de 5 minutos sin revisar, aparece ⚠.
 La clave solo sirve para pedir una actualización: no deja ver ni cambiar ningún dato.
+
+**Pensado para más de 10 000 SKU:**
+- El stock se guarda repartido en 8 documentos (`stock/s0…s7` y `stockq/s0…s7`). Cada venta cambia solo uno pequeño, de unos 50 KB con 12 000 SKU, y las tablets no descargan todo de nuevo. Cada documento admite hasta ~1 MB, así que el sistema aguanta más de 100 000 SKU.
+- Solo se escriben los SKU que cambiaron. El servidor recuerda la última cantidad de cada uno en `stocksync/pg`, que solo lee él.
+- La completa se hace en tandas de unos 1 900 SKU por minuto: con 12 000 SKU tarda unos 7 minutos. Mientras tanto, la revisión rápida de ventas sigue corriendo en cada visita.
+- El botón «Sincronizar todo el stock ahora» del panel usa esta misma función (con tu sesión), así que funciona aunque todavía no hayas creado `SYNC_KEY`.
+- Al terminar la primera pasada completa, se vacían los documentos viejos `stock/pg` y `stockq/pg`; el tope «6+» sigue en `stockq/pg`. El webhook también guarda ya en el formato repartido.
+- Si cambias el tope en el panel, se lanza sola una sincronización completa para aplicarlo.

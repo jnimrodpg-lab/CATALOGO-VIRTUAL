@@ -113,6 +113,7 @@ function stockHTML() {
 }
 async function stockFull() {
   SK.busy = true; SK.err = false; SK.msg = 'Leyendo el stock de Bsale…'; refresh();
+  if (!window.__FAKE_BSALE) return stockFullServer();
   const map = {}, qmap = {}; let offset = 0, n = 0;
   try {
     for (let i = 0; i < 400; i++) {
@@ -129,6 +130,23 @@ async function stockFull() {
     await A.saveStock(map);
     if (Object.keys(qmap).length) { try { await A.saveStockQ(qmap) } catch (err) { SK.msg = 'Stock guardado, pero las cantidades del equipo no: ' + e(A.errMsg(err)) + ' (publica las reglas nuevas de Firestore).'; SK.err = true } }
     SK.msg = `✓ Stock actualizado: ${Object.keys(map).length.toLocaleString('es')} SKU de TIENDAS PG, ${Object.values(map).filter(v => !v).length.toLocaleString('es')} no disponibles.`;
+  } catch (err) { SK.err = true; SK.msg = e(err.message || String(err)) }
+  SK.busy = false; refresh();
+}
+// La sincronización la hace el servidor (/api/stock-sync) en tandas: guarda repartido y solo lo que cambió
+async function stockFullServer() {
+  try {
+    let n = 0;
+    for (let i = 0; i < 80; i++) {
+      const tok = await A.user?.getIdToken?.();
+      const r = await fetch('/api/stock-sync?mode=full', { headers: tok ? { authorization: 'Bearer ' + tok } : {} }).catch(() => null);
+      if (!r) throw new Error('Sin conexión');
+      if (r.status === 404 || !(r.headers.get('content-type') || '').includes('json')) throw new Error('Falta subir la carpeta «functions» (con stock-sync.js) a la raíz del repositorio');
+      const j = await r.json(); if (!r.ok || !j.ok) throw new Error(j.error || 'Bsale no respondió');
+      n += j.cambios || 0;
+      if (j.fullDone) { SK.msg = `✓ Stock actualizado: ${(j.skus || 0).toLocaleString('es')} SKU de TIENDAS PG revisados · ${n.toLocaleString('es')} cambios guardados.`; break }
+      SK.msg = `Leyendo el stock de Bsale… ${(j.fullOff || 0).toLocaleString('es')} de ${(j.fullTotal || 0).toLocaleString('es')}`; const el = root.querySelector('.stockc'); if (el) el.outerHTML = stockHTML();
+    }
   } catch (err) { SK.err = true; SK.msg = e(err.message || String(err)) }
   SK.busy = false; refresh();
 }
@@ -1574,7 +1592,7 @@ function bind() {
     else if (D.driveImp) driveImport(D.driveImp);
     else if (D.act === 'hideDsc') { const by = {}; A.ALL.filter(p => p.descontinuado && !p.oculto).forEach(p => (by[p.marca] ??= []).push(String(p.codigo))); const before = Object.entries(by).map(([b, cs]) => [b, prodsOf(b).filter(p => cs.includes(String(p.codigo))).map(p => JSON.parse(JSON.stringify(p)))]); const n = Object.values(by).flat().length; Promise.all(Object.entries(by).map(([b, cs]) => mutate(b, ps => ps.map(p => cs.includes(String(p.codigo)) ? { ...p, oculto: true } : p)))).then(() => { refresh(); toast(`${plural(n, 'modelo ocultado', 'modelos ocultados')}`, false, () => Promise.all(before.map(([b, l]) => restore(b, l))).then(refresh)) }).catch(err => toast(A.errMsg(err), true)) }
     else if (D.act === 'apply') applyDiff();
-    else if (D.act === 'teamSave') { const m = $('#tMsg'); try { const tope = +$('#tTope').value || 6, list = $('#tMails').value.split(/[\s,;]+/); S.equipo = await A.setEquipo(list); if (tope !== A.stockQ.tope) await A.setTope(tope); S.teamOpen = true; m.innerHTML = `<span class="ok">✓ Guardado · ${plural(S.equipo.length, 'correo', 'correos')}${tope !== A.stockQ.tope ? '' : ''}</span>`; toast('Equipo guardado' + (S.equipo.length ? `: ${S.equipo.length} con acceso al stock` : '')) } catch (err) { m.innerHTML = `<span class="bad">${e(A.errMsg(err))}</span>` } }
+    else if (D.act === 'teamSave') { const m = $('#tMsg'); try { const tope = +$('#tTope').value || 6, list = $('#tMails').value.split(/[\s,;]+/); S.equipo = await A.setEquipo(list); if (tope !== A.stockQ.tope) { await A.setTope(tope); if (!window.__FAKE_BSALE && !SK.busy) setTimeout(stockFull, 300) } S.teamOpen = true; m.innerHTML = `<span class="ok">✓ Guardado · ${plural(S.equipo.length, 'correo', 'correos')}${tope !== A.stockQ.tope ? '' : ''}</span>`; toast('Equipo guardado' + (S.equipo.length ? `: ${S.equipo.length} con acceso al stock` : '')) } catch (err) { m.innerHTML = `<span class="bad">${e(A.errMsg(err))}</span>` } }
     else if (D.act === 'skBsale') { S.skBrand = $('#skBrand')?.value || ''; skFromBsale() }
     else if (D.act === 'skApply') skApply();
     else if (D.act === 'skEdit') { S.skEdit = !S.skEdit; drawDrawer() }
