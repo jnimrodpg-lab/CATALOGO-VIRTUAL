@@ -516,4 +516,4 @@ Cuando alguien del equipo (o el administrador) abre una prenda con la sesión in
 
 La revisión de cada minuto ahora es más liviana: pide la lista de ventas del día sin detalle, y el detalle solo de las ventas nuevas. Su memoria de cantidades solo se lee y guarda cuando hubo cambios.
 
-En tablet vertical, la foto ocupa el 70 % de la pantalla. El nombre, las tallas y los colores van debajo, y favoritos y descripción aparecen al hacer scroll.
+En tablet vertical, la foto ocupa hasta el 70 % de la pantalla, con «Anterior / Siguiente» en sus esquinas de abajo. Las miniaturas van en su propia fila debajo de la foto, así no se tapan. Si la prenda tiene muchos colores (dos filas), la foto se achica lo justo para que la talla y todos los colores se vean sin hacer scroll. Con más de 5 colores, los botones de color son un poco más compactos. Favoritos y descripción aparecen al hacer scroll.
