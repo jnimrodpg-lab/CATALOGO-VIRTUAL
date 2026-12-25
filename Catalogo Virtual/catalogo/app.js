@@ -114,7 +114,7 @@ const outS = (p, s, c) => p.agotado || (p.agotadoTallas || []).some(x => String(
 const noDisp = p => p.agotado || stockOf(p) === false;
 function applyStock() { for (const g of G) g.out = g.items.every(noDisp) }
 
-let WEB = {}, WEB_ERR = '', STOCK_AT = 0;
+let WEB = {}, WEB_ERR = '', STOCK_AT = 0, STOCK_CHK = 0;
 let ALL = [], P = [], G = [], CJ = [], CJV = [], V = [], GV = [], SP = {}, PG = [], SEED = [], BR = {}, st = { cj: false, tp: false, of: false, gen: (() => { try { return localStorage.getItem('cat-gen') || '' } catch (e) { return '' } })(), q: '', sort: 'cat' }, F = newF(), shown = 36;
 function newF() { return { gen: new Set(), marca: new Set(), tipo: new Set(), talla: new Set(), color: new Set(), tag: new Set(), linea: new Set() } }
 let FS = null, user = null, isAdmin = false;
@@ -496,7 +496,7 @@ async function initFirebase() {
     setProducts(Object.values(BR).flatMap(b => (b.productos || []).map(p => ({ ...p, marca: b.nombre }))));
     if (!routed) { routed = true; route() }
   }, err => { clearTimeout(tm); $('#dbnote').textContent = ' · no se pudo leer la base de datos (' + (err.code || 'error') + '). Revisa las reglas de Firestore.' });
-  fsm.onSnapshot(fsm.doc(fb.db, 'stock', 'pg'), d => { const v = d.exists() ? d.data() : null; STK = v?.d ? Object.fromEntries(Object.entries(v.d).map(([k, x]) => [skN(k), +x])) : null; STOCK_AT = v?.updated || 0; applyStock(); if (P.length) { render(true); if ($('#dlg').open) drawP() } ADM?.refresh() }, () => { });
+  fsm.onSnapshot(fsm.doc(fb.db, 'stock', 'pg'), d => { const v = d.exists() ? d.data() : null; STOCK_CHK = v?.chk || 0; if (STK && v && (v.updated || 0) === STOCK_AT) { ADM?.refresh(); return } STK = v?.d ? Object.fromEntries(Object.entries(v.d).map(([k, x]) => [skN(k), +x])) : null; STOCK_AT = v?.updated || 0; applyStock(); if (P.length) { render(true); if ($('#dlg').open) drawP() } ADM?.refresh() }, () => { });
   fsm.onSnapshot(fsm.doc(fb.db, 'publico', 'web'), d => { WEB_ERR = ''; WEB = d.exists() ? d.data() || {} : {}; if (P.length) regen(); ADM?.refresh() }, err => { WEB_ERR = err.code || 'error'; ADM?.refresh() });
   au.onAuthStateChanged(fb.auth, u => {
     user = u; isAdmin = !!(u && u.emailVerified && ADMINS.includes(String(u.email).toLowerCase()));
@@ -531,7 +531,7 @@ const api = {
   getWeb() { return WEB },
   get CJ() { return CJ }, setsOf: p => CJ.filter(g => g.items.some(x => x.marca === p.marca && String(x.codigo) === String(p.codigo))),
   async saveSets(marca, conjuntos, cjOff) { const cur = BR[slug(marca)]; if (!cur) throw new Error('Marca no encontrada'); await api.saveBrand(marca, cur.productos || [], { orden: cur.orden, conjuntos, ...(cjOff ? { cjOff } : {}) }) },
-  stock() { return { map: STK, at: STOCK_AT } },
+  stock() { return { map: STK, at: STOCK_AT, chk: STOCK_CHK } },
   get stockQ() { return { map: STQ, tope: TOPE, at: STQ_AT, team: TEAM } },
   qtyOf: (p, c, t) => qtyOf(p, c, t),
   setStockQ(v, ok) { STQ = v?.d ? Object.fromEntries(Object.entries(v.d).map(([k, x]) => [skN(k), +x])) : (ok ? {} : null); TOPE = Math.max(1, +v?.tope || 6); STQ_AT = v?.updated || 0; setTeam(!!ok); soon() },
@@ -559,7 +559,7 @@ const api = {
 };
 async function openAdmin() {
   if (!isAdmin) return;
-  ADMp ??= import('./admin.js?v=51').then(m => { m.init(api); return m }); ADM = await ADMp;
+  ADMp ??= import('./admin.js?v=52').then(m => { m.init(api); return m }); ADM = await ADMp;
   ADM.open();
 }
 

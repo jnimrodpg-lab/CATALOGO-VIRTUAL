@@ -485,3 +485,19 @@ Al final del catálogo, cuando hay una sesión iniciada, aparece **«Cerrar sesi
 
 - **Duplicar:** en el editor del modelo, abajo, toca «Duplicar modelo». Escribe el **código nuevo** y el **nombre nuevo** y elige si copiar las fotos. Luego toca «Crear copia». Se copian colores, tallas, descripción, categoría y etiquetas. Los **SKU no se copian**, porque cada SKU de Bsale pertenece a un solo modelo; vincula los del nuevo en «Disponibilidad y SKU».
 - **Cambiar el código** de cualquier modelo: en «Datos del modelo», escribe el código nuevo y toca «Cambiar» (o Enter). Los conjuntos donde estaba se actualizan solos. Si el modelo viene de tu hoja, cambia el código también en la hoja; si no, la próxima sincronización volverá a crear el código viejo.
+
+## Stock automático cada minuto (sin webhook)
+
+La función `functions/api/stock-sync.js` mantiene el stock al día aunque el webhook de Bsale no funcione. Un servicio gratuito (cron-job.org) la visita cada minuto:
+
+- **En cada visita (revisión rápida):** busca en Bsale las ventas, devoluciones y notas de crédito nuevas de TIENDAS PG y actualiza solo esas prendas. Una venta se ve descontada en 1 a 2 minutos.
+- **Cada 30 minutos (completa, en tandas):** recorre todo el stock de la sucursal para recoger recepciones, traslados y ajustes.
+
+**Instalación (una sola vez):**
+1. Cloudflare → Workers & Pages → catalogo-virtual → **Settings → Variables and Secrets → Add**. Tipo **Secret**, nombre `SYNC_KEY`, y como valor una clave larga que inventes: solo letras y números, sin espacios ni símbolos. Guarda. No la compartas con nadie.
+2. Sube la carpeta `functions` a la raíz del repositorio. Así Cloudflare publica de nuevo con la clave.
+3. Prueba en el navegador: `https://catalogo-virtual-b1v.pages.dev/api/stock-sync?key=TU_CLAVE`. Debe responder `"ok":true`.
+4. En **cron-job.org** (gratis), crea un cronjob con esa misma dirección, programado **cada 1 minuto**.
+
+En **Panel → Inicio → Stock de Bsale** se ve «revisión automática hace X». Si pasa más de 5 minutos sin revisar, aparece ⚠.
+La clave solo sirve para pedir una actualización: no deja ver ni cambiar ningún dato.
