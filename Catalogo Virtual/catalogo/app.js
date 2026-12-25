@@ -397,10 +397,10 @@ function drawP() { drawP0(); if ($('#dlg').open) fitSheet(); const t = $('#pd .t
 // ficha vertical: la foto se achica lo justo para que talla y colores entren en la primera pantalla
 function fitSheet() {
   const pd = $('#pd'), d = $('#dlg'); if (!pd || !pd.classList.contains('pfs') || pd.classList.contains('pfl')) return;
-  const c = pd.querySelector('.copts') || pd.querySelector('.sopts'); if (!c) return;
+  const els = ['.pcj', '.copts', '.sopts'].map(q => pd.querySelector(q)).filter(Boolean); if (!els.length) return;
   pd.style.removeProperty('--mh');
   const m = pd.querySelector('.main'), base = m.getBoundingClientRect().height, dr = d.getBoundingClientRect();
-  const bottom = c.getBoundingClientRect().bottom - dr.top + d.scrollTop, over = bottom + 18 - d.clientHeight;
+  const bottom = Math.max(...els.map(x => x.getBoundingClientRect().bottom)) - dr.top + d.scrollTop, over = bottom + 18 - d.clientHeight;
   if (over > 0) pd.style.setProperty('--mh', Math.max(base - over, innerHeight * 0.42) + 'px');
 }
 function drawP0() {
@@ -447,7 +447,10 @@ function drawP0() {
     const S = sel[p._id], sz = sizes(p);
     return `<section class="it2${multi ? ' sub' : ''}">${multi ? `<p class="psub"><b>${esc(p.nombre)}</b>${codeL(p) ? `<span>${esc(codeL(p))}</span>` : ''}</p>` : ''}
    ${p.agotado ? '<p class="outmsg">No disponible por ahora</p>' : p.descontinuado ? '<p class="outmsg dsc">Modelo descontinuado</p>' : ''}
+   <div class="pszrow${!multi && !g.set && sets.length ? ' hascj' : ''}">
    ${sz.length ? `<div class="pblk"><p class="lbl lblrow"><span>${S.s ? `Talla: <b>${esc(S.s)}</b>` : 'Elige tu talla'}</span><button class="glink" data-guia="${esc(p._id)}">${SVG('<path d="M3 17 17 3l4 4L7 21z"/><path d="m7 13 2 2M10 10l2 2M13 7l2 2"/>')}Guía de tallas</button></p><div class="opts sopts">${sz.map(s => { const q = qtySum(p, S.c, s), all = outS(p, s, ''), oc = !all && S.c && outS(p, s, S.c); return `<button class="opt sbox${all ? ' off' : ''}${oc ? ' soft' : ''}${q !== undefined ? ' hasq' : ''}" data-k="${esc(p._id)}" data-s="${esc(s)}" aria-pressed="${S.s === s}" ${all ? 'disabled title="No disponible"' : oc ? `title="No hay en ${esc(S.c)}: toca para ver qué colores hay"` : dscS(p, s) ? 'title="Talla descontinuada"' : ''}>${esc(s)}${q !== undefined ? `<small class="qn ${qCls(q)}"><i class="qd"></i>${qLbl(q)}</small>` : ''}</button>` }).join('')}</div></div>` : ''}
+   ${!multi && !g.set && sets.length ? `<div class="pcj"><p class="lbl">Completa tu conjunto</p><div class="pcjs">${sets.map(x => { const parts = x.items.filter(q => q !== p0); const ph = (parts[0]?.imgs?.[0]) || x.img; return `<button class="pcjc" data-g="${esc(x.id)}" aria-label="Ver conjunto ${esc(x.nombre || parts.map(q => q.nombre).join(' + '))}">${ph ? `<img loading="lazy" src="${esc(imgUrl(ph.t))}" alt="">` : '<span class="ph0"></span>'}<span><b>${esc(x.nombre ? x.nombre : parts.map(q => q.nombre).join(' + '))}</b><em>${parts.map(q => esc(codeL(q))).filter(Boolean).join(' · ')} · Ver conjunto ›</em></span></button>` }).join('')}</div></div>` : ''}
+   </div>
    ${p.colores.length ? (() => { const cs = cOrder(p), cOff = c => outC(p, c) || (S.s ? outS(p, S.s, c) : false), nOk = cs.filter(c => !cOff(c.n)).length; return `<div class="pblk"><p class="lbl">${S.c ? `Color: <b>${esc(S.c)}</b>` : S.s ? `Colores en talla <b>${esc(S.s)}</b>` : 'Color'}${S.s ? ` <span class="lcnt">· ${nOk ? plural2(nOk, 'disponible', 'disponibles') : 'ninguno disponible'}</span>` : ''}</p><div class="opts copts${cs.length > 5 ? ' many' : ''}">${cs.map(c => { const all = outC(p, c.n), os = !all && S.s && outS(p, S.s, c.n), q = qtySum(p, c.n, S.s); return `<button class="opt cpill${all ? ' off' : ''}${os ? ' soft' : ''}" data-k="${esc(p._id)}" data-c="${esc(c.n)}" aria-pressed="${S.c === c.n}" ${all ? 'disabled title="No disponible"' : os ? `title="No hay en talla ${esc(S.s)}"` : dscC(p, c.n) ? 'title="Color descontinuado"' : ''}><span class="dot" style="background:${safeHex(c.h) || colHex(c.n)}"></span>${esc(fs ? cShort(c.n) : c.n)}${os ? `<small class="nosz">sin ${esc(S.s)}</small>` : q !== undefined ? `<small class="qn ${qCls(q)}"><i class="qd"></i>${qLbl(q)}</small>` : ''}${dscC(p, c.n) && !p.descontinuado ? '<small class="dsct">descont.</small>' : ''}</button>` }).join('')}</div>${S.s && !nOk ? `<p class="note small">La talla ${esc(S.s)} no está disponible en ningún color por ahora.</p>` : ''}</div>` })() : ''}
    <div class="pbuy"><div class="qty"><button data-k="${esc(p._id)}" data-q="-1" aria-label="Menos">−</button><span>${S.n}</span><button data-k="${esc(p._id)}" data-q="1" aria-label="Más">+</button></div><button class="btn padd" data-k="${esc(p._id)}" data-add ${p.agotado ? 'disabled' : ''}>${SVG('<path d="M6 7h12l-1 13H7z"/><path d="M9 7a3 3 0 0 1 6 0"/>')}Agregar ${multi ? esc(String(p.nombre).split(' ')[0].toLowerCase()) : 'a mi selección'}</button>${multi ? '' : `<button class="pfav" data-fav="${esc(g.id)}" aria-pressed="${fav}" aria-label="${fav ? 'Quitar de favoritos' : 'Guardar en favoritos'}" title="${fav ? 'Quitar de favoritos' : 'Guardar en favoritos'}">${SVG('<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>')}</button>`}</div>
    ${(() => { const k = skuOf(p, S.c, S.s); return k ? `<p class="psku">SKU <b>${esc(k)}</b><button class="lnkb" data-copysku="${esc(k)}">Copiar</button></p>` : p.skus && Object.keys(p.skus).length && (!S.c || (sz.length && !S.s)) ? '<p class="psku mute">Elige color y talla para ver el SKU</p>' : '' })()}
@@ -466,7 +469,7 @@ function drawP0() {
    ${allSz.length ? `<div><dt>Tallas</dt><dd>${allSz.map(esc).join(' · ')}</dd></div>` : ''}
   </dl>${tags.length ? `<div class="tagl">${tags.map(t => `<button class="tg" data-tipo-go="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : ''}</div>
   <div class="ppanel" data-pp="a" ${ptab === 'a' ? '' : 'hidden'}>${allSz.length ? `<p class="note">Tallas de este modelo:</p><div class="pszl">${allSz.map(s => `<span>${esc(s)}</span>`).join('')}</div>` : '<p class="note">Talla única.</p>'}<button class="glink" data-guia="${esc(p0._id)}">${SVG('<path d="M3 17 17 3l4 4L7 21z"/><path d="m7 13 2 2M10 10l2 2M13 7l2 2"/>')}Ver la guía de tallas de ${esc(g.marca)}</button></div>
-  ${sets.length ? `<div class="pcomp"><p class="lbl">${g.set ? 'Otros conjuntos con estas prendas' : 'Completa tu conjunto'}</p>${sets.map(x => { const parts = x.items.filter(p => g.set || p !== p0); const ph = (parts[0]?.imgs?.[0]) || x.img; return `<button class="pcrow" data-g="${esc(x.id)}">${ph ? `<img loading="lazy" src="${esc(imgUrl(ph.t))}" alt="">` : '<span class="ph0"></span>'}<span><b>${esc(x.nombre || parts.map(p => p.nombre).join(' + '))}</b><em>${x.items.map(p => esc(codeL(p))).filter(Boolean).join(' · ')}</em></span><i>Ver conjunto ${SVG('<path d="m9 6 6 6-6 6"/>')}</i></button>` }).join('')}</div>` : ''}
+  ${sets.length && (multi || g.set) ? `<div class="pcomp"><p class="lbl">${g.set ? 'Otros conjuntos con estas prendas' : 'Completa tu conjunto'}</p>${sets.map(x => { const parts = x.items.filter(p => g.set || p !== p0); const ph = (parts[0]?.imgs?.[0]) || x.img; return `<button class="pcrow" data-g="${esc(x.id)}">${ph ? `<img loading="lazy" src="${esc(imgUrl(ph.t))}" alt="">` : '<span class="ph0"></span>'}<span><b>${esc(x.nombre || parts.map(p => p.nombre).join(' + '))}</b><em>${x.items.map(p => esc(codeL(p))).filter(Boolean).join(' · ')}</em></span><i>Ver conjunto ${SVG('<path d="m9 6 6 6-6 6"/>')}</i></button>` }).join('')}</div>` : ''}
   ${rel.length ? `<div class="psim"><p class="lbl">Modelos similares</p><div class="rel">${rel.map(x => `<button data-g="${esc(x.id)}">${x.img ? `<img loading="lazy" src="${esc(imgUrl(x.img.t))}" alt="">` : '<span class="ph0"></span>'}<b>${x.items.map(p => esc(p.nombre)).join(' + ')}</b>${x.marca !== g.marca ? `<em>${esc(x.marca)}</em>` : ''}${SHOWP && isFinite(x.price) ? `<em>${money(x.price)}</em>` : ''}</button>`).join('')}</div></div>` : ''}
  </div>`;
 }
@@ -602,7 +605,7 @@ const api = {
 };
 async function openAdmin() {
   if (!isAdmin) return;
-  ADMp ??= import('./admin.js?v=56').then(m => { m.init(api); return m }); ADM = await ADMp;
+  ADMp ??= import('./admin.js?v=58').then(m => { m.init(api); return m }); ADM = await ADMp;
   ADM.open();
 }
 
