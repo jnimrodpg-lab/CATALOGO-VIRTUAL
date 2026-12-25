@@ -1,7 +1,7 @@
 // Cloudflare Pages Function · /api/bsale-webhook
 // Bsale avisa aquí cada cambio de stock (cada venta). Se vuelve a consultar el dato en Bsale
 // (nunca se confía en el aviso) y, si es de la sucursal principal, se guarda en Firestore:
-// documento stock/pg → d.{SKU} = 1 disponible / 0 no disponible.
+// documentos stock/s0…s7 → d.{SKU} = 1 disponible / 0 no disponible (y stockq/s0…s7 con la cantidad).
 // Variables en Cloudflare: BSALE_TOKEN y FIREBASE_SERVICE_ACCOUNT (secretos),
 // BSALE_SUCURSAL (opcional, por defecto "TIENDAS PG"), BSALE_CPN_ID (opcional, tu cpnId de Bsale).
 
@@ -41,10 +41,20 @@ async function process(body, env) {
     upd[k] = q > 0 ? 1 : 0; qty[k] = q;
   }
   if (!Object.keys(upd).length) return;
-  await saveStock(env, upd, 'stock/pg');
-  // Cantidades para el equipo (documento privado): se guardan con tope, por ejemplo 6 = «6+»
-  try { const tope = await getTope(env); await saveStock(env, Object.fromEntries(Object.entries(qty).map(([k, q]) => [k, Math.min(q, tope)])), 'stockq/pg') } catch (e) { console.log('stockq', e.message) }
+  // Se guarda repartido en 8 documentos (stock/s0…s7 y stockq/s0…s7), igual que /api/stock-sync.
+  // Cantidades para el equipo (documento privado): con tope, por ejemplo 6 = «6+»
+  let tope = 6; try { tope = await getTope(env) } catch (e) { }
+  const S = {}, Q = {};
+  for (const k of Object.keys(upd)) { const i = shardOf(k); (S[i] ||= {})[k] = upd[k]; (Q[i] ||= {})[k] = Math.min(qty[k], tope) }
+  const sa = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT), base = `projects/${sa.project_id}/databases/(default)/documents/`;
+  const fp = k => 'd.`' + k.replace(/[`\\]/g, '\\$&') + '`', I = v => ({ integerValue: String(v) });
+  const w = (doc, m) => ({ update: { name: base + doc, fields: { d: { mapValue: { fields: Object.fromEntries(Object.entries(m).map(([k, v]) => [k, I(v)])) } }, updated: I(Date.now()) } }, updateMask: { fieldPaths: [...Object.keys(m).map(fp), 'updated'] } });
+  const writes = []; for (const i of Object.keys(S)) writes.push(w('stock/s' + i, S[i]), w('stockq/s' + i, Q[i]));
+  const tok = await gToken(sa);
+  const r = await fetch(`https://firestore.googleapis.com/v1/${base.slice(0, -1)}:commit`, { method: 'POST', headers: { authorization: 'Bearer ' + tok, 'content-type': 'application/json' }, body: JSON.stringify({ writes }) });
+  if (!r.ok) throw new Error('Firestore ' + r.status + ' ' + (await r.text()).slice(0, 200));
 }
+function shardOf(k) { let h = 0x811c9dc5; for (let i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0 } return h % 8 }
 let TOPE = null, TOPE_AT = 0;
 async function getTope(env) {
   if (TOPE && Date.now() - TOPE_AT < 10 * 60 * 1000) return TOPE;
