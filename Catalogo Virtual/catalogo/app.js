@@ -635,7 +635,7 @@ const api = {
 };
 async function openAdmin() {
   if (!isAdmin) return;
-  ADMp ??= import('./admin.js?v=59').then(m => { m.init(api); return m }); ADM = await ADMp;
+  ADMp ??= import('./admin.js?v=60').then(m => { m.init(api); return m }); ADM = await ADMp;
   ADM.open();
 }
 
@@ -796,7 +796,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-guia
 
 // ======================= Tablet y táctil =======================
 const LS = { get: k => { try { return localStorage.getItem(k) } catch (e) { return null } }, set: (k, v) => { try { localStorage.setItem(k, v) } catch (e) { } } };
-const tip = (html, ms = 0) => { const t = $('#tip'); t.innerHTML = html + '<button data-tipx>Entendido</button>'; t.hidden = false; clearTimeout(tip.tm); if (ms) tip.tm = setTimeout(() => t.hidden = true, ms) };
+const tip = (html, ms = 0) => { const t = $('#tip'); t.innerHTML = '<span>' + html + '</span><button data-tipx>Entendido</button>'; t.hidden = false; clearTimeout(tip.tm); if (ms) tip.tm = setTimeout(() => t.hidden = true, ms) };
 document.addEventListener('click', e => { if (e.target.closest('[data-tipx]')) $('#tip').hidden = true });
 
 // --- altura del encabezado y del área visible (teclado abierto) ---
@@ -930,7 +930,9 @@ addEventListener('appinstalled', () => { $('#install').hidden = true });
 if ('serviceWorker' in navigator && !window.__FAKE_FB && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
 { const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1);
   const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
-  if (ios && !standalone && !LS.get('cat-iostip')) setTimeout(() => { LS.set('cat-iostip', '1'); tip('Para usar el catálogo como app en tu iPad: toca <b>Compartir</b> <span aria-hidden="true">⬆︎</span> y luego <b>«Agregar a inicio»</b>.') }, 6000); }
+  // una sola vez, después de un rato de uso, y se va sola
+  const dev = /iPhone|iPod/.test(navigator.userAgent) ? 'iPhone' : 'iPad';
+  if (ios && !standalone && !LS.get('cat-iostip')) setTimeout(() => { if (document.querySelector('dialog[open]')) return; LS.set('cat-iostip', '1'); tip(`¿Lo usas seguido? Instálalo en tu ${dev}: <b>Compartir</b> <span aria-hidden="true">⬆︎</span> → <b>Agregar a inicio</b>.`, 12000) }, 45000); }
 
 // ======================= Android y Windows =======================
 // Botón «atrás» de Android (y gesto de deslizar desde el borde): cierra lo que esté abierto
@@ -987,9 +989,21 @@ new MutationObserver(() => { const im = document.querySelector('#pd .main img[da
 
 // ======================= Franja de temporada fija =======================
 { const tb = $('#tband'), root = document.documentElement;
-  const setTb = () => root.style.setProperty('--tbh', !tb.hidden && tb.classList.contains('fija') ? tb.getBoundingClientRect().height + 'px' : '0px');
+  const setTb = () => root.style.setProperty('--tbh', !tb.hidden && tb.classList.contains('fija') && getComputedStyle(tb).position === 'sticky' ? tb.getBoundingClientRect().height + 'px' : '0px');
   new ResizeObserver(setTb).observe(tb); new MutationObserver(setTb).observe(tb, { attributes: true, attributeFilter: ['hidden', 'class'] }); setTb();
   let tk = 0; addEventListener('scroll', () => { if (tk) return; tk = requestAnimationFrame(() => { tk = 0; if (tb.hidden || !tb.classList.contains('fija')) return; const hh = parseFloat(getComputedStyle(root).getPropertyValue('--hh')) || 0; tb.classList.toggle('stuck', tb.getBoundingClientRect().top <= hh + 1 && scrollY > 10) }) }, { passive: true });
+}
+
+// ======================= Celular: el encabezado se esconde al bajar y vuelve al subir =======================
+{ const mq = matchMedia('(max-width:760px)'); let lastY = scrollY, acc = 0, rk = 0;
+  addEventListener('scroll', () => { if (rk) return; rk = requestAnimationFrame(() => { rk = 0;
+    const y = scrollY, dy = y - lastY; lastY = y;
+    if (!mq.matches || document.querySelector('dialog[open]') || document.activeElement?.id === 'q') { document.body.classList.remove('hdhide'); return }
+    const hh = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hh')) || 120;
+    acc = (dy > 0) === (acc > 0) ? acc + dy : dy;
+    if (y < hh + 60 || acc < -24) document.body.classList.remove('hdhide'); else if (acc > 24) document.body.classList.add('hdhide');
+  }) }, { passive: true });
+  mq.addEventListener?.('change', () => document.body.classList.remove('hdhide'));
 }
 
 // ======================= Cuenta regresiva de temporada =======================

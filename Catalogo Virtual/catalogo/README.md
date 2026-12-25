@@ -530,3 +530,10 @@ Datos de tu tienda que se muestran en el catálogo. Se guardan en `publico/web` 
 
 Arriba hay una vista previa en vivo. Los cambios se aplican al tocar «Guardar cambios». El catálogo recuerda estos datos en cada dispositivo, así carga directo con tu nombre y logo.
 El nombre de la app instalada (ícono en la pantalla de inicio) sale de `manifest.webmanifest`; cámbialo ahí si quieres que también diga el nombre de tu tienda.
+
+## Celular: más espacio para las prendas
+
+- El encabezado (logo, búsqueda y pestañas) se esconde al deslizar hacia abajo y vuelve apenas deslizas hacia arriba. Queda fija solo una barra delgada con «Filtrar», el número de modelos y el orden.
+- La franja amarilla de temporada no queda fija en el celular (en tablet y computadora sí) y es más compacta.
+- En el celular no se muestra el selector de tamaño de fotos; quedan 2 columnas.
+- El aviso para instalar la app en iPhone o iPad sale una sola vez, después de 45 segundos de uso, en una línea, y se va solo a los 12 segundos.

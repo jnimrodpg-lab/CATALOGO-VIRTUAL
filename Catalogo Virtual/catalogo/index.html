@@ -973,6 +973,29 @@ body.nocart .pdx .pbuy .pfav[aria-pressed=true]:not(.wide)::after{content:"En fa
 .logo{display:inline-flex;align-items:center;gap:12px}.logo .lname{display:block;color:var(--ink);margin:0}.logo .logoimg{height:44px;max-width:180px;width:auto;object-fit:contain;display:block}
 @media(max-width:760px){.logo .logoimg{height:34px;max-width:120px}}
 #fcontact{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;font-size:14px}#fcontact .flinks{display:flex;gap:14px}#fcontact a{color:inherit;text-decoration:underline;text-underline-offset:3px}
+/* ---------- celular: más pantalla para las prendas ---------- */
+@media(max-width:760px){
+ header{transition:transform .25s ease}
+ body.hdhide header{transform:translateY(-100%)}
+ body.hdhide .shop .bar{top:0!important}
+ .shop .bar{transition:top .25s ease}
+ .tband.fija{position:static}
+ .tband .wrap{flex-wrap:wrap;gap:6px 8px;min-height:0;padding-block:7px}
+ .tband .tcount{font-size:13px;white-space:nowrap;padding:4px 10px}
+ .tband button{min-height:30px;padding:0 12px;font-size:12.5px;white-space:nowrap}
+ .shop .bar{flex-wrap:nowrap;gap:8px;padding:8px 0;margin-bottom:10px}
+ .shop .bar > div:not(.bright){min-width:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .shop .bar .count{font-size:13px}
+ .shop .bar #dbnote{display:none}
+ .shop .bar .bright{display:flex;align-items:center;gap:6px;flex:none}
+ .shop .bar .dens{display:none}
+ .shop .bar select{max-width:118px;font-size:13px;min-height:38px;padding:0 26px 0 10px}
+ .shop .bar .clear{font-size:13px;white-space:nowrap;padding:0 6px}
+ .shop .bar .fopen{min-height:38px;padding:0 14px;font-size:14px}
+ .ctip{left:12px;right:12px;transform:none;max-width:none;bottom:calc(12px + env(safe-area-inset-bottom));padding:10px 10px 10px 14px;font-size:13.5px;line-height:1.35;border-radius:12px}
+ .ctip button{min-height:34px;padding:0 12px}
+}
+.ctip > span{flex:1;min-width:0}
 /* app instalada */
 @media(display-mode:standalone){.promo{display:none}}
 </style>
