@@ -193,8 +193,38 @@ function setProducts(list) {
 // varias novedades seguidas (stock, cantidades, ajustes) → un solo redibujo
 let soonT = 0;
 function soon() { if (soonT) return; soonT = requestAnimationFrame(() => { soonT = 0; if (!P.length) return; render(true); if ($('#dlg').open && cur) drawP(); drawCart(); ADM?.refresh() }) }
+// ---------- Mi tienda: nombre, logo, portada, contacto y color (publico/web → tienda) ----------
+const SDEF = { aviso: 'Catálogo interno 2026 · Arma tu selección y envíala por WhatsApp', nombre: 'Catálogo 2026', sub: 'Multimarca · lencería y ropa interior', kicker: 'Colección multimarca', titulo: 'Catálogo 2026', texto: 'Todas nuestras marcas en un solo lugar. Elige una marca, explora cada modelo con sus tallas y colores, y arma tu selección para el pedido.' };
+const tienda = () => ({ ...SDEF, ...(WEB.tienda || {}) });
+const safeUrl = u => /^(https:\/\/|data:image\/(png|jpeg|webp|svg\+xml);base64,)/i.test(String(u || '').trim()) ? String(u).trim() : '';
+const socialUrl = (k, v) => { v = String(v || '').trim(); if (!v) return ''; if (/^https:\/\//i.test(v)) return v; const h = v.replace(/^@/, ''); return { instagram: 'https://instagram.com/', facebook: 'https://facebook.com/', tiktok: 'https://www.tiktok.com/@' }[k] + encodeURIComponent(h) };
+let WEBOK = false, TCACHE = null;
+try { TCACHE = JSON.parse(localStorage.getItem('cat-tienda') || 'null') } catch (e) { }
+function applyStore(t0) {
+  const t = t0 || (WEBOK ? tienda() : { ...SDEF, ...(TCACHE || {}) }), logo = safeUrl(t.logo), modo = logo ? (t.modo || 'ambos') : 'texto';
+  if (WEBOK && !t0) try { localStorage.setItem('cat-tienda', JSON.stringify(WEB.tienda || {})) } catch (e) { }
+  const lg = document.querySelector('header .logo');
+  if (lg) lg.innerHTML = `${modo !== 'texto' ? `<img class="logoimg" src="${esc(logo)}" alt="${esc(t.nombre)}">` : ''}${modo !== 'logo' ? `<span class="lname">${esc(t.nombre)}${t.sub ? `<small>${esc(t.sub)}</small>` : ''}</span>` : ''}`;
+  const pr = document.querySelector('.promo'); if (pr) { pr.hidden = !String(t.aviso || '').trim(); const pw = pr.querySelector('.wrap'); if (pw) pw.innerHTML = String(t.aviso || '').split(/\s+·\s+/).map(x => `<span>${esc(x)}</span>`).join('<span class="sep">·</span>') }
+  if (!/ · /.test(document.title) || t0) document.title = t.nombre; document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute('content', t.nombre);
+  const h = document.querySelector('.hero'); if (h) {
+    const k = h.querySelector('.kicker'); if (k) k.textContent = t.kicker || '';
+    const w = String(t.titulo || t.nombre).trim().split(/\s+/), h1 = h.querySelector('h1'); if (h1) h1.innerHTML = w.length > 1 ? `${esc(w.slice(0, -1).join(' '))} <i>${esc(w.at(-1))}</i>` : esc(w[0] || '');
+    const p = h.querySelector('h1 + p'); if (p) p.textContent = t.texto || '';
+  }
+  const fb0 = document.querySelector('footer .wrap > b'); if (fb0) fb0.textContent = t.nombre;
+  let fc = document.querySelector('#fcontact'); if (!fc) { fc = document.createElement('div'); fc.id = 'fcontact'; document.querySelector('footer .wrap')?.append(fc) }
+  const wa = waNum(), links = [['instagram', 'Instagram'], ['facebook', 'Facebook'], ['tiktok', 'TikTok']].map(([k, l]) => { const u = socialUrl(k, t[k]); return u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${l}</a>` : '' }).filter(Boolean);
+  if (wa) links.unshift(`<a href="https://wa.me/${wa}" target="_blank" rel="noopener">WhatsApp</a>`);
+  fc.innerHTML = [t.direccion && `<span>${esc(t.direccion)}</span>`, t.horario && `<span>${esc(t.horario)}</span>`, links.length && `<span class="flinks">${links.join('')}</span>`].filter(Boolean).join('');
+  const col = /^#[0-9a-f]{6}$/i.test(t.color || '') ? t.color : '';
+  const root = document.documentElement.style; if (col) { root.setProperty('--rose', col); root.setProperty('--gold', col) } else { root.removeProperty('--rose'); root.removeProperty('--gold') }
+  let ic = document.querySelector('link[rel="icon"]#ticon'); if (logo) { if (!ic) { ic = document.createElement('link'); ic.rel = 'icon'; ic.id = 'ticon'; document.head.append(ic) } ic.href = logo } else ic?.remove();
+}
+const waNum = () => String((WEB.tienda || {}).whatsapp || C.whatsapp || '').replace(/\D/g, '');
+if (TCACHE && Object.keys(TCACHE).length) queueMicrotask(() => applyStore({ ...SDEF, ...TCACHE }));
 const cartOn = () => WEB.carrito !== false;
-function applyCart() { const on = cartOn(); document.body.classList.toggle('nocart', !on); if (!on && document.body.classList.contains('cartdock')) { document.body.classList.remove('cartdock'); $('#cart')?.close?.() } }
+function applyCart() { applyStore(); const on = cartOn(); document.body.classList.toggle('nocart', !on); if (!on && document.body.classList.contains('cartdock')) { document.body.classList.remove('cartdock'); $('#cart')?.close?.() } }
 function regen() {
   applyCart();
   const have = GENS.filter(g => P.some(p => p._gen === g[0]));
@@ -312,7 +342,7 @@ function heading(n, nb, lbl) {
   $('#ctitle').textContent = title;
   const bdoc = marca && Object.values(BR).find(b => b.nombre === marca);
   $('#cintro').textContent = bdoc?.desc || (lbl ? `${lbl}${st.cj ? '. Toca un conjunto para ver sus prendas, colores y tallas.' : '. Usa los filtros para encontrar tu talla, color y tipo de prenda.'}` : n ? `${n} ${n === 1 ? 'modelo' : 'modelos'}${nb > 1 ? ` de ${nb} marcas` : ''}. Usa los filtros para encontrar tu talla, color y tipo de prenda.` : '');
-  document.title = (title === 'Todos los modelos' ? '' : title + ' · ') + 'Catálogo 2026';
+  document.title = (title === 'Todos los modelos' ? '' : title + ' · ') + (WEBOK ? tienda() : { ...SDEF, ...(TCACHE || {}) }).nombre;
 }
 // ---------- menú desplegable por público ----------
 function megaHTML(gen) {
@@ -496,7 +526,7 @@ function drawCart() {
   const txt = cart.length ? 'Pedido\n' + Object.entries(by).map(([m, l]) => `\n${m}\n` + l.map(i => `• ${i.code ? i.code + ' ' : ''}${i.name} – ${i.c || '—'} – Talla ${i.s} – ${i.n} und.${(k => k ? ' – SKU ' + k : '')(skuOf(P.find(x => x._id === i.id), i.c, i.s))}${SHOWP && i.pr ? ' – ' + money(i.pr * i.n) : ''}`).join('\n')).join('\n') + `\n\nTotal: ${cart.reduce((a, i) => a + i.n, 0)} prendas${SHOWP && tot ? ' – ' + money(tot) + (sinP ? ' (+ modelos sin precio)' : '') : ''}` : '';
   $('#ctot').textContent = SHOWP && tot ? `Total: ${money(tot)}${sinP ? ' + modelos sin precio' : ''}` : '';
   $('#sum').value = txt;
-  const wa = String(C.whatsapp || '').replace(/\D/g, '');
+  const wa = waNum();
   $('#wa').hidden = !(wa && txt); if (wa) $('#wa').href = `https://wa.me/${wa}?text=${encodeURIComponent(txt)}`;
 }
 
@@ -534,7 +564,7 @@ async function initFirebase() {
   const pubS = () => { if (legS === undefined || shS.some(x => x === undefined)) return; const m = Object.assign({}, legS.m, ...shS.map(x => x.m)); const at = Math.max(legS.at, ...shS.map(x => x.at)); const any = legS.n || shS.some(x => x.n); STK = any ? m : null; STOCK_AT = at; applyStock(); soon() };
   fsm.onSnapshot(fsm.doc(fb.db, 'stock', 'pg'), d => { legS = normSh(d.exists() ? d.data() : null); pubS() }, () => { legS = normSh(null); pubS() });
   SHID.forEach((id, i) => fsm.onSnapshot(fsm.doc(fb.db, 'stock', id), d => { shS[i] = normSh(d.exists() ? d.data() : null); pubS() }, () => { shS[i] = normSh(null); pubS() }));
-  fsm.onSnapshot(fsm.doc(fb.db, 'publico', 'web'), d => { WEB_ERR = ''; WEB = d.exists() ? d.data() || {} : {}; if (P.length) regen(); ADM?.refresh() }, err => { WEB_ERR = err.code || 'error'; ADM?.refresh() });
+  fsm.onSnapshot(fsm.doc(fb.db, 'publico', 'web'), d => { WEB_ERR = ''; WEB = d.exists() ? d.data() || {} : {}; WEBOK = true; applyStore(); if (P.length) regen(); ADM?.refresh() }, err => { WEB_ERR = err.code || 'error'; ADM?.refresh() });
   au.onAuthStateChanged(fb.auth, u => {
     user = u; isAdmin = !!(u && u.emailVerified && ADMINS.includes(String(u.email).toLowerCase()));
     $('#login').hidden = !!u; $('#openAdmin').hidden = !isAdmin;
@@ -588,9 +618,9 @@ const api = {
   setStockState(v) { STK = v?.d ? Object.fromEntries(Object.entries(v.d).map(([k, x]) => [skN(k), +x])) : null; STOCK_AT = v?.updated || 0; applyStock(); soon() },
   async saveStock(map) { const v = { d: map, updated: Date.now(), full: Date.now() }; if (window.__FAKE_STOCK) { window.__FAKE_STOCK.set(v); api.setStockState(v); ADM?.refresh(); return } await FS.setDoc(FS.doc(fb.db, 'stock', 'pg'), v) },
   stockOf, noDisp,
-  webErr() { return WEB_ERR }, web() { return WEB },
-  setWebState(v) { WEB = v || {}; applyCart() },
-  async setWeb(v) { if (window.__FAKE_WEBST) { WEB = { ...WEB, ...v }; window.__FAKE_WEBST.set(WEB); regen(); ADM?.refresh(); return } await FS.setDoc(FS.doc(fb.db, 'publico', 'web'), v, { merge: true }) },
+  webErr() { return WEB_ERR }, web() { return WEB }, sdef: SDEF,
+  setWebState(v) { WEB = v || {}; WEBOK = true; applyCart() },
+  async setWeb(v) { if (window.__FAKE_WEBST) { WEB = { ...WEB, ...v }; WEBOK = true; window.__FAKE_WEBST.set(WEB); regen(); ADM?.refresh(); return } await FS.setDoc(FS.doc(fb.db, 'publico', 'web'), v, { merge: true }) },
   tempWhy, tcfg, TDEF,
   // ---------- respaldos: copia de cada marca antes de sincronizar, para poder deshacer ----------
   async bkPut(id, v) { if (window.__FAKE_FB) { const all = JSON.parse(localStorage.getItem('catalogo-preview-respaldos') || '{}'); all[id] = JSON.parse(JSON.stringify(v)); try { localStorage.setItem('catalogo-preview-respaldos', JSON.stringify(all)) } catch (e) { throw new Error('El navegador no tiene espacio para el respaldo de la vista previa') } return } await FS.setDoc(FS.doc(fb.db, 'respaldos', id), v) },
@@ -605,7 +635,7 @@ const api = {
 };
 async function openAdmin() {
   if (!isAdmin) return;
-  ADMp ??= import('./admin.js?v=58').then(m => { m.init(api); return m }); ADM = await ADMp;
+  ADMp ??= import('./admin.js?v=59').then(m => { m.init(api); return m }); ADM = await ADMp;
   ADM.open();
 }
 
@@ -686,7 +716,7 @@ try {
   const d = await (await fetch('data.json')).json();
   SP = d.spots || {}; PG = d.pages || []; SEED = d.seed || [];
 } catch (e) { }
-if (window.__FAKE_FB) { window.__catDbg = { setStockQ: v => api.setStockQ(v, true), stq: () => STQ }; await window.__FAKE_FB({ setStockState: v => api.setStockState(v), setWebState: v => { WEB = v || {}; applyCart() }, setBR: v => { BR = v; setProducts(Object.values(BR).flatMap(b => (b.productos || []).map(p => ({ ...p, marca: b.nombre })))) }, setFS: (f, db) => { FS = f; fb.db = db }, setAdmin: () => { isAdmin = true; $('#openAdmin').hidden = false; render(true); if (location.hash === '#admin') openAdmin() } }); try { const v = JSON.parse(localStorage.getItem('catalogo-preview-stockq') || 'null'); api.setStockQ(v || {}, true) } catch (e) { } }
+if (window.__FAKE_FB) { window.__catDbg = { setStockQ: v => api.setStockQ(v, true), stq: () => STQ }; await window.__FAKE_FB({ setStockState: v => api.setStockState(v), setWebState: v => { WEB = v || {}; WEBOK = true; applyCart() }, setBR: v => { BR = v; setProducts(Object.values(BR).flatMap(b => (b.productos || []).map(p => ({ ...p, marca: b.nombre })))) }, setFS: (f, db) => { FS = f; fb.db = db }, setAdmin: () => { isAdmin = true; $('#openAdmin').hidden = false; render(true); if (location.hash === '#admin') openAdmin() } }); try { const v = JSON.parse(localStorage.getItem('catalogo-preview-stockq') || 'null'); api.setStockQ(v || {}, true) } catch (e) { } }
 else if (CONFIG_OK) {
   $('#login').hidden = false;
   initFirebase().catch(e => { $('#demo').hidden = false; $('#demo').textContent = 'No se pudo conectar con Firebase: ' + (e.message || e) + '. Mostrando la copia de Jacky Form.'; setProducts(SEED) });

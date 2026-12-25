@@ -970,6 +970,9 @@ body.nocart .pdx .pbuy .pfav[aria-pressed=true]:not(.wide)::after{content:"En fa
 .pdx .pcjs:has(.pcjc:only-child) .pcjc{flex:1}
 .pdx .pszrow{display:flex;flex-direction:column;gap:16px}
 @media(min-width:600px){.pdx .pszrow.hascj{display:grid;grid-template-columns:minmax(0,1fr) minmax(200px,44%);gap:14px 20px;align-items:start}.pdx .pszrow.hascj .pcjc{width:100%}.pdx .pszrow.hascj .pcjs{flex-direction:column;gap:8px;max-height:132px;overflow-y:auto}.pdx .pszrow.hascj .pcjc b{max-width:100%}}
+.logo{display:inline-flex;align-items:center;gap:12px}.logo .lname{display:block;color:var(--ink);margin:0}.logo .logoimg{height:44px;max-width:180px;width:auto;object-fit:contain;display:block}
+@media(max-width:760px){.logo .logoimg{height:34px;max-width:120px}}
+#fcontact{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;font-size:14px}#fcontact .flinks{display:flex;gap:14px}#fcontact a{color:inherit;text-decoration:underline;text-underline-offset:3px}
 /* app instalada */
 @media(display-mode:standalone){.promo{display:none}}
 </style>

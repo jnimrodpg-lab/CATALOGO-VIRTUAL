@@ -519,3 +519,14 @@ La revisión de cada minuto ahora es más liviana: pide la lista de ventas del d
 En tablet vertical, la foto ocupa hasta el 70 % de la pantalla, con «Anterior / Siguiente» en sus esquinas de abajo. Las miniaturas van en su propia fila debajo de la foto, así no se tapan. Si la prenda tiene muchos colores (dos filas), la foto se achica lo justo para que la talla y todos los colores se vean sin hacer scroll. Con más de 5 colores, los botones de color son un poco más compactos. Favoritos y descripción aparecen al hacer scroll.
 
 **Completa tu conjunto en la primera pantalla:** en la ficha de una prenda, a la derecha de las tallas (a la altura de «Guía de tallas»), aparece una tarjeta compacta con la foto y el nombre de la prenda que hace conjunto, y «Ver conjunto ›». Si hay varios conjuntos, las tarjetas van una debajo de otra. En celular, la tarjeta va debajo de las tallas. En tablet vertical, la foto se ajusta para que esta tarjeta también entre sin hacer scroll.
+
+## Mi tienda (Panel → Mi tienda)
+
+Datos de tu tienda que se muestran en el catálogo. Se guardan en `publico/web` (campo `tienda`), así que valen para todos los dispositivos:
+- **Identidad:** nombre (encabezado, pestaña del navegador, pie de página y panel), frase corta y logo. El logo se sube a Cloudinary; mejor en PNG transparente. También se usa como ícono de la pestaña. Puedes elegir si el encabezado muestra logo y nombre, solo logo o solo nombre.
+- **Portada:** barra de aviso de arriba (vacía = oculta; separa frases con « · »), texto pequeño, título grande (la última palabra va en cursiva) y texto de bienvenida.
+- **Contacto:** WhatsApp para pedidos (reemplaza al de config.js), Instagram, Facebook, TikTok, dirección y horario. Aparecen al pie de página.
+- **Color principal:** 6 colores sugeridos o cualquier otro.
+
+Arriba hay una vista previa en vivo. Los cambios se aplican al tocar «Guardar cambios». El catálogo recuerda estos datos en cada dispositivo, así carga directo con tu nombre y logo.
+El nombre de la app instalada (ícono en la pantalla de inicio) sale de `manifest.webmanifest`; cámbialo ahí si quieres que también diga el nombre de tu tienda.
