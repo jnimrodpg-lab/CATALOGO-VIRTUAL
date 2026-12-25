@@ -509,3 +509,11 @@ La clave solo sirve para pedir una actualización: no deja ver ni cambiar ningú
 - El botón «Sincronizar todo el stock ahora» del panel usa esta misma función (con tu sesión), así que funciona aunque todavía no hayas creado `SYNC_KEY`.
 - Al terminar la primera pasada completa, se vacían los documentos viejos `stock/pg` y `stockq/pg`; el tope «6+» sigue en `stockq/pg`. El webhook también guarda ya en el formato repartido.
 - Si cambias el tope en el panel, se lanza sola una sincronización completa para aplicarlo.
+
+## Stock en vivo al abrir una prenda (equipo)
+
+Cuando alguien del equipo (o el administrador) abre una prenda con la sesión iniciada, la app consulta a Bsale en ese momento el stock exacto de sus SKU (`functions/api/stock-live.js`) y lo muestra en 1 a 3 segundos. Arriba de la tabla de stock aparece «Consultando Bsale…» y después «● En vivo · consultado recién». Lo consultado se guarda para todos. La misma prenda se vuelve a consultar como mucho cada 15 segundos.
+
+La revisión de cada minuto ahora es más liviana: pide la lista de ventas del día sin detalle, y el detalle solo de las ventas nuevas. Su memoria de cantidades solo se lee y guarda cuando hubo cambios.
+
+En tablet vertical, la foto ocupa el 70 % de la pantalla. El nombre, las tallas y los colores van debajo, y favoritos y descripción aparecen al hacer scroll.
