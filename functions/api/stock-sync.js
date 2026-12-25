@@ -46,8 +46,9 @@ export async function onRequest({ request, env }) {
     // ---- 1) revisión rápida: ventas, devoluciones y notas de crédito nuevas ----
     if (mode !== 'full' || st.lastId) {
       const cap = fullDue ? 12 : budget;    // si toca la completa, la rápida usa poco
-      const day = 86400, now = Math.floor(Date.now() / 1000), range = `[${now - 2 * day},${now + day}]`;
-      const base = `/v1/documents.json?officeid=${office.id}&emissiondaterange=${range}&expand=[details]`;
+      const day = 86400, now = Math.floor(Date.now() / 1000), range = `[${now - day},${now + day}]`;
+      // lista liviana (sin detalle); el detalle se pide solo para los documentos nuevos
+      const base = `/v1/documents.json?officeid=${office.id}&emissiondaterange=${range}&fields=[id]`;
       const first = await bs(base + '&limit=50&offset=0');
       let docs = [...(first.items || [])];
       const count = first.count ?? docs.length;
@@ -58,8 +59,13 @@ export async function onRequest({ request, env }) {
       if (!st.lastId) { st.lastId = maxId; out.rapida = 'primera visita: se marcó el punto de partida' }
       else {
         const nuevos = docs.filter(d => d.id > st.lastId);
-        for (const d of nuevos) for (const x of d.details?.items || []) { const vid = x.variant?.id ?? x.variantId; if (vid && !pend.includes(vid)) pend.push(vid) }
-        if (nuevos.length) st.lastId = Math.max(st.lastId, ...nuevos.map(d => d.id));
+        nuevos.sort((a, b) => a.id - b.id);
+        for (const d of nuevos) {
+          if (left() < 3 || calls >= cap - 1) break;          // el resto, en la próxima visita
+          const det = await bs(`/v1/documents/${d.id}/details.json?limit=100`);
+          for (const x of det.items || []) { const vid = x.variant?.id ?? x.variantId; if (vid && !pend.includes(vid)) pend.push(vid) }
+          st.lastId = Math.max(st.lastId, d.id);
+        }
         let hechos = 0;
         while (pend.length && left() > 1 && calls < cap) {
           const vid = pend[0];
@@ -93,21 +99,24 @@ export async function onRequest({ request, env }) {
 
     // ---- 3) guardar solo lo que cambió ----
     const retope = st.tope !== tope;             // cambió el tope «6+»: se reescriben las cantidades
+    if (Object.keys(vals).length) await loadLast(env, st);
     const changed = Object.keys(vals).filter(k => retope || st.last[k] !== vals[k]);
     const writes = [];
     if (changed.length) {
       const S = Array.from({ length: NSH }, () => ({})), Q = Array.from({ length: NSH }, () => ({}));
       for (const k of changed) { const i = shardOf(k); S[i][k] = vals[k] > 0 ? 1 : 0; Q[i][k] = Math.min(vals[k], tope); st.last[k] = vals[k] }
+      st.lastDirty = true;
       for (let i = 0; i < NSH; i++) if (Object.keys(S[i]).length) { writes.push(mapWrite(env, 'stock/s' + i, S[i]), mapWrite(env, 'stockq/s' + i, Q[i])) }
     }
     if (fullDone && retope && st.fullTope === tope) st.tope = tope;
     // al terminar la primera pasada completa se vacían los documentos viejos (stock/pg y stockq/pg)
     if (fullDone && !st.mig) { writes.push(delField(env, 'stock/pg', 'd'), delField(env, 'stockq/pg', 'd')); st.mig = 1 }
     st.chk = Date.now();
-    writes.push(plainWrite(env, 'stock/estado', { chk: st.chk, fullAt: st.fullAt || 0, skus: Object.keys(st.last).length }));
+    if (st.lastLoaded) st.lastN = Object.keys(st.last).length;
+    writes.push(plainWrite(env, 'stock/estado', { chk: st.chk, fullAt: st.fullAt || 0, skus: st.lastN || 0 }));
     await commit(env, writes);
     await setState(env, st);
-    return json({ ...out, cambios: changed.length, fullDone, fullOff: st.fullOff, fullTotal: st.fullTotal || null, skus: Object.keys(st.last).length, consultasBsale: calls, ms: Date.now() - t0 });
+    return json({ ...out, cambios: changed.length, fullDone, fullOff: st.fullOff, fullTotal: st.fullTotal || null, skus: st.lastN, consultasBsale: calls, ms: Date.now() - t0 });
   } catch (err) { return json({ ok: false, error: String(err?.message || err) }, 502) }
 }
 
@@ -139,25 +148,33 @@ async function commit(env, writes) {
   if (!r.ok) throw new Error('Firestore ' + r.status + ' ' + (await r.text()).slice(0, 200));
 }
 // estado interno (solo lo lee esta función; las reglas no lo exponen)
+const SF = ['lastId', 'fullOff', 'fullAt', 'fullTotal', 'chk', 'tope', 'fullTope', 'mig', 'lastN'];
 async function getState(env) {
   const tok = await gToken(saOf(env));
-  const r = await fetch(FSURL(env) + 'stocksync/pg', { headers: { authorization: 'Bearer ' + tok } });
-  const base = { lastId: 0, fullOff: 0, fullAt: 0, fullTotal: 0, chk: 0, tope: 0, fullTope: 0, mig: 0, pend: [], last: {} };
-  if (r.status === 404) return base;
+  // sin «last» (puede pesar cientos de KB): se lee aparte solo cuando hay algo que comparar
+  const r = await fetch(FSURL(env) + 'stocksync/pg?' + [...SF, 'pend'].map(f => 'mask.fieldPaths=' + f).join('&'), { headers: { authorization: 'Bearer ' + tok } });
+  const st = { pend: [], last: {}, lastLoaded: false }; for (const k of SF) st[k] = 0;
+  if (r.status === 404) { st.lastLoaded = true; return st }
   if (!r.ok) throw new Error('Firestore ' + r.status);
   const f = (await r.json()).fields || {};
-  const st = { ...base }; for (const k of ['lastId', 'fullOff', 'fullAt', 'fullTotal', 'chk', 'tope', 'fullTope', 'mig']) st[k] = +(f[k]?.integerValue || 0);
+  for (const k of SF) st[k] = +(f[k]?.integerValue || 0);
   try { st.pend = JSON.parse(f.pend?.stringValue || '[]') } catch (e) { }
-  try { st.last = JSON.parse(f.last?.stringValue || '{}') } catch (e) { }
   return st;
+}
+async function loadLast(env, st) {
+  if (st.lastLoaded) return; st.lastLoaded = true;
+  const tok = await gToken(saOf(env));
+  const r = await fetch(FSURL(env) + 'stocksync/pg?mask.fieldPaths=last', { headers: { authorization: 'Bearer ' + tok } });
+  if (!r.ok) return;
+  try { st.last = JSON.parse((await r.json()).fields?.last?.stringValue || '{}') } catch (e) { st.last = {} }
 }
 async function setState(env, st) {
   const tok = await gToken(saOf(env));
-  let last = JSON.stringify(st.last || {});
-  if (last.length > 950000) last = '{}';    // muchísimos SKU: se deja de comparar y se reescribe todo
-  const fields = { pend: { stringValue: JSON.stringify(st.pend || []) }, last: { stringValue: last } };
-  for (const k of ['lastId', 'fullOff', 'fullAt', 'fullTotal', 'chk', 'tope', 'fullTope', 'mig']) fields[k] = I(st[k]);
-  const r = await fetch(FSURL(env) + 'stocksync/pg', { method: 'PATCH', headers: { authorization: 'Bearer ' + tok, 'content-type': 'application/json' }, body: JSON.stringify({ fields }) });
+  const fields = { pend: { stringValue: JSON.stringify(st.pend || []) } };
+  for (const k of SF) fields[k] = I(st[k]);
+  const mask = [...SF, 'pend'];
+  if (st.lastLoaded && st.lastDirty) { let last = JSON.stringify(st.last || {}); if (last.length > 950000) last = '{}'; fields.last = { stringValue: last }; mask.push('last') }
+  const r = await fetch(FSURL(env) + 'stocksync/pg?' + mask.map(f => 'updateMask.fieldPaths=' + f).join('&'), { method: 'PATCH', headers: { authorization: 'Bearer ' + tok, 'content-type': 'application/json' }, body: JSON.stringify({ fields }) });
   if (!r.ok) throw new Error('Firestore ' + r.status + ' ' + (await r.text()).slice(0, 200));
 }
 async function getTope(env) {
