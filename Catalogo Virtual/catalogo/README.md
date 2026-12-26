@@ -537,3 +537,11 @@ El nombre de la app instalada (ícono en la pantalla de inicio) sale de `manifes
 - La franja amarilla de temporada no queda fija en el celular (en tablet y computadora sí) y es más compacta.
 - En el celular no se muestra el selector de tamaño de fotos; quedan 2 columnas.
 - El aviso para instalar la app en iPhone o iPad sale una sola vez, después de 45 segundos de uso, en una línea, y se va solo a los 12 segundos.
+
+## Revisión de diseño (v62)
+
+- Se quitó la sección «Estilo» de Mi tienda: vuelve a usarse el estilo original.
+- En la ficha, el conjunto va al lado de las tallas solo si la columna de información es ancha. Si es angosta, va debajo, para que las tallas no se partan en dos filas.
+- En la portada, las cifras (marcas, modelos, tipos) quedan siempre en una sola fila.
+- En el panel en celular: los números de Inicio van de 2 en 2, el menú de abajo usa nombres cortos (Hoja, Sets, Tienda) y el interruptor del carrito ya no aprieta el texto.
+- Con teclado, el elemento enfocado se marca con un borde de color.

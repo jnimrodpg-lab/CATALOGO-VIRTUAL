@@ -201,6 +201,7 @@ const socialUrl = (k, v) => { v = String(v || '').trim(); if (!v) return ''; if 
 let WEBOK = false, TCACHE = null;
 try { TCACHE = JSON.parse(localStorage.getItem('cat-tienda') || 'null') } catch (e) { }
 function applyStore(t0) {
+  document.querySelector('#tstyle')?.remove(); document.querySelector('#tfonts')?.remove();
   const t = t0 || (WEBOK ? tienda() : { ...SDEF, ...(TCACHE || {}) }), logo = safeUrl(t.logo), modo = logo ? (t.modo || 'ambos') : 'texto';
   if (WEBOK && !t0) try { localStorage.setItem('cat-tienda', JSON.stringify(WEB.tienda || {})) } catch (e) { }
   const lg = document.querySelector('header .logo');
@@ -635,7 +636,7 @@ const api = {
 };
 async function openAdmin() {
   if (!isAdmin) return;
-  ADMp ??= import('./admin.js?v=60').then(m => { m.init(api); return m }); ADM = await ADMp;
+  ADMp ??= import('./admin.js?v=62').then(m => { m.init(api); return m }); ADM = await ADMp;
   ADM.open();
 }
 
