@@ -194,7 +194,7 @@ function setProducts(list) {
 let soonT = 0;
 function soon() { if (soonT) return; soonT = requestAnimationFrame(() => { soonT = 0; if (!P.length) return; render(true); if ($('#dlg').open && cur) drawP(); drawCart(); ADM?.refresh() }) }
 // ---------- Mi tienda: nombre, logo, portada, contacto y color (publico/web → tienda) ----------
-const SDEF = { aviso: 'Catálogo interno 2026 · Arma tu selección y envíala por WhatsApp', nombre: 'Catálogo 2026', sub: 'Multimarca · lencería y ropa interior', kicker: 'Colección multimarca', titulo: 'Catálogo 2026', texto: 'Todas nuestras marcas en un solo lugar. Elige una marca, explora cada modelo con sus tallas y colores, y arma tu selección para el pedido.' };
+const SDEF = { aviso: 'Catálogo interno 2026 · Arma tu selección y envíala por WhatsApp', nombre: 'Catálogo 2026', sub: 'Multimarca · lencería y ropa interior', portLogo: 'si', portNombre: 'no', portTexto: '', kicker: 'Colección multimarca', titulo: 'Catálogo 2026', texto: 'Todas nuestras marcas en un solo lugar. Elige una marca, explora cada modelo con sus tallas y colores, y arma tu selección para el pedido.' };
 const tienda = () => ({ ...SDEF, ...(WEB.tienda || {}) });
 const safeUrl = u => /^(https:\/\/|data:image\/(png|jpeg|webp|svg\+xml);base64,)/i.test(String(u || '').trim()) ? String(u).trim() : '';
 const socialUrl = (k, v) => { v = String(v || '').trim(); if (!v) return ''; if (/^https:\/\//i.test(v)) return v; const h = v.replace(/^@/, ''); return { instagram: 'https://instagram.com/', facebook: 'https://facebook.com/', tiktok: 'https://www.tiktok.com/@' }[k] + encodeURIComponent(h) };
@@ -210,6 +210,10 @@ function applyStore(t0) {
   if (!/ · /.test(document.title) || t0) document.title = t.nombre; document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute('content', t.nombre);
   const h = document.querySelector('.hero'); if (h) {
     const k = h.querySelector('.kicker'); if (k) k.textContent = t.kicker || '';
+// emblema de la portada: flor y nombre, cada uno se enciende o apaga en Administrar → Tienda
+    let hb = h.querySelector('.hbrand'); const verFlor = t.portLogo !== 'no', verNom = t.portNombre === 'si', nom = String(t.portTexto || '').trim() || t.nombre;
+    if (k && !hb) { hb = document.createElement('div'); hb.className = 'hbrand'; hb.style.cssText = 'align-items:center;gap:clamp(12px,1.6vw,20px);margin:0 0 18px'; k.before(hb) }
+    if (hb) { hb.style.display = verFlor || verNom ? 'flex' : 'none'; hb.innerHTML = (verFlor ? '<img class="hflor" src="icons/flor.png" alt="" width="104" height="104" style="display:block;flex:none;width:clamp(76px,9vw,104px);height:auto">' : '') + (verNom ? `<span class="hnom" style="font:500 clamp(22px,2.7vw,34px)/1.15 Jost,sans-serif;letter-spacing:.04em;overflow-wrap:anywhere">${esc(nom)}</span>` : '') }
     const w = String(t.titulo || t.nombre).trim().split(/\s+/), h1 = h.querySelector('h1'); if (h1) h1.innerHTML = w.length > 1 ? `${esc(w.slice(0, -1).join(' '))} <i>${esc(w.at(-1))}</i>` : esc(w[0] || '');
     const p = h.querySelector('h1 + p'); if (p) p.textContent = t.texto || '';
   }
@@ -636,7 +640,7 @@ const api = {
 };
 async function openAdmin() {
   if (!isAdmin) return;
-  ADMp ??= import('./admin.js?v=62').then(m => { m.init(api); return m }); ADM = await ADMp;
+  ADMp ??= import('./admin.js?v=64').then(m => { m.init(api); return m }); ADM = await ADMp;
   ADM.open();
 }
 

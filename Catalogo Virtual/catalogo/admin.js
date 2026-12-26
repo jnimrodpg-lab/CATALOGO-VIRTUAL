@@ -867,7 +867,7 @@ async function cjTabUpload(t) {
 }
 
 // ======================= pestaña Mi tienda =======================
-const TK = ['aviso', 'nombre', 'sub', 'logo', 'modo', 'kicker', 'titulo', 'texto', 'whatsapp', 'instagram', 'facebook', 'tiktok', 'direccion', 'horario', 'color'];
+const TK = ['portLogo', 'portNombre', 'portTexto', 'aviso', 'nombre', 'sub', 'logo', 'modo', 'kicker', 'titulo', 'texto', 'whatsapp', 'instagram', 'facebook', 'tiktok', 'direccion', 'horario', 'color'];
 const TCOL = ['#c13a6b', '#8e1b3a', '#b8860b', '#2f6f5e', '#2b4c7e', '#1a1a1a'];
 let TD = null;   // borrador mientras se edita
 function brandName() { const bn = $('#pBrandN'), n = A.web?.().tienda?.nombre; if (bn && n) bn.textContent = n }
@@ -890,6 +890,8 @@ function vTienda(rebuild) {
     ${TD.logo ? `<div class="fld"><span>En el encabezado mostrar</span><div class="seg">${[['ambos', 'Logo y nombre'], ['logo', 'Solo logo'], ['texto', 'Solo nombre']].map(([k, l]) => `<button data-tmodo="${k}" aria-pressed="${(TD.modo || 'ambos') === k}">${l}</button>`).join('')}</div></div>` : ''}
    </div>
    <div class="card"><h3>Portada</h3>
+    <div class="fld"><span>Encima del título</span><div style="display:grid;gap:10px;margin-top:4px"><label class="switch"><input type="checkbox" data-tport="portLogo" ${TD.portLogo !== 'no' ? 'checked' : ''}><i></i><span>Mostrar el logo (flor)</span></label><label class="switch"><input type="checkbox" data-tport="portNombre" ${TD.portNombre === 'si' ? 'checked' : ''}><i></i><span>Mostrar el nombre de la tienda</span></label></div></div>
+    <div id="tPortTx"${TD.portNombre === 'si' ? '' : ' hidden'}>${F('portTexto', 'Nombre en la portada (opcional)', TD.nombre || 'Ej. Tiendas PG', 'Si lo dejas vacío, se usa el nombre de la tienda.', 'text', 60)}</div>
     ${F('aviso', 'Barra de aviso (arriba de todo)', 'Ej. Envíos a todo el Perú · Atención por WhatsApp', 'Separa frases con « · ». Déjalo vacío para ocultar la barra.', 'text', 140)}
     ${F('kicker', 'Texto pequeño de arriba', 'Ej. Colección multimarca', '', 'text', 60)}
     ${F('titulo', 'Título grande', 'Ej. Catálogo 2026', 'La última palabra va en cursiva.', 'text', 60)}
@@ -916,7 +918,7 @@ function tPrev() {
   const p = $('#tPrev'); if (!p) return; const col = /^#[0-9a-f]{6}$/i.test(TD.color || '') ? TD.color : '#c13a6b', modo = TD.logo ? (TD.modo || 'ambos') : 'texto';
   const w = String(TD.titulo || TD.nombre || '').trim().split(/\s+/);
   p.innerHTML = `<span class="note">Vista previa</span><div class="tph">${modo !== 'texto' ? `<img src="${e(TD.logo)}" alt="">` : ''}${modo !== 'logo' ? `<div><b>${e(TD.nombre || 'Mi tienda')}</b>${TD.sub ? `<small>${e(TD.sub)}</small>` : ''}</div>` : ''}</div>
-   <div class="thero"><small style="color:${col}">${e(TD.kicker || '')}</small><h4>${e(w.slice(0, -1).join(' '))} <i>${e(w.at(-1) || '')}</i></h4><p>${e(TD.texto || '')}</p><span class="tbtn" style="background:${col}">Ver modelos</span></div>`;
+   <div class="thero">${TD.portLogo !== 'no' || TD.portNombre === 'si' ? `<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">${TD.portLogo !== 'no' ? '<img src="icons/flor.png" alt="" style="width:48px;height:48px;flex:none">' : ''}${TD.portNombre === 'si' ? `<b style="font-weight:500;font-size:18px">${e(String(TD.portTexto || '').trim() || TD.nombre || '')}</b>` : ''}</div>` : ''}<small style="color:${col}">${e(TD.kicker || '')}</small><h4>${e(w.slice(0, -1).join(' '))} <i>${e(w.at(-1) || '')}</i></h4><p>${e(TD.texto || '')}</p><span class="tbtn" style="background:${col}">Ver modelos</span></div>`;
   const st = $('#tState'); if (st) st.textContent = tDirty() ? 'Tienes cambios sin guardar' : 'Todo guardado';
   root.querySelectorAll('#v-tienda .tsw[data-tcol]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tcol === (TD.color || '#c13a6b').toLowerCase())));
 }
@@ -1703,7 +1705,7 @@ function bind() {
   root.addEventListener('input', ev => { if (ev.target.id === 'fConfirm') { const b = root.querySelector('[data-act=freshGo]'); if (b) b.disabled = ev.target.value.trim().toUpperCase() !== 'BORRAR' } });
   root.addEventListener('input', ev => { const f = ev.target.dataset?.f; if (f && ev.target.closest('#drawer')) queueField(f, ev.target.value) });
   root.addEventListener('focusout', ev => { if (ev.target.dataset?.f) flushFields() });
-  root.addEventListener('change', ev => { if (ev.target.dataset?.cjtimg) cjTabUpload(ev.target); if (ev.target.dataset?.tlogo !== undefined) tiendaLogo(ev.target) });
+  root.addEventListener('change', ev => { if (ev.target.dataset?.cjtimg) cjTabUpload(ev.target); if (ev.target.dataset?.tlogo !== undefined) tiendaLogo(ev.target); if (ev.target.dataset?.tport && TD) { TD[ev.target.dataset.tport] = ev.target.checked ? 'si' : 'no'; const x = $('#tPortTx'); if (x) x.hidden = TD.portNombre !== 'si'; tPrev() } });
   root.addEventListener('input', ev => { const k = ev.target.dataset?.tk; if (k && TD) { TD[k] = ev.target.value; tPrev() } });
   root.addEventListener('change', async ev => { const t = ev.target; if (!t.dataset?.bguia || !t.files?.[0]) return; const b = t.dataset.bguia, cur = A.BR[A.slug(b)]; if (!cur) return; setSave('saving');
     try { const { im } = await uploadOne(t.files[0]); await A.saveBrand(b, cur.productos || [], { orden: cur.orden, guia: im.f }); setSave('ok'); toast('Guía de tallas guardada'); refresh() } catch (err) { setSave('err'); toast(A.errMsg ? A.errMsg(err) : err.message, true) } });
