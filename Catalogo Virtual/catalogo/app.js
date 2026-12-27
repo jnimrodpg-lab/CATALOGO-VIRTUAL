@@ -175,11 +175,11 @@ function setProducts(list) {
   const FERR = /#(REF!|N\/A|VALUE!|DIV\/0!|NAME\?|ERROR!|NUM!|NULL!|SPILL!|CALC!)/gi;
   const fix = p => { if (!FERR.test(p.nombre || '')) return p; FERR.lastIndex = 0; const n = String(p.nombre).replace(FERR, '').trim(); return { ...p, nombre: n || `${autoCat({ nombre: '', tipoHoja: p.tipoHoja })} ${p.sinCodigo ? '' : p.codigo}`.trim() } };
   ALL = list.map(fix).map(p => ({ ...p, _id: docId(p.marca, p.codigo), colores: p.colores || [], desc: p.desc || [], imgs: (p.imgs || []).filter(i => imgUrl(i.t)) }));
-  for (const p of ALL) { p._cat = catOf(p); p._tags = tagsOf(p); p._gen = genOf(p); p._sz = sizes(p); p._fam = fams(p) }
+  for (const p of ALL) { p._cat = catOf(p); p._cats = [...new Set([p._cat, ...(Array.isArray(p.cats2) ? p.cats2 : [])].filter(Boolean))]; p._tags = tagsOf(p); p._gen = genOf(p); p._sz = sizes(p); p._fam = fams(p) }
   const bo = Object.fromEntries(Object.values(BR).map(b => [b.nombre, b.orden ?? 999]));
   ALL.sort((a, b) => (bo[a.marca] ?? 999) - (bo[b.marca] ?? 999) || a.marca.localeCompare(b.marca, 'es') || (a.orden ?? 1e9) - (b.orden ?? 1e9) || String(a.codigo).localeCompare(String(b.codigo)));
   P = ALL.filter(p => !p.oculto);
-  for (const p of P) p._s = norm([p.marca, p.codigo, p.nombre, p.linea, p._cat, p._tags.join(' '), GENS.find(g => g[0] === p._gen)?.[1] || '', p.desc.join(' '), p.colores.map(c => c.n).join(' '), Object.keys(p.skus || {}).join(' ')].join(' '));
+  for (const p of P) p._s = norm([p.marca, p.codigo, p.nombre, p.linea, p._cats.join(' '), p._tags.join(' '), GENS.find(g => g[0] === p._gen)?.[1] || '', p.desc.join(' '), p.colores.map(c => c.n).join(' '), Object.keys(p.skus || {}).join(' ')].join(' '));
   // cada modelo es su propia tarjeta; los conjuntos (un código puede estar en varios) van aparte
   G = P.map(p => ({ k: p.marca + '|' + p.codigo, items: [p], marca: p.marca, cat: p.linea || '' }));
   CJ = buildSets();
@@ -244,7 +244,7 @@ function regen() {
   CJV = st.gen ? CJ.filter(g => g.items.some(p => p._gen === st.gen)) : CJ;
   const brands = [...new Set(V.map(p => p.marca))];
   for (const b of [...F.marca]) if (!brands.includes(b)) F.marca.delete(b);
-  $('#sB').textContent = brands.length; $('#sN').textContent = V.length; $('#sL').textContent = new Set(V.map(p => p._cat)).size;
+  $('#sB').textContent = brands.length; $('#sN').textContent = V.length; $('#sL').textContent = new Set(V.flatMap(p => p._cats)).size;
   tiles(); render();
 }
 function tiles() {
@@ -269,7 +269,7 @@ const plu = c => PLU[c] || (/[sx]$/i.test(c) ? c : /[aeiouáéó]$/i.test(c) ? c
 // «Público» (Mujer, Varón, Niñas, Niños) aparece primero solo en Año Nuevo, Ofertas y Conjuntos, donde no hay barra de género arriba
 const GROUPS = [['gen', 'Público'], ['marca', 'Marca'], ['tipo', 'Tipo de prenda'], ['talla', 'Talla'], ['color', 'Color'], ['tag', 'Características'], ['linea', 'Línea']];
 const genL = v => GENS.find(g => g[0] === v)?.[1] || v;
-const valsOf = { gen: p => p._gen ? [p._gen] : [], marca: p => [p.marca], tipo: p => [p._cat], talla: p => p._sz || sizes(p), color: p => p._fam || fams(p), tag: p => p._tags, linea: p => p.linea ? [p.linea] : [] };
+const valsOf = { gen: p => p._gen ? [p._gen] : [], marca: p => [p.marca], tipo: p => p._cats, talla: p => p._sz || sizes(p), color: p => p._fam || fams(p), tag: p => p._tags, linea: p => p.linea ? [p.linea] : [] };
 const szKind = z => /^\d{2,3}[A-H]{1,2}$/i.test(z) ? 'Copas' : /^\d+([.,]\d)?$/.test(z) ? 'Números' : 'Letras';
 const szSort = (a, b) => { const ia = SZO.indexOf(a), ib = SZO.indexOf(b), na = parseFloat(a), nb = parseFloat(b); if (!isNaN(na) && !isNaN(nb)) return na - nb || a.localeCompare(b); if (!isNaN(na)) return 1; if (!isNaN(nb)) return -1; return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b) };
 const nF = () => Object.values(F).reduce((a, x) => a + x.size, 0);
@@ -352,7 +352,7 @@ function heading(n, nb, lbl) {
 // ---------- menú desplegable por público ----------
 function megaHTML(gen) {
   const L = gen ? P.filter(p => p._gen === gen) : P; if (!L.length) return '';
-  const cats = {}; L.forEach(p => cats[p._cat] = (cats[p._cat] || 0) + 1);
+  const cats = {}; L.forEach(p => p._cats.forEach(c => cats[c] = (cats[c] || 0) + 1));
   const cols = FAMT.map(([f, ts]) => [f, Object.keys(cats).filter(c => famOf(c) === f).sort((a, b) => cats[b] - cats[a])]).filter(x => x[1].length);
   const tg = {}; L.forEach(p => p._tags.forEach(t => tg[t] = (tg[t] || 0) + 1));
   const bc = {}; L.forEach(p => bc[p.marca] = (bc[p.marca] || 0) + 1); const bs = Object.keys(bc).sort((a, b) => bc[b] - bc[a]);
@@ -455,7 +455,7 @@ function drawP0() {
     g.items.every(p => p.agotado) ? '<span class="pbad out">No disponible</span>' : g.items.every(p => p.descontinuado) ? '<span class="pbad out">Descontinuado</span>' : '<span class="pbad ok">Disponible</span>'
   ].join('');
   const descL = g.items.flatMap(p => (p.desc || []).length ? [multi ? `<li class="dh">${esc(p.nombre)}</li>` : '', ...p.desc.map(d => `<li>${esc(d)}</li>`)] : []).filter(Boolean);
-  const tags = [...new Set(g.items.flatMap(p => [p._cat, ...p._tags]))];
+  const tags = [...new Set(g.items.flatMap(p => [...p._cats, ...p._tags]))];
   const allSz = [...new Set(g.items.flatMap(sizes))];
   const sets = g.set ? CJ.filter(x => x !== g && x.items.some(p => g.items.includes(p))) : setsOf(p0);
   const fav = isFav(g.id);
@@ -498,7 +498,7 @@ function drawP0() {
   <div class="ppanel" data-pp="t" ${ptab === 't' ? '' : 'hidden'}><dl class="pdl">
    <div><dt>Marca</dt><dd>${esc(g.marca)}</dd></div>
    ${p0.linea ? `<div><dt>Línea</dt><dd>${esc(p0.linea)}</dd></div>` : ''}
-   <div><dt>Tipo</dt><dd>${[...new Set(g.items.map(p => p._cat))].map(esc).join(' + ')}</dd></div>
+   <div><dt>Tipo</dt><dd>${[...new Set(g.items.flatMap(p => p._cats))].map(esc).join(' · ')}</dd></div>
    ${gen ? `<div><dt>Público</dt><dd>${esc(gen)}</dd></div>` : ''}
    <div><dt>Colores</dt><dd>${[...new Set(g.items.flatMap(p => p.colores.map(c => c.n)))].length || '—'}</dd></div>
    ${allSz.length ? `<div><dt>Tallas</dt><dd>${allSz.map(esc).join(' · ')}</dd></div>` : ''}
@@ -511,9 +511,9 @@ function drawP0() {
 const simC = new Map(); let simV = null;
 function similar(g) { if (simV !== GV) { simC.clear(); simV = GV } let r = simC.get(g.id); if (!r) { r = similar0(g); simC.set(g.id, r) } return r }
 function similar0(g) {
-  const cats = new Set(g.items.map(p => p._cat)), tags = new Set(g.items.flatMap(p => p._tags)), cols = new Set(g.items.flatMap(fams)), szs = new Set(g.items.flatMap(sizes)), lin = g.cat;
+  const cats = new Set(g.items.flatMap(p => p._cats)), tags = new Set(g.items.flatMap(p => p._tags)), cols = new Set(g.items.flatMap(fams)), szs = new Set(g.items.flatMap(sizes)), lin = g.cat;
   return GV.filter(x => x !== g && !x.out).map(x => {
-    const xc = x.items.map(p => p._cat); if (!xc.some(c => cats.has(c))) return null;
+    const xc = x.items.flatMap(p => p._cats); if (!xc.some(c => cats.has(c))) return null;
     let s = 10; const xt = new Set(x.items.flatMap(p => p._tags)); for (const t of xt) if (tags.has(t)) s += 2;
     if (x.cat === lin) s += 1; for (const c of new Set(x.items.flatMap(fams))) if (cols.has(c)) s += .5; for (const z of new Set(x.items.flatMap(sizes))) if (szs.has(z)) s += .3;
     if (x.img) s += 1; if (x.items.length === g.items.length) s += 1; if (x.disc) s -= 4; if (!x.items.some(p => g.items.some(q => q._gen === p._gen))) s -= 3;
@@ -597,7 +597,7 @@ async function login() {
 async function saveBrand(nombre, productos, extra = {}) {
   const _chk = (d) => { const js = JSON.stringify(d), kb = (js.length < 240000 ? js.length : new TextEncoder().encode(js).length) / 1024; if (kb > 980) throw new Error(`La marca «${nombre}» ocupa ${Math.round(kb)} KB y Firestore admite hasta 1 024 KB por marca. Quita modelos que ya no uses o sincroniza la hoja agrupada por modelo.`); return js.length };
   const prev = BR[slug(nombre)];
-  const data = { nombre, productos: productos.map(({ marca, _id, _s, _cat, _tags, _gen, ...p }) => p), updated: Date.now(), ...(prev?.desc ? { desc: prev.desc } : {}), ...(prev?.guia ? { guia: prev.guia } : {}), ...(prev?.conjuntos ? { conjuntos: prev.conjuntos } : {}), ...(prev?.cjOff?.length ? { cjOff: prev.cjOff } : {}), ...extra };
+  const data = { nombre, productos: productos.map(({ marca, _id, _s, _cat, _cats, _tags, _gen, ...p }) => p), updated: Date.now(), ...(prev?.desc ? { desc: prev.desc } : {}), ...(prev?.guia ? { guia: prev.guia } : {}), ...(prev?.conjuntos ? { conjuntos: prev.conjuntos } : {}), ...(prev?.cjOff?.length ? { cjOff: prev.cjOff } : {}), ...extra };
   if (_chk(data) > 950000) throw new Error(`La marca «${nombre}» tiene demasiados productos para una sola ficha (máx. ~1.500). Divide la marca en dos.`);
   await FS.setDoc(FS.doc(fb.db, 'marcas', slug(nombre)), data);
 }
@@ -623,7 +623,7 @@ const api = {
   setStockState(v) { STK = v?.d ? Object.fromEntries(Object.entries(v.d).map(([k, x]) => [skN(k), +x])) : null; STOCK_AT = v?.updated || 0; applyStock(); soon() },
   async saveStock(map) { const v = { d: map, updated: Date.now(), full: Date.now() }; if (window.__FAKE_STOCK) { window.__FAKE_STOCK.set(v); api.setStockState(v); ADM?.refresh(); return } await FS.setDoc(FS.doc(fb.db, 'stock', 'pg'), v) },
   stockOf, noDisp,
-  webErr() { return WEB_ERR }, web() { return WEB }, sdef: SDEF,
+  webErr() { return WEB_ERR }, web() { return WEB }, sdef: SDEF, autoCat: p => autoCat(p),
   setWebState(v) { WEB = v || {}; WEBOK = true; applyCart() },
   async setWeb(v) { if (window.__FAKE_WEBST) { WEB = { ...WEB, ...v }; WEBOK = true; window.__FAKE_WEBST.set(WEB); regen(); ADM?.refresh(); return } await FS.setDoc(FS.doc(fb.db, 'publico', 'web'), v, { merge: true }) },
   tempWhy, tcfg, TDEF,
@@ -640,7 +640,7 @@ const api = {
 };
 async function openAdmin() {
   if (!isAdmin) return;
-  ADMp ??= import('./admin.js?v=64').then(m => { m.init(api); return m }); ADM = await ADMp;
+  ADMp ??= import('./admin.js?v=65').then(m => { m.init(api); return m }); ADM = await ADMp;
   ADM.open();
 }
 
@@ -655,7 +655,7 @@ document.addEventListener('click', e => {
   if (D.ofertas !== undefined) { closeMega(); st.of = true; st.tp = false; st.cj = false; st.gen = ''; F = newF(); st.q = ''; $('#q').value = ''; regen(); $('#modelos').scrollIntoView({ behavior: 'smooth' }); return }
   if (D.gen !== undefined) { if (matchMedia('(hover: none)').matches && ($('#mega').hidden || $('#mega').dataset.gen !== D.gen)) { openMega(D.gen, t); return } goShop(D.gen) }
   else if (D.brand !== undefined) { F.marca = new Set(D.brand ? [D.brand] : []); render(); $('#modelos').scrollIntoView({ behavior: 'smooth' }) }
-  else if (D.tipoGo !== undefined) { const v = D.tipoGo; $('#dlg').close(); F = newF(); st.q = ''; $('#q').value = ''; (ALL.some(p => p._cat === v) ? F.tipo : F.tag).add(v); render(); $('#modelos').scrollIntoView({ behavior: 'smooth' }) }
+  else if (D.tipoGo !== undefined) { const v = D.tipoGo; $('#dlg').close(); F = newF(); st.q = ''; $('#q').value = ''; (ALL.some(p => p._cats.includes(v)) ? F.tipo : F.tag).add(v); render(); $('#modelos').scrollIntoView({ behavior: 'smooth' }) }
   else if (D.fmore) { facetOpen[D.fmore] = !facetOpen[D.fmore]; facets() }
   else if (D.unf) { F[D.unf].delete(D.v); render(true) }
   else if (D.crumb) { if (D.crumb === 'home') { F = newF(); st.q = ''; $('#q').value = ''; if (st.of || st.tp || st.cj) { st.of = false; st.tp = false; st.cj = false; regen(); return } if (st.gen) { st.gen = ''; try { localStorage.setItem('cat-gen', '') } catch (e) { } regen(); return } } else if (D.crumb === 'gen') F = newF(); else if (D.crumb === 'tipo') { F.marca.clear(); F.talla.clear(); F.color.clear(); F.tag.clear(); F.linea.clear() } render() }
@@ -758,7 +758,7 @@ function showSugg() {
   for (const p of L) { const g = GV.find(x => x.items.includes(p)); if (g && !seen.has(g.id)) { seen.add(g.id); gs.push(g) } if (gs.length >= 6) break }
   { const hitS = new Set(L.slice(0, 40)); for (const g of CJV) { if (gs.length >= 8) break; if (!seen.has(g.id) && g.items.some(p => hitS.has(p))) { seen.add(g.id); gs.push(g) } } }
   const bs = [...new Set(V.map(p => p.marca))].filter(b => norm(b).includes(q)).slice(0, 3);
-  const ts = [...new Set(V.map(p => p._cat))].filter(c => norm(c).includes(q) || norm(plu(c)).includes(q)).slice(0, 3);
+  const ts = [...new Set(V.flatMap(p => p._cats))].filter(c => norm(c).includes(q) || norm(plu(c)).includes(q)).slice(0, 3);
   if (!gs.length && !bs.length && !ts.length) { box.innerHTML = `<p class="snone">Sin resultados para «${esc(st.q.trim())}»</p>`; box.hidden = false; return }
   box.innerHTML = (ts.length || bs.length ? `<div class="schips">${ts.map(c => `<button class="sopt" data-stipo="${esc(c)}">${esc(plu(c))}</button>`).join('')}${bs.map(b => `<button class="sopt" data-sbrand="${esc(b)}">${esc(b)}</button>`).join('')}</div>` : '')
     + gs.map(g => `<button class="sopt srow" data-g="${esc(g.id)}">${g.img ? `<img src="${esc(imgUrl(g.img.t))}" alt="" loading="lazy">` : '<span class="sph"></span>'}<span><b>${g.set ? '<em class="scj">Conjunto</em> ' : ''}${esc(g.title)}</b><small>${esc([g.items.map(codeL).filter(Boolean).join(' · '), g.marca].filter(Boolean).join(' · '))}</small></span></button>`).join('')

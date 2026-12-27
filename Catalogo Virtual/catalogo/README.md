@@ -545,3 +545,11 @@ El nombre de la app instalada (ícono en la pantalla de inicio) sale de `manifes
 - En la portada, las cifras (marcas, modelos, tipos) quedan siempre en una sola fila.
 - En el panel en celular: los números de Inicio van de 2 en 2, el menú de abajo usa nombres cortos (Hoja, Sets, Tienda) y el interruptor del carrito ya no aprieta el texto.
 - Con teclado, el elemento enfocado se marca con un borde de color.
+
+## Varias categorías por modelo
+
+En el editor del modelo, en «Categoría», puedes marcar varias, por ejemplo Brasier y Strapless. La marcada con ★ es la principal: es la que se muestra en la ficha y la que se usa para ordenar.
+- Para quitar una categoría extra, tócala y espera 3 segundos.
+- Para hacerla principal, tócala dos veces seguidas.
+
+El modelo aparece al filtrar por cualquiera de sus categorías, también en «Modelos similares» y en la búsqueda. Las categorías extra se guardan en el campo `cats2` y se conservan al sincronizar la hoja.
