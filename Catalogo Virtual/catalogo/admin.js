@@ -330,6 +330,14 @@ function closeDrawer() { flushFields(); flushAllOrd(); S.dr = null; const d = ro
 function navDrawer(dir) { const l = S.tab === 'productos' && S.dr?.brand === S.brand ? visible() : A.ALL.filter(p => p.marca === S.dr.brand); const i = l.findIndex(p => String(p.codigo) === S.dr.code); const n = l[i + dir]; if (n) openDrawer(n.marca, n.codigo) }
 // Redibujar el editor sin perder la posición de lectura (antes volvía arriba en cada cambio)
 let ddKey = '';
+// lista de códigos para «Crear conjunto»: se arma una vez por marca (antes se rehacía con hasta 2000 opciones en cada cambio de foto)
+let dlKey = '';
+function dlCodes(brand) {
+  const ps = prodsOf(brand), k = brand + '|' + ps.length + '|' + (ps[ps.length - 1]?.codigo || '');
+  let dl = document.getElementById('dlCodes');
+  if (!dl || dlKey !== k) { if (!dl) { dl = document.createElement('datalist'); dl.id = 'dlCodes'; document.body.append(dl) } dl.innerHTML = ps.slice(0, 2000).map(x => `<option value="${e(x.codigo)}">${e(x.nombre)}</option>`).join(''); dlKey = k }
+  return '';
+}
 function drawDrawer() {
   const sc = root?.querySelector('#drawer .dbody'), top = sc ? sc.scrollTop : 0, key = S.dr ? S.dr.brand + '|' + S.dr.code : '';
   drawDrawer0();
@@ -401,7 +409,7 @@ function drawDrawer0() {
           <span class="cja"><label class="lnkb">+ Foto<input type="file" accept="image/*" multiple hidden data-cjimg="${e(g.pid || 'new:' + g.items.map(x => x.codigo).join(','))}"></label>${g.items.length > 2 ? `<button class="lnkb" data-cjout="${e(g.csig)}" title="El conjunto sigue con las demás prendas">Desvincular este modelo</button>` : ''}<button class="lnkb dangerl" data-cjoff="${e(g.csig)}">Eliminar conjunto</button></span></div>`).join('')}</div>` : '<p class="note">Este modelo no forma conjunto todavía.</p>' })()}
         ${(() => { const off = (A.BR[A.slug(S.dr.brand)]?.cjOff || []).filter(x => x.split('+').includes(String(p.codigo))); return off.length ? `<details class="cjoffl"><summary>${plural(off.length, 'conjunto eliminado', 'conjuntos eliminados')} con este modelo</summary>${off.map(x => `<div class="row sb"><span>${e(x.split('+').join(' + '))}</span><button class="lnkb" data-cjon="${e(x)}">Restaurar</button></div>`).join('')}</details>` : '' })()}
         <div class="row"><input class="inp" id="cjNew" list="dlCodes" placeholder="Código de la otra prenda (ej. 10251)" style="flex:1;min-width:180px"><button class="btn ghost sm" data-cjadd>Crear conjunto</button></div>
-        <datalist id="dlCodes">${prodsOf(S.dr.brand).filter(x => String(x.codigo) !== String(c)).slice(0, 2000).map(x => `<option value="${e(x.codigo)}">${e(x.nombre)}</option>`).join('')}</datalist>
+        ${dlCodes(S.dr.brand)}
         <p class="note">Puedes crear varios: un código puede estar en más de un conjunto. Para varias prendas, sepáralas con coma (10251, 10040).</p></section>
       <section class="dsec"><h4>Oferta</h4>
         <label class="switch"><input type="checkbox" data-sw="oferta" ${p.oferta ? 'checked' : ''}><i></i><span>${p.oferta ? 'En oferta: sale en «Ofertas» con su etiqueta' : 'No está en oferta'}</span></label>
@@ -492,23 +500,37 @@ async function createModel() {
 // ---------- orden de fotos: se ve al instante y se guarda un momento después (una sola vez) ----------
 const ORD = {};
 const ordKey = (b, c, f) => b + '\u0001' + c + '\u0001' + f;
-function workImgs(p, b, f = 'imgs') { return ORD[ordKey(b, String(p.codigo), f)]?.list || p[f] || [] }
+const imId = im => im.f || im.t;
+let inflight = {};   // fotos ya subidas que se están guardando (se ven al instante, sin esperar a Firestore)
+function workImgs(p, b, f = 'imgs') {
+  const c = String(p.codigo), o = ORD[ordKey(b, c, f)];
+  let l = o?.list || p[f] || [];
+  const extra = [...(pend[b]?.[c + '\u0001' + f]?.list || []), ...(inflight[b]?.[c + '\u0001' + f]?.list || [])].sort((x, y) => x.n - y.n).map(x => x.im);
+  if (extra.length) { const have = new Set(l.map(imId)); l = [...l, ...extra.filter(im => !have.has(imId(im)) && !o?.gone?.has(imId(im)))] }
+  return l;
+}
 function moveImg(b, c, p, f, i, j) {
   const k = ordKey(b, String(c), f), o = ORD[k] ??= { b, c: String(c), f, list: [...(p[f] || [])] };
   if (i === j || j < 0 || j >= o.list.length || i < 0 || i >= o.list.length) return;
   const [x] = o.list.splice(i, 1); o.list.splice(j, 0, x);
   if (!o.pend) { o.pend = true; setSave('saving') } clearTimeout(o.tm); o.tm = setTimeout(() => flushOrd(k), 900); drawDrawer();
 }
+// quitar una foto: desaparece al instante y se guarda junto con los cambios de orden
+function delImg(b, c, p, f, i) {
+  const k = ordKey(b, String(c), f), o = ORD[k] ??= { b, c: String(c), f, list: [...workImgs(p, b, f)] };
+  const [x] = o.list.splice(i, 1); if (!x) return null; (o.gone ??= new Set()).add(imId(x));
+  if (!o.pend) { o.pend = true; setSave('saving') } clearTimeout(o.tm); o.tm = setTimeout(() => flushOrd(k), 900); drawDrawer(); return x;
+}
 function flushOrd(k) {
   const o = ORD[k]; if (!o) return Promise.resolve(); clearTimeout(o.tm); delete ORD[k];
-  const id = im => im.f || im.t, want = o.list.map(id), pos = im => { const i = want.indexOf(id(im)); return i < 0 ? 1e9 : i };
-  const pr = patch(o.b, o.c, x => ({ ...x, [o.f]: [...(x[o.f] || [])].sort((a, b) => pos(a) - pos(b)) })).then(() => { if (S.tab === 'productos') drawRows() }, () => drawDrawer());
+  const id = imId, want = o.list.map(id), gone = o.gone || new Set(), pos = im => { const i = want.indexOf(id(im)); return i < 0 ? 1e9 : i };
+  const pr = patch(o.b, o.c, x => ({ ...x, [o.f]: [...(x[o.f] || [])].filter(im => !gone.has(id(im))).sort((a, b) => pos(a) - pos(b)) })).then(() => { if (S.tab === 'productos') drawRows() }, () => drawDrawer());
   if (o.pend) setSave('ok'); return pr;
 }
 const flushAllOrd = () => Promise.all(Object.keys(ORD).map(flushOrd));
 addEventListener('pagehide', () => { flushAllOrd() });
 async function drawerClick(t, D) {
-  if (D.pmove === undefined && D.tmove === undefined && Object.keys(ORD).length) flushAllOrd();
+  if (D.pmove === undefined && D.tmove === undefined && D.pdel === undefined && Object.keys(ORD).length) flushAllOrd();
   if (D.act === 'skEdit') { S.skEdit = !S.skEdit; if (S.skEdit) S.skPaste = false; return drawDrawer() }
   if (D.act === 'skPaste') { S.skPaste = !S.skPaste; if (S.skPaste) S.skEdit = false; return drawDrawer() }
   if (D.act === 'skRead') { S.skTxt = $('#skTxt')?.value || ''; skOneRead(S.skTxt.split(/\r?\n/).map(l => l.split(/\t|;|,/).map(x => x.trim()).filter(Boolean)).filter(r => r.length)); return drawDrawer() }
@@ -587,7 +609,7 @@ async function drawerClick(t, D) {
     rerender();
   }
   else if (D.pmove !== undefined) { const i = +D.i; moveImg(b, c, p, 'imgs', i, i + +D.pmove) }
-  else if (D.pdel !== undefined) { const before = JSON.parse(JSON.stringify(p.imgs)); await patch(b, c, x => { const im = [...x.imgs]; im.splice(+D.pdel, 1); return { ...x, imgs: im } }).then(rerender); toast('Foto quitada', false, () => patch(b, c, x => ({ ...x, imgs: before })).then(rerender)) }
+  else if (D.pdel !== undefined) { const before = JSON.parse(JSON.stringify(workImgs(p, b))); if (!delImg(b, c, p, 'imgs', +D.pdel)) return; toast('Foto quitada', false, async () => { await flushAllOrd(); await patch(b, c, x => ({ ...x, imgs: before })); rerender() }) }
   else if (D.rmcol !== undefined) { const i = +D.rmcol; await patch(b, c, x => { const cs = [...(x.colores || [])]; const [r] = cs.splice(i, 1); return { ...x, colores: cs, agotadoColores: (x.agotadoColores || []).filter(n => n !== r?.n) } }).then(rerender) }
   else if (D.addcol !== undefined) { const n = cap($('#ncName').value); if (!n) return $('#ncName').focus(); const h = $('#ncHex').value; await patch(b, c, x => ({ ...x, colores: [...(x.colores || []).filter(y => A.norm(y.n) !== A.norm(n)), { n, h }] })).then(rerender) }
   else if (D.dup !== undefined) { S.dupOpen = !S.dupOpen; if (S.dupOpen) { let code = c + 'A', i = 66; while (prodsOf(b).some(x => String(x.codigo).toLowerCase() === code.toLowerCase()) && i < 91) code = c + String.fromCharCode(i++); S.dupCode = code } rerender(); if (S.dupOpen) setTimeout(() => { const x = $('#dupC'); x?.focus(); x?.select(); x?.scrollIntoView({ block: 'center', behavior: 'smooth' }) }, 30) }
@@ -1489,11 +1511,13 @@ const pend = {}; let flushT = null;
 function queueImg(marca, code, im, replace, n = 1, field = 'imgs') { ((pend[marca] ??= {})[code + '\u0001' + field] ??= { code: String(code), field, replace, list: [] }).list.push({ n, im }); clearTimeout(flushT); flushT = setTimeout(flushImgs, 1200) }
 async function flushImgs() {
   clearTimeout(flushT); const jobs = Object.entries(pend); for (const k of Object.keys(pend)) delete pend[k];
+  for (const [m, codes] of jobs) for (const [ck, v] of Object.entries(codes)) if (!v.replace) { const t = ((inflight[m] ??= {})[ck] ??= { list: [] }); t.list.push(...v.list) }
   await Promise.all(jobs.map(([marca, codes]) => mutate(marca, prods => prods.map(p => {
     const as = Object.values(codes).filter(x => x.code === String(p.codigo)); if (!as.length) return p;
     const q = { ...p }; for (const a of as) { const neu = a.list.sort((x, y) => x.n - y.n).map(x => x.im); q[a.field] = a.replace ? neu : [...(q[a.field] || []), ...neu] }
     return q;
   })).catch(err => toast('No se guardaron fotos de ' + marca + ': ' + A.errMsg(err), true))));
+  for (const [m, codes] of jobs) for (const [ck, v] of Object.entries(codes)) { const t = inflight[m]?.[ck]; if (t) { t.list = t.list.filter(x => !v.list.includes(x)); if (!t.list.length) delete inflight[m][ck] } }
 }
 async function pool(items, n, fn, onP) { let i = 0, done = 0; const errs = []; await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (i < items.length) { const it = items[i++]; try { await fn(it) } catch (err) { errs.push([it, err]) } onP?.(++done, items.length) } })); return errs }
 
@@ -1620,7 +1644,7 @@ async function addTo(code, files, brand = S.brand, field = 'imgs') {
   const b = brand; code = String(code); files = files.filter(isImg); if (!files.length) return;
   const redraw = () => { drawRows(); if (S.dr && S.dr.code === code && S.dr.brand === b) drawDrawer() };
   const bk = code + (field === 'imgsT' ? '|T' : ''); busy[bk] = (busy[bk] || 0) + files.length; redraw();
-  const errs = await pool(files, 2, async f => { const { im } = await uploadOne(f); queueImg(b, code, im, false, 1, field) }, () => { busy[bk]--; });
+  let nn = 0; const errs = await pool(files, 2, async f => { const { im } = await uploadOne(f); queueImg(b, code, im, false, ++nn, field) }, () => { busy[bk]--; redraw() });
   await flushImgs(); delete busy[bk]; redraw();
   if (errs.length) toast(`${errs.length} foto(s) no se subieron: ${errs[0][1].message}`, true); else toast(`${plural(files.length, field === 'imgsT' ? 'foto de temporada agregada' : 'foto agregada', field === 'imgsT' ? 'fotos de temporada agregadas' : 'fotos agregadas')} a ${code}`);
 }

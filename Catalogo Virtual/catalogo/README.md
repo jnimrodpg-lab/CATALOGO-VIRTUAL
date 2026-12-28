@@ -553,3 +553,10 @@ En el editor del modelo, en «Categoría», puedes marcar varias, por ejemplo Br
 - Para hacerla principal, tócala dos veces seguidas.
 
 El modelo aparece al filtrar por cualquiera de sus categorías, también en «Modelos similares» y en la búsqueda. Las categorías extra se guardan en el campo `cats2` y se conservan al sincronizar la hoja.
+
+## Fotos más rápidas en el editor
+
+- Al quitar una foto, desaparece al instante. Se guarda casi un segundo después, junto con los cambios de orden, en un solo guardado. «Deshacer» la recupera.
+- Al subir fotos, cada una aparece apenas termina de subir a Cloudinary, sin esperar a que se guarde en Firestore.
+- La lista de códigos para «Crear conjunto» se arma una vez por marca, no en cada cambio.
+Motivo: cada guardado reescribe el documento completo de la marca, que creció con los SKU vinculados. Por eso conviene agrupar los cambios y mostrarlos antes de que termine de guardarse.

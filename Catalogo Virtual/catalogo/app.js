@@ -640,7 +640,7 @@ const api = {
 };
 async function openAdmin() {
   if (!isAdmin) return;
-  ADMp ??= import('./admin.js?v=65').then(m => { m.init(api); return m }); ADM = await ADMp;
+  ADMp ??= import('./admin.js?v=67').then(m => { m.init(api); return m }); ADM = await ADMp;
   ADM.open();
 }
 
