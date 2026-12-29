@@ -57,8 +57,13 @@ function autoTags0(key) { const t = norm(key); const out = TAG_RX.filter(([, r])
 const catOf = p => p.categoria || autoCat(p);
 // Público (género): Mujer, Varón, Niña, Niño. Automático por el nombre y la categoría de la hoja; editable en el panel
 // colores de la temporada: los únicos que se ofrecen como filtro en esa pestaña (incluyen sus variantes: rojo hot, verde botella, verde pino…)
-const SEASON_FAM = () => { const c = tcfg().colores; return Array.isArray(c) && c.length ? c : ['Amarillo', 'Rojo y coral', 'Verde'] };
+const SEASON_FAM = () => ['Amarillo', 'Rojo y coral', 'Verde'];
 const famLabel = v => (st.tp && v === 'Rojo y coral') ? 'Rojo' : v;
+// en la temporada cada color cuenta si su nombre lo dice: «rojo…», «verde…» (o «V. Pino»), «amarillo…»
+const SRX = { 'Amarillo': /amarill/i, 'Rojo y coral': /rojo/i, 'Verde': /verde|\bv\. ?(pino|botella|militar|limón|limon|agua|menta|oliva)/i };
+const _fs = new Map(); const famS = n => { let r = _fs.get(n); if (!r) { r = Object.keys(SRX).filter(k => SRX[k].test(n)); _fs.set(n, r) } return r };
+const famX = n => st.tp ? famS(n) : famC(n);
+const famsS = p => { const o = new Set(); for (const c of p.colores || []) for (const f of famS(c.n)) o.add(f); return [...o] };
 const GENS = [['Mujer', 'Mujer'], ['Varón', 'Varón'], ['Niña', 'Niñas'], ['Niño', 'Niños']];
 function normGen(v) { const n = norm(v).trim(); if (!n) return ''; if (/nina|girl/.test(n)) return 'Niña'; if (/nino|boy|infantil|kids/.test(n)) return 'Niño'; if (/hombre|varon|caballero|masculin|\bmen\b|\bman\b/.test(n)) return 'Varón'; if (/mujer|dama|femenin|women|woman/.test(n)) return 'Mujer'; return '' }
 function autoGen(p) { const t = ' ' + norm([p.nombre, p.tipoHoja, p.linea].join(' ')) + ' '; if (/\b(ninas?|girls?|teens?)\b/.test(t)) return 'Niña'; if (/\b(ninos?|boys?)\b/.test(t)) return 'Niño'; if (/\b(hombres?|caballeros?|varon(es)?|masculino)\b/.test(t)) return 'Varón'; return 'Mujer' }
@@ -184,7 +189,7 @@ function setProducts(list) {
   const FERR = /#(REF!|N\/A|VALUE!|DIV\/0!|NAME\?|ERROR!|NUM!|NULL!|SPILL!|CALC!)/gi;
   const fix = p => { if (!FERR.test(p.nombre || '')) return p; FERR.lastIndex = 0; const n = String(p.nombre).replace(FERR, '').trim(); return { ...p, nombre: n || `${autoCat({ nombre: '', tipoHoja: p.tipoHoja })} ${p.sinCodigo ? '' : p.codigo}`.trim() } };
   ALL = list.map(fix).map(p => ({ ...p, _id: docId(p.marca, p.codigo), colores: p.colores || [], desc: p.desc || [], imgs: (p.imgs || []).filter(i => imgUrl(i.t)) }));
-  for (const p of ALL) { p._cat = catOf(p); p._cats = [...new Set([p._cat, ...(Array.isArray(p.cats2) ? p.cats2 : [])].filter(Boolean))]; p._tags = tagsOf(p); p._gen = genOf(p); p._sz = sizes(p); p._fam = fams(p) }
+  for (const p of ALL) { p._cat = catOf(p); p._cats = [...new Set([p._cat, ...(Array.isArray(p.cats2) ? p.cats2 : [])].filter(Boolean))]; p._tags = tagsOf(p); p._gen = genOf(p); p._sz = sizes(p); p._fam = fams(p); p._famS = famsS(p) }
   const bo = Object.fromEntries(Object.values(BR).map(b => [b.nombre, b.orden ?? 999]));
   ALL.sort((a, b) => (bo[a.marca] ?? 999) - (bo[b.marca] ?? 999) || a.marca.localeCompare(b.marca, 'es') || (a.orden ?? 1e9) - (b.orden ?? 1e9) || String(a.codigo).localeCompare(String(b.codigo)));
   P = ALL.filter(p => !p.oculto);
@@ -293,7 +298,7 @@ const plu = c => PLU[c] || (/[sx]$/i.test(c) ? c : /[aeiouáéó]$/i.test(c) ? c
 // «Público» (Mujer, Varón, Niñas, Niños) aparece primero solo en Año Nuevo, Ofertas y Conjuntos, donde no hay barra de género arriba
 const GROUPS = [['gen', 'Público'], ['marca', 'Marca'], ['tipo', 'Tipo de prenda'], ['talla', 'Talla'], ['color', 'Color'], ['tag', 'Características'], ['linea', 'Línea']];
 const genL = v => GENS.find(g => g[0] === v)?.[1] || v;
-const valsOf = { gen: p => p._gen ? [p._gen] : [], marca: p => [p.marca], tipo: p => p._cats, talla: p => p._sz || sizes(p), color: p => p._fam || fams(p), tag: p => p._tags, linea: p => p.linea ? [p.linea] : [] };
+const valsOf = { gen: p => p._gen ? [p._gen] : [], marca: p => [p.marca], tipo: p => p._cats, talla: p => p._sz || sizes(p), color: p => st.tp ? (p._famS || famsS(p)) : (p._fam || fams(p)), tag: p => p._tags, linea: p => p.linea ? [p.linea] : [] };
 const szKind = z => /^\d{2,3}[A-H]{1,2}$/i.test(z) ? 'Copas' : /^\d+([.,]\d)?$/.test(z) ? 'Números' : 'Letras';
 const szSort = (a, b) => { const ia = SZO.indexOf(a), ib = SZO.indexOf(b), na = parseFloat(a), nb = parseFloat(b); if (!isNaN(na) && !isNaN(nb)) return na - nb || a.localeCompare(b); if (!isNaN(na)) return 1; if (!isNaN(nb)) return -1; return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b) };
 const nF = () => Object.values(F).reduce((a, x) => a + x.size, 0);
@@ -409,7 +414,7 @@ function drawQrow() {
 function mainImg(g) {
   if (!(g.img || g.items.some(p => p.imgsT?.length))) return null;
   if (F.color.size) {
-    const okC = c => c && (famC(c).some(f => F.color.has(f)) || famC(c[0].toUpperCase() + c.slice(1)).some(f => F.color.has(f)));
+    const okC = c => c && famX(c).some(f => F.color.has(f));
     if (st.tp) { for (const p of g.items) { const t = (p.imgsT || []).find(im => okC(im.c)); if (t) return t } }
     const hit = Object.entries(g.cimg || {}).find(([k]) => okC(k)); if (hit) return hit[1];
   }
@@ -426,7 +431,7 @@ function card(g, idx = 99) {
   const multi = new Set(V.map(p => p.marca)).size > 1;
   const L = cardImgs(g);
   const qT = g.items.length === 1 ? qtyTotal(g.items[0]) : undefined, qBadge = qT !== undefined && qT > 0 && qT < Math.min(TOPE, 6) ? `<span class="qbadge${qT === 1 ? ' lo' : ''}">${qT === 1 ? 'Queda 1' : 'Quedan ' + qT}</span>` : '';
-  return `<article class="card" data-g="${esc(g.id)}" tabindex="0" role="link" aria-label="${esc(g.title)}"><div class="ph" style="${safeHex(g.img?.bg) ? `background:${g.img.bg}` : ''}">${L.length ? `<div class="trk">${L.map((im, i) => i ? `<img class="${i === 1 ? 'alt' : 'x'}" decoding="async" data-src="${esc(imgUrl(im.t))}" alt="" aria-hidden="true">` : (idx < 6 ? imgTag(im, g.title).replace('loading="lazy"', 'fetchpriority="high"') : imgTag(im, g.title)).replace('<img ', '<img class="m" ')).join('')}</div>${L.length > 1 ? `<span class="pdots" aria-hidden="true">${L.map((x, i) => `<i${i ? '' : ' class="on"'}></i>`).join('')}</span>` : ''}` : '<span class="noimg">Foto pendiente</span>'}${qBadge}<span class="tag">${g.set ? 'Conjunto<span class="tb"> · ' + esc(g.marca) + '</span>' : esc(multi ? g.marca : g.cat)}</span>${g.out ? '<span class="tag out">No disponible</span>' : g.disc ? '<span class="tag out dsc">Descontinuado</span>' : ''}${g.of && !g.out ? `<span class="tag of">${esc(g.of)}</span>` : ''}</div><div class="bd"><span class="cd">${[...g.items.map(codeL).filter(Boolean), multi ? g.cat : ''].filter(Boolean).map(esc).join(' · ')}</span><h3>${g.items.map(p => esc(p.nombre)).join(' <span style="color:var(--gold)">+</span> ')}</h3>${!g.set && setsOf(g.items[0]).length ? `<span class="cjn">◇ En ${setsOf(g.items[0]).length === 1 ? '1 conjunto' : setsOf(g.items[0]).length + ' conjuntos'}</span>` : ''}${g.items.some(p => sizes(p).length) ? `<span class="sz">Tallas ${[...new Set(g.items.map(p => sizes(p).join('-')).filter(Boolean))].map(esc).join(' / ')}</span>` : ''}<div class="sw">${(st.tp ? [...uniqC(g).filter(c => isYellow(c.n)), ...uniqC(g).filter(c => !isYellow(c.n))] : uniqC(g)).map(c => { const im = g.cimg[norm(c.n)]; return im ? `<span class="dot pick" role="button" tabindex="0" data-gc="${esc(imgUrl(im.t))}" title="Ver ${esc(c.n)}" aria-label="Ver color ${esc(c.n)}" style="background:${safeHex(c.h) || colHex(c.n)}"></span>` : `<span class="dot" title="${esc(c.n)}" style="background:${safeHex(c.h) || colHex(c.n)}"></span>` }).join('')}</div>${(gp => gp ? `<span class="price${gp.team ? ' tpr' : ''}">${gp.from ? 'desde ' : ''}${money(gp.v)}</span>` : '')(gPrice(g))}</div></article>`;
+  return `<article class="card" data-g="${esc(g.id)}" tabindex="0" role="link" aria-label="${esc(g.title)}"><div class="ph" style="${safeHex(g.img?.bg) ? `background:${g.img.bg}` : ''}">${L.length ? `<div class="trk">${L.map((im, i) => i ? `<img class="${i === 1 ? 'alt' : 'x'}" decoding="async" data-src="${esc(imgUrl(im.t))}" alt="" aria-hidden="true">` : (idx < 6 ? imgTag(im, g.title).replace('loading="lazy"', 'fetchpriority="high"') : imgTag(im, g.title)).replace('<img ', '<img class="m" ')).join('')}</div>${L.length > 1 ? `<span class="pdots" aria-hidden="true">${L.map((x, i) => `<i${i ? '' : ' class="on"'}></i>`).join('')}</span>` : ''}` : '<span class="noimg">Foto pendiente</span>'}${qBadge}<span class="tag">${g.set ? 'Conjunto<span class="tb"> · ' + esc(g.marca) + '</span>' : esc(multi ? g.marca : g.cat)}</span>${g.out ? '<span class="tag out">No disponible</span>' : g.disc ? '<span class="tag out dsc">Descontinuado</span>' : ''}${g.of && !g.out ? `<span class="tag of">${esc(g.of)}</span>` : ''}</div><div class="bd"><span class="cd">${[...g.items.map(codeL).filter(Boolean), multi ? g.cat : ''].filter(Boolean).map(esc).join(' · ')}</span><h3>${g.items.map(p => esc(p.nombre)).join(' <span style="color:var(--gold)">+</span> ')}</h3>${!g.set && setsOf(g.items[0]).length ? `<span class="cjn">◇ En ${setsOf(g.items[0]).length === 1 ? '1 conjunto' : setsOf(g.items[0]).length + ' conjuntos'}</span>` : ''}${g.items.some(p => sizes(p).length) ? `<span class="sz">Tallas ${[...new Set(g.items.map(p => sizes(p).join('-')).filter(Boolean))].map(esc).join(' / ')}</span>` : ''}${(() => { if (!F.color.size) return ''; const hs = uniqC(g).filter(c => famX(c.n).some(f => F.color.has(f))).map(c => c.n); return hs.length ? `<span class="chit">${esc(hs.slice(0, 3).join(', '))}${hs.length > 3 ? ' +' + (hs.length - 3) : ''}</span>` : '' })()}<div class="sw">${(F.color.size ? (cs => [...cs.filter(c => famX(c.n).some(f => F.color.has(f))), ...cs.filter(c => !famX(c.n).some(f => F.color.has(f)))])(uniqC(g)) : st.tp ? [...uniqC(g).filter(c => isYellow(c.n)), ...uniqC(g).filter(c => !isYellow(c.n))] : uniqC(g)).map(c => { const im = g.cimg[norm(c.n)], hit = F.color.size && famX(c.n).some(f => F.color.has(f)) ? ' hit' : ''; return im ? `<span class="dot pick${hit}" role="button" tabindex="0" data-gc="${esc(imgUrl(im.t))}" title="Ver ${esc(c.n)}" aria-label="Ver color ${esc(c.n)}" style="background:${safeHex(c.h) || colHex(c.n)}"></span>` : `<span class="dot${hit}" title="${esc(c.n)}" style="background:${safeHex(c.h) || colHex(c.n)}"></span>` }).join('')}</div>${(gp => gp ? `<span class="price${gp.team ? ' tpr' : ''}">${gp.from ? 'desde ' : ''}${money(gp.v)}</span>` : '')(gPrice(g))}</div></article>`;
 }
 function render(keep) {
   facets(); const r = list(), n = r.reduce((a, g) => a + g.items.filter(p => okP(p)).length, 0);
@@ -686,7 +691,7 @@ const api = {
 };
 async function openAdmin() {
   if (!isAdmin) return;
-  ADMp ??= import('./admin.js?v=72').then(m => { m.init(api); return m }); ADM = await ADMp;
+  ADMp ??= import('./admin.js?v=74').then(m => { m.init(api); return m }); ADM = await ADMp;
   ADM.open();
 }
 
