@@ -16,11 +16,14 @@
 
 const BSALE = 'https://api.bsale.io';
 const FULL_EVERY = 30 * 60 * 1000;   // cada cuánto se repite la completa
+const PRICE_EVERY = 6 * 60 * 60 * 1000;   // precios de Bsale: cada 6 horas (cambian poco)
 const BS_BUDGET = 40;                // consultas a Bsale por visita (Cloudflare gratis: 50 en total)
 let OFFICE = null, GTOK = null, TOPE = null, TOPE_AT = 0;
 const VAR = new Map();
 
 const NSH = 8;
+// SKU (código) y código de barras: el catálogo puede vincular cualquiera de los dos
+function idsOf(v) { return [...new Set([v?.code, v?.barCode].map(x => String(x || '').trim().toUpperCase()).filter(Boolean))] }
 function shardOf(k) { let h = 0x811c9dc5; for (let i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0 } return h % NSH }
 
 export async function onRequest({ request, env }) {
@@ -40,7 +43,10 @@ export async function onRequest({ request, env }) {
     const [st, tope] = await Promise.all([getState(env), getTope(env)]);
     const out = { ok: true, sucursal: office.name };
     const vals = {};
+    // el primer identificador (SKU) es el principal; el código de barras va como alias y no ocupa memoria de comparación
+    const alias = {};
     const put = (code, q) => { const k = String(code).trim().toUpperCase(); if (k) vals[k] = Math.min(999, Math.max(0, Math.floor(+q || 0))) };
+    const putIds = (ids, q) => { ids.forEach((k, i) => { put(k, q); if (i) alias[k] = ids[0] }) };
     const fullDue = mode === 'full' || (mode !== 'quick' && (st.fullOff > 0 || Date.now() - (st.fullAt || 0) > FULL_EVERY));
 
     // ---- 1) revisión rápida: ventas, devoluciones y notas de crédito nuevas ----
@@ -71,9 +77,9 @@ export async function onRequest({ request, env }) {
           const vid = pend[0];
           const j = await bs(`/v1/stocks.json?variantid=${vid}&officeid=${office.id}&expand=[variant]`);
           const it = (j.items || [])[0];
-          let code = it?.variant?.code || it?.variant?.barCode || VAR.get(vid);
-          if (!code && left() > 1) { const v = await bs(`/v1/variants/${vid}.json`); code = v.code || v.barCode }
-          if (code) { VAR.set(vid, code); put(code, it ? it.quantityAvailable : 0) }
+          let ids = idsOf(it?.variant); if (!ids.length) ids = VAR.get(vid) || [];
+          if (!ids.length && left() > 1) ids = idsOf(await bs(`/v1/variants/${vid}.json`));
+          if (ids.length) { VAR.set(vid, ids); putIds(ids, it ? it.quantityAvailable : 0) }
           pend.shift(); hechos++;
         }
         out.rapida = `${nuevos.length} documento(s) nuevo(s), ${hechos} prenda(s) revisada(s)${pend.length ? `, ${pend.length} quedan para el próximo minuto` : ''}`;
@@ -88,7 +94,7 @@ export async function onRequest({ request, env }) {
       while (left() > 1) {
         const j = await bs(`/v1/stocks.json?officeid=${office.id}&limit=50&offset=${off}&expand=[variant]`);
         total = j.count ?? total;
-        for (const it of j.items || []) { const v = it.variant || {}; const code = v.code || v.barCode; if (code) { put(code, it.quantityAvailable); if (v.id) VAR.set(v.id, code) } }
+        for (const it of j.items || []) { const v = it.variant || {}, ids = idsOf(v); putIds(ids, it.quantityAvailable); if (v.id && ids.length) VAR.set(v.id, ids) }
         off += 50;
         if (!j.items?.length || off >= (j.count ?? 0)) { fullDone = true; break }
       }
@@ -97,17 +103,37 @@ export async function onRequest({ request, env }) {
       out.completa = fullDone ? `terminada (${total ?? '?'} registros)` : `en curso: ${off} de ${total ?? '?'}`;
     }
 
+    // ---- 2b) precios de la lista de Bsale (en tandas, cuando no corre la completa de stock) ----
+    const prices = {};
+    const priceDue = !fullDue && mode !== 'quick' && (mode === 'prices' || st.prOff > 0 || Date.now() - (st.prAt || 0) > PRICE_EVERY);
+    if (priceDue && left() > 2) {
+      try {
+        if (!st.prList) st.prList = await priceListId(env, bs);
+        let po = st.prOff || 0, ptot = null, pdone = false;
+        while (left() > 1) {
+          const j = await bs(`/v1/price_lists/${st.prList}/details.json?limit=50&offset=${po}&expand=[variant]`);
+          ptot = j.count ?? ptot;
+          for (const it of j.items || []) { const v = +(it.variantValueWithTaxes ?? it.variantValue); if (v > 0) for (const k of idsOf(it.variant)) prices[k] = Math.round(v * 100) / 100 }
+          po += 50; if (!j.items?.length || po >= (j.count ?? 0)) { pdone = true; break }
+        }
+        st.prOff = pdone ? 0 : po; if (pdone) st.prAt = Date.now();
+        out.precios = pdone ? `terminado (${ptot ?? '?'} precios, lista ${st.prList})` : `en curso: ${po} de ${ptot ?? '?'}`;
+      } catch (e) { out.precios = 'no se pudieron leer: ' + e.message; st.prOff = 0; st.prAt = Date.now() - PRICE_EVERY + 30 * 60 * 1000 }
+    }
+
     // ---- 3) guardar solo lo que cambió ----
     const retope = st.tope !== tope;             // cambió el tope «6+»: se reescriben las cantidades
     if (Object.keys(vals).length) await loadLast(env, st);
-    const changed = Object.keys(vals).filter(k => retope || st.last[k] !== vals[k]);
+    const prim = Object.keys(vals).filter(k => !alias[k]), chP = new Set(prim.filter(k => retope || st.last[k] !== vals[k]));
+    const changed = [...chP, ...Object.keys(alias).filter(k => chP.has(alias[k]))];
     const writes = [];
     if (changed.length) {
       const S = Array.from({ length: NSH }, () => ({})), Q = Array.from({ length: NSH }, () => ({}));
-      for (const k of changed) { const i = shardOf(k); S[i][k] = vals[k] > 0 ? 1 : 0; Q[i][k] = Math.min(vals[k], tope); st.last[k] = vals[k] }
+      for (const k of changed) { const i = shardOf(k); S[i][k] = vals[k] > 0 ? 1 : 0; Q[i][k] = Math.min(vals[k], tope); if (!alias[k]) st.last[k] = vals[k] }
       st.lastDirty = true;
       for (let i = 0; i < NSH; i++) if (Object.keys(S[i]).length) { writes.push(mapWrite(env, 'stock/s' + i, S[i]), mapWrite(env, 'stockq/s' + i, Q[i])) }
     }
+    if (Object.keys(prices).length) { const P = Array.from({ length: NSH }, () => ({})); for (const [k, v] of Object.entries(prices)) P[shardOf(k)][k] = v; for (let i = 0; i < NSH; i++) if (Object.keys(P[i]).length) writes.push(numWrite(env, 'precio/s' + i, P[i])) }
     if (fullDone && retope && st.fullTope === tope) st.tope = tope;
     // al terminar la primera pasada completa se vacían los documentos viejos (stock/pg y stockq/pg)
     if (fullDone && !st.mig) { writes.push(delField(env, 'stock/pg', 'd'), delField(env, 'stockq/pg', 'd')); st.mig = 1 }
@@ -131,6 +157,13 @@ async function officeId(env, bs) {
   return OFFICE = { id: o.id, name: o.name };
 }
 
+// lista de precios: BSALE_LISTA_ID, o la que se llame como BSALE_LISTA, o la primera activa
+async function priceListId(env, bs) {
+  if (env.BSALE_LISTA_ID) return +env.BSALE_LISTA_ID;
+  const j = await bs('/v1/price_lists.json?limit=50&state=0'); const L = j.items || [];
+  const want = norm(env.BSALE_LISTA || ''); const hit = (want && L.find(x => norm(x.name).includes(want))) || L[0];
+  if (!hit) throw new Error('No hay listas de precios activas en Bsale'); return hit.id;
+}
 // ---------- Firestore con la cuenta de servicio ----------
 let SA = null;
 const saOf = env => SA ||= JSON.parse(env.FIREBASE_SERVICE_ACCOUNT);
@@ -139,6 +172,7 @@ const FSURL = env => 'https://firestore.googleapis.com/v1/' + DOCS(env);
 const I = v => ({ integerValue: String(Math.floor(+v || 0)) });
 const fp = k => 'd.`' + k.replace(/[`\\]/g, '\\$&') + '`';
 const mapWrite = (env, doc, m) => ({ update: { name: DOCS(env) + doc, fields: { d: { mapValue: { fields: Object.fromEntries(Object.entries(m).map(([k, v]) => [k, I(v)])) } }, updated: I(Date.now()) } }, updateMask: { fieldPaths: [...Object.keys(m).map(fp), 'updated'] } });
+const numWrite = (env, doc, m) => ({ update: { name: DOCS(env) + doc, fields: { d: { mapValue: { fields: Object.fromEntries(Object.entries(m).map(([k, v]) => [k, { doubleValue: v }])) } }, updated: I(Date.now()) } }, updateMask: { fieldPaths: [...Object.keys(m).map(fp), 'updated'] } });
 const plainWrite = (env, doc, o) => ({ update: { name: DOCS(env) + doc, fields: Object.fromEntries(Object.entries(o).map(([k, v]) => [k, I(v)])) }, updateMask: { fieldPaths: Object.keys(o) } });
 const delField = (env, doc, f) => ({ update: { name: DOCS(env) + doc, fields: {} }, updateMask: { fieldPaths: [f] } });
 async function commit(env, writes) {
@@ -148,7 +182,7 @@ async function commit(env, writes) {
   if (!r.ok) throw new Error('Firestore ' + r.status + ' ' + (await r.text()).slice(0, 200));
 }
 // estado interno (solo lo lee esta función; las reglas no lo exponen)
-const SF = ['lastId', 'fullOff', 'fullAt', 'fullTotal', 'chk', 'tope', 'fullTope', 'mig', 'lastN'];
+const SF = ['lastId', 'fullOff', 'fullAt', 'fullTotal', 'chk', 'tope', 'fullTope', 'mig', 'lastN', 'prOff', 'prAt', 'prList'];
 async function getState(env) {
   const tok = await gToken(saOf(env));
   // sin «last» (puede pesar cientos de KB): se lee aparte solo cuando hay algo que comparar

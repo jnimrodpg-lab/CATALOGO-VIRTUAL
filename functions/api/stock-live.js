@@ -16,10 +16,11 @@ export async function onRequestGet({ request, env }) {
     const url = new URL(request.url);
     const skus = [...new Set((url.searchParams.get('skus') || '').split(',').map(s => s.trim()).filter(Boolean))].slice(0, MAX);
     if (!skus.length) return json({ ok: false, error: 'Sin SKU' }, 400);
-    const bs = async path => { const r = await fetch(BSALE + path, { headers: { access_token: env.BSALE_TOKEN, accept: 'application/json' } }); if (!r.ok) throw new Error(`Bsale ${r.status}`); return r.json() };
+    let calls = 0;
+    const bs = async path => { calls++; const r = await fetch(BSALE + path, { headers: { access_token: env.BSALE_TOKEN, accept: 'application/json' } }); if (!r.ok) throw new Error(`Bsale ${r.status}`); return r.json() };
     const office = await officeId(env, bs);
     const [tope, res] = await Promise.all([getTope(env), pool(skus, 8, async sku => {
-      try { const j = await bs(`/v1/stocks.json?code=${encodeURIComponent(sku)}&officeid=${office.id}`); const it = (j.items || [])[0]; return [sku.toUpperCase(), it ? Math.max(0, Math.floor(+it.quantityAvailable || 0)) : null] }
+      try { let j = await bs(`/v1/stocks.json?code=${encodeURIComponent(sku)}&officeid=${office.id}`); if (!(j.items || []).length && calls < 44) j = await bs(`/v1/stocks.json?barcode=${encodeURIComponent(sku)}&officeid=${office.id}`); const it = (j.items || [])[0]; return [sku.toUpperCase(), it ? Math.max(0, Math.floor(+it.quantityAvailable || 0)) : null] }
       catch (e) { return [sku.toUpperCase(), null] }
     })]);
     const items = Object.fromEntries(res.filter(([, q]) => q !== null));

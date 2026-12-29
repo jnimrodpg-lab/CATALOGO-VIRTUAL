@@ -39,11 +39,12 @@ async function process(body, env) {
   const upd = {}, qty = {};
   for (const it of items) {
     const oid = it.office?.id ?? it.officeId; if (oid != null && +oid !== +office.id) continue;
-    const vid = it.variant?.id ?? it.variantId; let code = it.variant?.code;
-    if (!code && vid) { code = VAR.get(vid); if (!code) { const v = await bs(`/v1/variants/${vid}.json`); code = v.code || v.barCode; if (code) VAR.set(vid, code) } }
-    if (!code) continue;
-    const k = String(code).trim().toUpperCase(), q = Math.max(0, Math.floor(+it.quantityAvailable || 0));
-    upd[k] = q > 0 ? 1 : 0; qty[k] = q;
+    // se reconoce por el SKU (código) y también por el código de barras
+    const vid = it.variant?.id ?? it.variantId; let ids = idsOf(it.variant);
+    if (!ids.length && vid) { ids = VAR.get(vid) || []; if (!ids.length) { const v = await bs(`/v1/variants/${vid}.json`); ids = idsOf(v); if (ids.length) VAR.set(vid, ids) } }
+    if (!ids.length) continue;
+    const q = Math.max(0, Math.floor(+it.quantityAvailable || 0));
+    for (const k of ids) { upd[k] = q > 0 ? 1 : 0; qty[k] = q }
   }
   if (!Object.keys(upd).length) return;
   // Se guarda repartido en 8 documentos (stock/s0…s7 y stockq/s0…s7), igual que /api/stock-sync.
@@ -59,6 +60,7 @@ async function process(body, env) {
   const r = await fetch(`https://firestore.googleapis.com/v1/${base.slice(0, -1)}:commit`, { method: 'POST', headers: { authorization: 'Bearer ' + tok, 'content-type': 'application/json' }, body: JSON.stringify({ writes }) });
   if (!r.ok) throw new Error('Firestore ' + r.status + ' ' + (await r.text()).slice(0, 200));
 }
+function idsOf(v) { return [...new Set([v?.code, v?.barCode].map(x => String(x || '').trim().toUpperCase()).filter(Boolean))] }
 function shardOf(k) { let h = 0x811c9dc5; for (let i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0 } return h % 8 }
 let TOPE = null, TOPE_AT = 0;
 async function getTope(env) {
