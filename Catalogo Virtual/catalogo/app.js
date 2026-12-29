@@ -85,6 +85,12 @@ const agoTxt = t => { const m = Math.round((Date.now() - t) / 60000); return m <
 const qLbl = n => n >= TOPE ? `${TOPE}+` : n <= 0 ? 'agotado' : `${n} unid.`;
 const qCls = n => n >= TOPE ? 'q-hi' : n <= 0 ? 'q-out' : n === 1 ? 'q-lo' : 'q-mid';
 function qtyTotal(p) { if (!TEAM || !STQ || !p?.skus) return undefined; let t = 0, any = false; for (const k of Object.keys(p.skus)) { const v = STQ[skN(k)]; if (v !== undefined) { any = true; t += +v } } return any ? t : undefined }
+// precios de Bsale (privados: solo equipo y administrador, documentos precio/s0…s7)
+let PRC = null, PRC_AT = 0;
+function prOf(p, c, t) { if (!TEAM || !PRC || !p?.skus) return null; const nt = t ? String(t).toUpperCase() : ''; let m = Infinity; for (const x of skuL(p)) { if (c && !cEq(x.c, c)) continue; if (nt && x.t !== nt) continue; const v = PRC[x.k]; if (v > 0 && v < m) m = v } return isFinite(m) ? m : null }
+function prRange(p) { if (!TEAM || !PRC || !p?.skus) return null; let lo = Infinity, hi = 0; for (const x of skuL(p)) { const v = PRC[x.k]; if (v > 0) { lo = Math.min(lo, v); hi = Math.max(hi, v) } } return isFinite(lo) ? [lo, hi] : null }
+// precio a mostrar de un grupo: el de Bsale si hay sesión del equipo; si no, el de la hoja solo cuando config.js lo permite
+function gPrice(g) { const b = g.items.map(p => prOf(p)).filter(v => v != null); if (b.length) return { v: Math.min(...b), from: g.items.length > 1 || g.items.some(p => { const r = prRange(p); return r && r[0] !== r[1] }), team: true }; if (SHOWP && isFinite(g.price)) return { v: g.price, from: g.items.length > 1, team: false }; return null }
 // suma de cantidades (equipo) para un color y/o talla; undefined = sin datos
 function qtySum(p, c, t) { if (!TEAM || !STQ || !p?.skus) return undefined; const nt = t ? String(t).toUpperCase() : ''; let n = 0, any = false; for (const x of skuL(p)) { if (c && !cEq(x.c, c)) continue; if (nt && x.t !== nt) continue; const q = STQ[x.k]; if (q !== undefined) { any = true; n += +q } } return any ? n : undefined }
 // por qué no se ven cantidades (solo a quien inició sesión)
@@ -403,7 +409,7 @@ function card(g, idx = 99) {
   const multi = new Set(V.map(p => p.marca)).size > 1;
   const L = cardImgs(g);
   const qT = g.items.length === 1 ? qtyTotal(g.items[0]) : undefined, qBadge = qT !== undefined && qT > 0 && qT < Math.min(TOPE, 6) ? `<span class="qbadge${qT === 1 ? ' lo' : ''}">${qT === 1 ? 'Queda 1' : 'Quedan ' + qT}</span>` : '';
-  return `<article class="card" data-g="${esc(g.id)}" tabindex="0" role="link" aria-label="${esc(g.title)}"><div class="ph" style="${safeHex(g.img?.bg) ? `background:${g.img.bg}` : ''}">${L.length ? `<div class="trk">${L.map((im, i) => i ? `<img class="${i === 1 ? 'alt' : 'x'}" decoding="async" data-src="${esc(imgUrl(im.t))}" alt="" aria-hidden="true">` : (idx < 6 ? imgTag(im, g.title).replace('loading="lazy"', 'fetchpriority="high"') : imgTag(im, g.title)).replace('<img ', '<img class="m" ')).join('')}</div>${L.length > 1 ? `<span class="pdots" aria-hidden="true">${L.map((x, i) => `<i${i ? '' : ' class="on"'}></i>`).join('')}</span>` : ''}` : '<span class="noimg">Foto pendiente</span>'}${qBadge}<span class="tag">${g.set ? 'Conjunto<span class="tb"> · ' + esc(g.marca) + '</span>' : esc(multi ? g.marca : g.cat)}</span>${g.out ? '<span class="tag out">No disponible</span>' : g.disc ? '<span class="tag out dsc">Descontinuado</span>' : ''}${g.of && !g.out ? `<span class="tag of">${esc(g.of)}</span>` : ''}</div><div class="bd"><span class="cd">${[...g.items.map(codeL).filter(Boolean), multi ? g.cat : ''].filter(Boolean).map(esc).join(' · ')}</span><h3>${g.items.map(p => esc(p.nombre)).join(' <span style="color:var(--gold)">+</span> ')}</h3>${!g.set && setsOf(g.items[0]).length ? `<span class="cjn">◇ En ${setsOf(g.items[0]).length === 1 ? '1 conjunto' : setsOf(g.items[0]).length + ' conjuntos'}</span>` : ''}${g.items.some(p => sizes(p).length) ? `<span class="sz">Tallas ${[...new Set(g.items.map(p => sizes(p).join('-')).filter(Boolean))].map(esc).join(' / ')}</span>` : ''}<div class="sw">${(st.tp ? [...uniqC(g).filter(c => isYellow(c.n)), ...uniqC(g).filter(c => !isYellow(c.n))] : uniqC(g)).map(c => { const im = g.cimg[norm(c.n)]; return im ? `<span class="dot pick" role="button" tabindex="0" data-gc="${esc(imgUrl(im.t))}" title="Ver ${esc(c.n)}" aria-label="Ver color ${esc(c.n)}" style="background:${safeHex(c.h) || colHex(c.n)}"></span>` : `<span class="dot" title="${esc(c.n)}" style="background:${safeHex(c.h) || colHex(c.n)}"></span>` }).join('')}</div>${SHOWP && isFinite(g.price) ? `<span class="price">${g.items.length > 1 ? 'desde ' : ''}${money(g.price)}</span>` : ''}</div></article>`;
+  return `<article class="card" data-g="${esc(g.id)}" tabindex="0" role="link" aria-label="${esc(g.title)}"><div class="ph" style="${safeHex(g.img?.bg) ? `background:${g.img.bg}` : ''}">${L.length ? `<div class="trk">${L.map((im, i) => i ? `<img class="${i === 1 ? 'alt' : 'x'}" decoding="async" data-src="${esc(imgUrl(im.t))}" alt="" aria-hidden="true">` : (idx < 6 ? imgTag(im, g.title).replace('loading="lazy"', 'fetchpriority="high"') : imgTag(im, g.title)).replace('<img ', '<img class="m" ')).join('')}</div>${L.length > 1 ? `<span class="pdots" aria-hidden="true">${L.map((x, i) => `<i${i ? '' : ' class="on"'}></i>`).join('')}</span>` : ''}` : '<span class="noimg">Foto pendiente</span>'}${qBadge}<span class="tag">${g.set ? 'Conjunto<span class="tb"> · ' + esc(g.marca) + '</span>' : esc(multi ? g.marca : g.cat)}</span>${g.out ? '<span class="tag out">No disponible</span>' : g.disc ? '<span class="tag out dsc">Descontinuado</span>' : ''}${g.of && !g.out ? `<span class="tag of">${esc(g.of)}</span>` : ''}</div><div class="bd"><span class="cd">${[...g.items.map(codeL).filter(Boolean), multi ? g.cat : ''].filter(Boolean).map(esc).join(' · ')}</span><h3>${g.items.map(p => esc(p.nombre)).join(' <span style="color:var(--gold)">+</span> ')}</h3>${!g.set && setsOf(g.items[0]).length ? `<span class="cjn">◇ En ${setsOf(g.items[0]).length === 1 ? '1 conjunto' : setsOf(g.items[0]).length + ' conjuntos'}</span>` : ''}${g.items.some(p => sizes(p).length) ? `<span class="sz">Tallas ${[...new Set(g.items.map(p => sizes(p).join('-')).filter(Boolean))].map(esc).join(' / ')}</span>` : ''}<div class="sw">${(st.tp ? [...uniqC(g).filter(c => isYellow(c.n)), ...uniqC(g).filter(c => !isYellow(c.n))] : uniqC(g)).map(c => { const im = g.cimg[norm(c.n)]; return im ? `<span class="dot pick" role="button" tabindex="0" data-gc="${esc(imgUrl(im.t))}" title="Ver ${esc(c.n)}" aria-label="Ver color ${esc(c.n)}" style="background:${safeHex(c.h) || colHex(c.n)}"></span>` : `<span class="dot" title="${esc(c.n)}" style="background:${safeHex(c.h) || colHex(c.n)}"></span>` }).join('')}</div>${(gp => gp ? `<span class="price${gp.team ? ' tpr' : ''}">${gp.from ? 'desde ' : ''}${money(gp.v)}</span>` : '')(gPrice(g))}</div></article>`;
 }
 function render(keep) {
   facets(); const r = list(), n = r.reduce((a, g) => a + g.items.filter(p => okP(p)).length, 0);
@@ -492,7 +498,7 @@ function drawP0() {
   ${inl ? navH : ''}
   ${ref ? `<span class="pref">Ref. ${esc(ref)}</span>` : ''}
   <div class="ptlrow"><h2 class="ptl">${esc(g.title)}</h2>${fs ? `<div class="pbads">${badges}</div>` : ''}</div>
-  ${SHOWP && isFinite(g.price) ? `<p class="pprice">${g.items.length > 1 ? 'desde ' : ''}${money(g.price)}</p>` : ''}
+  ${(() => { const gp = gPrice(g); if (!gp) return ''; const p0 = g.items[0], S0 = sel[p0._id] || {}, ex = !multi && gp.team && (S0.c || S0.s) ? prOf(p0, S0.c, S0.s) : null; return `<p class="pprice${gp.team ? ' tpr' : ''}">${ex != null ? money(ex) : (gp.from ? 'desde ' : '') + money(gp.v)}${gp.team ? `<small>Precio Bsale · solo lo ve el equipo${ex != null && (S0.c && S0.s) ? '' : ex != null ? ' · elige talla y color para el precio exacto' : ''}</small>` : ''}</p>` })()}
   ${fs ? '' : `<div class="pbads">${badges}</div>`}
   ${g.items.map(p => {
     const S = sel[p._id], sz = sizes(p);
@@ -590,7 +596,7 @@ async function initFirebase() {
     user = u; isAdmin = !!(u && u.emailVerified && ADMINS.includes(String(u.email).toLowerCase()));
     $('#login').hidden = !!u; $('#openAdmin').hidden = !isAdmin;
     { const w = $('#who'); if (w) w.textContent = u ? `Sesión: ${u.email}` : '' }
-    stqUnsub?.(); stqUnsub = null; setTeam(false);
+    stqUnsub?.(); stqUnsub = null; PRC = null; setTeam(false);
     if (u) {
       // cantidades del equipo: stockq/pg (tope) + stockq/s0…s7
       const shQ = Array(NSH).fill(undefined); let legQ, warned = false; const uns = [];
@@ -598,6 +604,10 @@ async function initFirebase() {
       const fail = () => { setTeam(false); if (!isAdmin && !warned) { warned = true; alertMsg(`La cuenta ${u.email} no tiene acceso al stock ni al panel. Pide que la agreguen en Panel → Inicio → Stock → Equipo.`) } };
       uns.push(fsm.onSnapshot(fsm.doc(fb.db, 'stockq', 'pg'), d => { const v = d.exists() ? d.data() : null; legQ = { ...normSh(v), tope: v?.tope }; pubQ() }, fail));
       SHID.forEach((id, i) => uns.push(fsm.onSnapshot(fsm.doc(fb.db, 'stockq', id), d => { shQ[i] = normSh(d.exists() ? d.data() : null); pubQ() }, fail)));
+      // precios de Bsale: precio/s0…s7 (si las reglas aún no los permiten, simplemente no se muestran)
+      const shP = Array(NSH).fill(undefined);
+      const pubP = () => { if (shP.some(x => x === undefined)) return; const m = Object.assign({}, ...shP.map(x => x.m)); PRC = Object.keys(m).length ? m : null; PRC_AT = Math.max(...shP.map(x => x.at)); soon() };
+      SHID.forEach((id, i) => uns.push(fsm.onSnapshot(fsm.doc(fb.db, 'precio', id), d => { shP[i] = normSh(d.exists() ? d.data() : null); pubP() }, () => { shP[i] = { m: {}, n: 0, at: 0 }; pubP() })));
       if (isAdmin) uns.push(fsm.onSnapshot(fsm.doc(fb.db, 'stock', 'estado'), d => { STOCK_CHK = d.exists() ? +d.data().chk || 0 : 0; ADM?.refresh() }, () => { }));
       stqUnsub = () => uns.forEach(f => f());
     }
@@ -632,6 +642,7 @@ const api = {
   get stockQ() { return { map: STQ, tope: TOPE, at: STQ_AT, team: TEAM } },
   qtyOf: (p, c, t) => qtyOf(p, c, t),
   setStockQ(v, ok) { STQ = v?.d ? Object.fromEntries(Object.entries(v.d).map(([k, x]) => [skN(k), +x])) : (ok ? {} : null); TOPE = Math.max(1, +v?.tope || 6); STQ_AT = v?.updated || 0; setTeam(!!ok); soon() },
+  setPrecios(v) { PRC = v ? Object.fromEntries(Object.entries(v).map(([k, x]) => [skN(k), +x])) : null; PRC_AT = Date.now(); soon() },
   async saveStockQ(map, tope = TOPE) { const v = { d: map, tope, updated: Date.now() }; if (window.__FAKE_FB) { try { localStorage.setItem('catalogo-preview-stockq', JSON.stringify(v)) } catch (e) { } api.setStockQ(v, true); return } await FS.setDoc(FS.doc(fb.db, 'stockq', 'pg'), v) },
   async setTope(n) { n = Math.max(1, Math.min(99, Math.round(+n) || 6)); if (window.__FAKE_FB) { const v = { d: Object.fromEntries(Object.entries(STQ || {}).map(([k, q]) => [k, Math.min(q, n)])), tope: n, updated: STQ_AT || Date.now() }; return api.saveStockQ(v.d, n) } await FS.setDoc(FS.doc(fb.db, 'stockq', 'pg'), { tope: n }, { merge: true }) },
   async getEquipo() { if (window.__FAKE_FB) return JSON.parse(localStorage.getItem('catalogo-preview-equipo') || '[]'); const d = await FS.getDoc(FS.doc(fb.db, 'ajustes', 'equipo')); return d.exists() ? d.data().correos || [] : [] },
@@ -656,7 +667,7 @@ const api = {
 };
 async function openAdmin() {
   if (!isAdmin) return;
-  ADMp ??= import('./admin.js?v=69').then(m => { m.init(api); return m }); ADM = await ADMp;
+  ADMp ??= import('./admin.js?v=70').then(m => { m.init(api); return m }); ADM = await ADMp;
   ADM.open();
 }
 
@@ -737,7 +748,7 @@ try {
   const d = await (await fetch('data.json')).json();
   SP = d.spots || {}; PG = d.pages || []; SEED = d.seed || [];
 } catch (e) { }
-if (window.__FAKE_FB) { window.__catDbg = { setStockQ: v => api.setStockQ(v, true), stq: () => STQ }; await window.__FAKE_FB({ setStockState: v => api.setStockState(v), setWebState: v => { WEB = v || {}; WEBOK = true; applyCart() }, setBR: v => { BR = v; setProducts(Object.values(BR).flatMap(b => (b.productos || []).map(p => ({ ...p, marca: b.nombre })))) }, setFS: (f, db) => { FS = f; fb.db = db }, setAdmin: () => { isAdmin = true; $('#openAdmin').hidden = false; render(true); if (location.hash === '#admin') openAdmin() } }); try { const v = JSON.parse(localStorage.getItem('catalogo-preview-stockq') || 'null'); api.setStockQ(v || {}, true) } catch (e) { } }
+if (window.__FAKE_FB) { window.__catDbg = { setStockQ: v => api.setStockQ(v, true), stq: () => STQ }; await window.__FAKE_FB({ setStockState: v => api.setStockState(v), setWebState: v => { WEB = v || {}; WEBOK = true; applyCart() }, setBR: v => { BR = v; setProducts(Object.values(BR).flatMap(b => (b.productos || []).map(p => ({ ...p, marca: b.nombre })))) }, setFS: (f, db) => { FS = f; fb.db = db }, setAdmin: () => { isAdmin = true; $('#openAdmin').hidden = false; render(true); if (location.hash === '#admin') openAdmin() } }); try { const v = JSON.parse(localStorage.getItem('catalogo-preview-stockq') || 'null'); api.setStockQ(v || {}, true) } catch (e) { } try { const v = JSON.parse(localStorage.getItem('catalogo-preview-precio') || 'null'); if (v) api.setPrecios(v) } catch (e) { } }
 else if (CONFIG_OK) {
   $('#login').hidden = false;
   initFirebase().catch(e => { $('#demo').hidden = false; $('#demo').textContent = 'No se pudo conectar con Firebase: ' + (e.message || e) + '. Mostrando la copia de Jacky Form.'; setProducts(SEED) });

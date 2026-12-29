@@ -42,6 +42,12 @@ service cloud.firestore {
       allow write: if esAdmin();
     }
 
+    // Precios de Bsale: solo administradores y equipo (los escribe el servidor con la cuenta de servicio).
+    match /precio/{doc} {
+      allow read: if esAdmin() || esEquipo();
+      allow write: if esAdmin();
+    }
+
     match /stock/{doc} {
       allow read: if true;
       allow write: if esAdmin();

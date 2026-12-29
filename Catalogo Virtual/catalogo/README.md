@@ -573,3 +573,16 @@ Motivo: cada guardado reescribe el documento completo de la marca, que creció c
 - **Clave del cron:** `/api/stock-sync` también acepta la clave en el encabezado `x-sync-key`, así no queda escrita en la dirección.
 - **Espacio por marca:** en Panel → Marcas cada marca muestra cuánto ocupa de los 1 024 KB que admite Firestore. La barra se pone ámbar desde el 65 % y roja desde el 85 %.
 - `_headers`: `sw.js` sin caché, para que las actualizaciones lleguen enseguida.
+
+## Precios de Bsale (solo con sesión)
+
+- Los precios salen de tu **lista de precios de Bsale**, con impuestos incluidos. Los trae la misma función `/api/stock-sync` que llama cron-job.org: cada 6 horas, en tandas, cuando no está corriendo la sincronización completa del stock.
+  - Por defecto usa la primera lista activa. Para elegir otra, agrega en Cloudflare `BSALE_LISTA` (parte del nombre) o `BSALE_LISTA_ID`.
+  - Para traerlos ya: abre `…/api/stock-sync?key=TU_CLAVE&mode=prices` varias veces, hasta que diga «terminado».
+- Se guardan en documentos **privados** (`precio/s0…s7`). Solo el administrador y el equipo pueden leerlos: los clientes no los ven, ni con herramientas técnicas. **Hay que publicar las reglas nuevas** de `firestore.rules` (bloque `precio`).
+- Con la sesión iniciada, la tarjeta muestra «🔒 desde S/ 24.90» y la ficha muestra el precio. Al elegir talla y color, la ficha muestra el precio exacto de ese SKU.
+- Los precios de la hoja (`precio`) siguen funcionando como antes, solo si config.js tiene `precios: true`.
+
+## SKU o código de barras
+
+El stock y los precios se reconocen por el **SKU (código)** de la variante en Bsale **y también por su código de barras**. Si en tu hoja o en «Disponibilidad y SKU» vinculas un modelo con códigos de barras en vez de SKU, funciona igual. Esto vale para la revisión de cada minuto, la sincronización completa, el webhook y la consulta en vivo al abrir una prenda.

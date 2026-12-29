@@ -1005,6 +1005,7 @@ body.nocart .pdx .pbuy .pfav[aria-pressed=true]:not(.wide)::after{content:"En fa
 :where(button,a,input,select,textarea,[tabindex]):focus-visible{outline:2px solid var(--rose);outline-offset:2px}
 .card img,.pdx .main img{-webkit-touch-callout:none;-webkit-user-drag:none;user-select:none}
 .card .trk{touch-action:pan-x pan-y}
+.card .price.tpr::before,.pprice.tpr::before{content:'🔒 ';font-size:.8em}
 /* app instalada */
 @media(display-mode:standalone){.promo{display:none}}
 </style>
