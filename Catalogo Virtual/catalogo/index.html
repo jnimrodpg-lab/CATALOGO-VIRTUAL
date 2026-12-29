@@ -1003,6 +1003,8 @@ body.nocart .pdx .pbuy .pfav[aria-pressed=true]:not(.wide)::after{content:"En fa
 @media(max-width:420px){.stats>div{padding:0 10px}.stats b{font-size:26px}.stats span{font-size:10px}}
 /* foco visible con teclado (accesibilidad) */
 :where(button,a,input,select,textarea,[tabindex]):focus-visible{outline:2px solid var(--rose);outline-offset:2px}
+.card img,.pdx .main img{-webkit-touch-callout:none;-webkit-user-drag:none;user-select:none}
+.card .trk{touch-action:pan-x pan-y}
 /* app instalada */
 @media(display-mode:standalone){.promo{display:none}}
 </style>

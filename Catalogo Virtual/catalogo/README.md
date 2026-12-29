@@ -560,3 +560,16 @@ El modelo aparece al filtrar por cualquiera de sus categorías, también en «Mo
 - Al subir fotos, cada una aparece apenas termina de subir a Cloudinary, sin esperar a que se guarde en Firestore.
 - La lista de códigos para «Crear conjunto» se arma una vez por marca, no en cada cambio.
 Motivo: cada guardado reescribe el documento completo de la marca, que creció con los SKU vinculados. Por eso conviene agrupar los cambios y mostrarlos antes de que termine de guardarse.
+
+## Scroll en tablet y «Siguiente» con filtros
+
+- Cuando llegan novedades (stock cada minuto, cantidades, cambios del panel), el catálogo ya no redibuja la grilla mientras tienes el dedo en la pantalla o acabas de deslizar. Espera a que sueltes. Antes, ese redibujo cortaba el scroll al tocar una foto.
+- Las fotos de las tarjetas ya no abren el menú de mantener presionado ni se pueden arrastrar.
+- En la ficha, «Anterior / Siguiente» y el contador («7 de 32») recorren solo los modelos que se ven en la grilla en ese momento, con los filtros, la búsqueda, la pestaña y el orden que tengas.
+
+## Auditoría (v69)
+
+- **Seguridad del webhook:** el aviso de Bsale solo puede hacer que el servidor consulte `api.bsale.io` (stocks o variants). Antes, un aviso falso con otra dirección podía hacer que el servidor enviara tu token de Bsale a esa dirección.
+- **Clave del cron:** `/api/stock-sync` también acepta la clave en el encabezado `x-sync-key`, así no queda escrita en la dirección.
+- **Espacio por marca:** en Panel → Marcas cada marca muestra cuánto ocupa de los 1 024 KB que admite Firestore. La barra se pone ámbar desde el 65 % y roja desde el 85 %.
+- `_headers`: `sw.js` sin caché, para que las actualizaciones lleguen enseguida.

@@ -191,8 +191,23 @@ function setProducts(list) {
 }
 // Filtro de público (barra superior): todo lo demás trabaja sobre V (modelos) y GV (tarjetas)
 // varias novedades seguidas (stock, cantidades, ajustes) → un solo redibujo
-let soonT = 0;
-function soon() { if (soonT) return; soonT = requestAnimationFrame(() => { soonT = 0; if (!P.length) return; render(true); if ($('#dlg').open && cur) drawP(); drawCart(); ADM?.refresh() }) }
+// … pero nunca mientras el dedo está sobre la pantalla o recién se deslizó: rehacer la grilla en ese
+// momento cortaba el scroll en la tablet («se presiona una imagen y no sube»)
+let soonT = 0, touching = 0, lastInt = 0;
+const markInt = () => { lastInt = Date.now() };
+addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') touching++; markInt() }, { capture: true, passive: true });
+for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, e => { if (e.pointerType !== 'mouse') touching = Math.max(0, touching - 1); markInt() }, { capture: true, passive: true });
+addEventListener('touchend', () => { touching = 0; markInt() }, { capture: true, passive: true });
+addEventListener('scroll', markInt, { capture: true, passive: true });
+addEventListener('wheel', markInt, { capture: true, passive: true });
+function soon() {
+  if (soonT) return;
+  const run = () => {
+    if (touching || Date.now() - lastInt < 900) { soonT = setTimeout(run, 350); return }
+    soonT = 0; if (!P.length) return; render(true); if ($('#dlg').open && cur) drawP(); drawCart(); ADM?.refresh();
+  };
+  soonT = setTimeout(run, 16);
+}
 // ---------- Mi tienda: nombre, logo, portada, contacto y color (publico/web → tienda) ----------
 const SDEF = { aviso: 'Catálogo interno 2026 · Arma tu selección y envíala por WhatsApp', nombre: 'Catálogo 2026', sub: 'Multimarca · lencería y ropa interior', portLogo: 'si', portNombre: 'no', portTexto: '', kicker: 'Colección multimarca', titulo: 'Catálogo 2026', texto: 'Todas nuestras marcas en un solo lugar. Elige una marca, explora cada modelo con sus tallas y colores, y arma tu selección para el pedido.' };
 const tienda = () => ({ ...SDEF, ...(WEB.tienda || {}) });
@@ -413,9 +428,10 @@ const isYellow = n => FAM.find(f => f[1].test(n))?.[0] === 'Amarillo';
 const gImgs = g => (curTp ? [...g.items.flatMap(p => p.imgsT || []), ...g.items.flatMap(p => p.imgs)] : g.items.flatMap(p => p.imgs)).filter((v, i, a) => a.findIndex(x => x.f === v.f) === i);
 const cOrder = p => curTp ? [...p.colores.filter(c => isYellow(c.n)), ...p.colores.filter(c => !isYellow(c.n))] : p.colores;
 let navL = [];
-function openG(id) {
+function openG(id, keepNav) {
   const g = CJ.find(g => g.id === id) || G.find(g => g.id === id || g.items.some(p => p._id === id)); if (!g) return;
-  if (!navL.includes(g.id)) { navL = list().map(x => x.id); if (!navL.includes(g.id)) navL = [g.id] }
+  // anterior / siguiente recorren lo que se ve ahora en la grilla (con los filtros y la búsqueda aplicados)
+  if (!keepNav || !navL.includes(g.id)) { const L = list().map(x => x.id); navL = L.includes(g.id) ? L : [g.id] }
   cur = g; sel = {}; view = 0; curTp = st.tp && g.items.some(inTemp);
   for (const x of g.items) { const av = cOrder(x).filter(c => !outC(x, c.n)); sel[x._id] = { c: av.length === 1 ? av[0].n : '', s: '', n: 1 } }
   drawP(); liveCheck(g); const d = $('#dlg'), was = d.open; if (!was) d.showModal(); d.scrollTop = 0; fitSheet(); const inf = d.querySelector('.info'); if (inf) inf.scrollTop = 0;
@@ -640,7 +656,7 @@ const api = {
 };
 async function openAdmin() {
   if (!isAdmin) return;
-  ADMp ??= import('./admin.js?v=67').then(m => { m.init(api); return m }); ADM = await ADMp;
+  ADMp ??= import('./admin.js?v=69').then(m => { m.init(api); return m }); ADM = await ADMp;
   ADM.open();
 }
 
@@ -814,7 +830,7 @@ document.addEventListener('click', e => { if (e.target.closest('[data-tipx]')) $
 document.addEventListener('scroll', e => { const t = e.target; if (!t.classList?.contains('trk')) return; const i = Math.round(t.scrollLeft / Math.max(1, t.clientWidth)); t.parentNode.querySelectorAll('.pdots i').forEach((d, k) => d.classList.toggle('on', k === i)) }, { capture: true, passive: true });
 
 // --- moverse entre modelos dentro de la ficha ---
-function navP(d) { const i = navL.indexOf(cur?.id), id = navL[i + d]; if (i < 0 || !id) return; const dlg = $('#dlg'); dlg.classList.add('swap'); openG(id); requestAnimationFrame(() => dlg.classList.remove('swap')) }
+function navP(d) { const i = navL.indexOf(cur?.id), id = navL[i + d]; if (i < 0 || !id) return; const dlg = $('#dlg'); dlg.classList.add('swap'); openG(id, true); requestAnimationFrame(() => dlg.classList.remove('swap')) }
 document.addEventListener('click', e => {
   const pn = e.target.closest('[data-pn]'); if (pn) { navP(+pn.dataset.pn); return }
   const z = e.target.closest('#dlg [data-zoom]'); if (z && !swiped) openZoom(gImgs(cur), typeof view === 'number' ? view : 0);
