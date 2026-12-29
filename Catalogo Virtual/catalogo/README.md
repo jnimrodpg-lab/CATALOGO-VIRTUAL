@@ -586,3 +586,8 @@ Motivo: cada guardado reescribe el documento completo de la marca, que creció c
 ## SKU o código de barras
 
 El stock y los precios se reconocen por el **SKU (código)** de la variante en Bsale **y también por su código de barras**. Si en tu hoja o en «Disponibilidad y SKU» vinculas un modelo con códigos de barras en vez de SKU, funciona igual. Esto vale para la revisión de cada minuto, la sincronización completa, el webhook y la consulta en vivo al abrir una prenda.
+
+## Año Nuevo: filtros rápidos (v72)
+- En la pestaña **Año Nuevo** (y también en Ofertas y Conjuntos) aparece, debajo del título, una fila de botones **Varón · Mujer · Niño · Niña**. Se ven solo los que tienen modelos; el número es cuántos hay.
+- En **Año Nuevo** los colores que se ofrecen son solo **Amarillo, Rojo y Verde**, cada uno con todas sus variantes por nombre (rojo hot, carmín, cereza…; verde botella, verde pino, esmeralda, olivo, jade, menta…; amarillo, mostaza, dorado, limón, canario, ámbar…). Están en la misma fila y en el panel Filtrar.
+- Al filtrar por color, la **foto principal** de cada tarjeta pasa a ser la foto de ese color (primero la foto de temporada etiquetada con ese color, luego cualquier foto etiquetada con ese color). Para que funcione, la foto debe tener su color asignado en el panel.

@@ -17,7 +17,7 @@ const CONFIG_OK = filled(C.firebase);
 const CLD_OK = C.cloudinary && filled({ a: C.cloudinary.cloudName, b: C.cloudinary.uploadPreset });
 const ADMINS = (C.admins || []).map(e => String(e).trim().toLowerCase());
 
-const FAM = [['Blanco', /^blanco|perla|marfil|crudo/i, '#f7f5f2'], ['Negro', /^negro/i, '#111'], ['Arena y nude', /arena|beige|nude|piel|melón|camel|champ/i, '#ecd2b4'], ['Vino', /^vino|conche|guinda|burdeo/i, '#6d1f2e'], ['Rosa', /rosa|rosado|azalea|fucsia/i, '#ecb3c8'], ['Rojo y coral', /rojo|coral|naranja/i, '#d83a3a'], ['Azul y celeste', /azul|celeste|turquesa|marino/i, '#3d5d9a'], ['Verde', /verde|v\. ?pino|esmeralda|aqua|pera|menta/i, '#2f6b5c'], ['Marrón', /mocca|cocoa|marr|chocolate|café/i, '#7b5444'], ['Gris y melange', /plomo|melange|gris/i, '#a9a8a6'], ['Lila', /lila|morado|lavanda|violeta/i, '#9b7fc4'], ['Amarillo', /amarill|mostaza|dorado|limón|limon|canario|oro\b/i, '#f2c230']];
+const FAM = [['Blanco', /^blanco|perla|marfil|crudo/i, '#f7f5f2'], ['Negro', /^negro/i, '#111'], ['Arena y nude', /arena|beige|nude|piel|melón|camel|champ/i, '#ecd2b4'], ['Vino', /^vino|conche|guinda|burdeo/i, '#6d1f2e'], ['Rosa', /rosa|rosado|azalea|fucsia/i, '#ecb3c8'], ['Rojo y coral', /rojo|coral|naranja|carm[ií]n|cereza|escarlata|hot red/i, '#d83a3a'], ['Azul y celeste', /azul|celeste|turquesa|marino/i, '#3d5d9a'], ['Verde', /verde|v\. ?pino|v\. ?botella|botella|esmeralda|aqua|\bpera\b|menta|olivo|oliva|jade|militar|lima\b/i, '#2f6b5c'], ['Marrón', /mocca|cocoa|marr|chocolate|café/i, '#7b5444'], ['Gris y melange', /plomo|melange|gris/i, '#a9a8a6'], ['Lila', /lila|morado|lavanda|violeta/i, '#9b7fc4'], ['Amarillo', /amarill|mostaza|dorado|limón|limon|canario|oro\b|ámbar|ambar|crema pollito/i, '#f2c230']];
 const NAMED = { blanco: '#f4f2ef', negro: '#111111', arena: '#f1dcc0', beige: '#dcb99d', nude: '#e7c3a8', piel: '#e9c4a6', 'vino oscuro': '#5c1d2a', vino: '#6d1f2e', rojo: '#d32f2f', 'palo rosa': '#e6b3c3', rosado: '#f2b8cf', rosa: '#f0a6c0', 'azul marino': '#1f2f55', azul: '#2f56a6', celeste: '#9ccbe8', verde: '#2f7a5c', 'v. pino': '#1f4d45', 'verde pino': '#1f4d45', mocca: '#8a6a58', cocoa: '#6b4a3a', plomo: '#8d8d8d', gris: '#9a9a9a', melange: '#bdbcb8', perla: '#f2ece2', lila: '#b89ad8', morado: '#6b3d9a', coral: '#f07a63', 'pasión coral': '#ef6f5e', turquesa: '#33b5b0', fucsia: '#d6247a', naranja: '#f08a2b', amarillo: '#f3cf3f', mostaza: '#d9a520', canario: '#ffe14d', limón: '#e8e35a', dorado: '#c9a14a', melón: '#f6b48a' };
 const colHex = n => { const k = norm(n).trim(); for (const [a, b] of Object.entries(NAMED)) if (norm(a) === k) return b; for (const [a, b] of Object.entries(NAMED)) if (k.startsWith(norm(a))) return b; return '#c9bfc2' };
 const SZO = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
@@ -56,6 +56,9 @@ function autoTags(p) { const key = [p.nombre, (p.desc || []).join(' '), p.linea]
 function autoTags0(key) { const t = norm(key); const out = TAG_RX.filter(([, r]) => r.test(t)).map(x => x[0]); if (out.includes('Con realce') && out.includes('Sin realce')) out.splice(out.indexOf('Con realce'), 1); return out }
 const catOf = p => p.categoria || autoCat(p);
 // Público (género): Mujer, Varón, Niña, Niño. Automático por el nombre y la categoría de la hoja; editable en el panel
+// colores de la temporada: los únicos que se ofrecen como filtro en esa pestaña (incluyen sus variantes: rojo hot, verde botella, verde pino…)
+const SEASON_FAM = () => { const c = tcfg().colores; return Array.isArray(c) && c.length ? c : ['Amarillo', 'Rojo y coral', 'Verde'] };
+const famLabel = v => (st.tp && v === 'Rojo y coral') ? 'Rojo' : v;
 const GENS = [['Mujer', 'Mujer'], ['Varón', 'Varón'], ['Niña', 'Niñas'], ['Niño', 'Niños']];
 function normGen(v) { const n = norm(v).trim(); if (!n) return ''; if (/nina|girl/.test(n)) return 'Niña'; if (/nino|boy|infantil|kids/.test(n)) return 'Niño'; if (/hombre|varon|caballero|masculin|\bmen\b|\bman\b/.test(n)) return 'Varón'; if (/mujer|dama|femenin|women|woman/.test(n)) return 'Mujer'; return '' }
 function autoGen(p) { const t = ' ' + norm([p.nombre, p.tipoHoja, p.linea].join(' ')) + ' '; if (/\b(ninas?|girls?|teens?)\b/.test(t)) return 'Niña'; if (/\b(ninos?|boys?)\b/.test(t)) return 'Niño'; if (/\b(hombres?|caballeros?|varon(es)?|masculino)\b/.test(t)) return 'Varón'; return 'Mujer' }
@@ -327,11 +330,11 @@ function facets() {
     if (vals.length < (k === 'marca' || k === 'linea' ? 2 : 1) && !F[k].size) continue;
     if (k === 'tipo') vals.sort((a, b) => (CATS_BASE.indexOf(a) + 1 || 99) - (CATS_BASE.indexOf(b) + 1 || 99) || a.localeCompare(b, 'es'));
     else if (k === 'talla') vals.sort(szSort);
-    else if (k === 'color') vals.sort((a, b) => FAM.findIndex(f => f[0] === a) - FAM.findIndex(f => f[0] === b));
+    else if (k === 'color') { if (st.tp) { const sf = SEASON_FAM(); vals = sf.filter(v => cnt.has(v) || F.color.has(v)); for (const v of sf) if (!cnt.has(v)) cnt.set(v, 0) } vals.sort((a, b) => FAM.findIndex(f => f[0] === a) - FAM.findIndex(f => f[0] === b)) }
     else if (k === 'tag') vals.sort((a, b) => cnt.get(b) - cnt.get(a));
     else if (k === 'gen') vals.sort((a, b) => GENS.findIndex(g => g[0] === a) - GENS.findIndex(g => g[0] === b));
     else if (k === 'marca') { const order = [...new Set(P.map(p => p.marca))]; vals.sort((a, b) => order.indexOf(a) - order.indexOf(b)) }
-    const row = v => `<label class="fopt${cnt.get(v) ? '' : ' zero'}"><input type="checkbox" data-f="${k}" value="${esc(v)}" ${F[k].has(v) ? 'checked' : ''}>${k === 'color' ? `<span class="dot" style="background:${FAM.find(f => f[0] === v)?.[2] || '#ccc'}"></span>` : ''}<span class="fl">${esc(k === 'gen' ? genL(v) : v)}</span><em>${cnt.get(v)}</em></label>`;
+    const row = v => `<label class="fopt${cnt.get(v) ? '' : ' zero'}"><input type="checkbox" data-f="${k}" value="${esc(v)}" ${F[k].has(v) ? 'checked' : ''}>${k === 'color' ? `<span class="dot" style="background:${FAM.find(f => f[0] === v)?.[2] || '#ccc'}"></span>` : ''}<span class="fl">${esc(k === 'gen' ? genL(v) : k === 'color' ? famLabel(v) : v)}</span><em>${cnt.get(v)}</em></label>`;
     let body;
     if (k === 'talla') { const by = {}; vals.forEach(v => (by[szKind(v)] ??= []).push(v)); const kinds = ['Letras', 'Copas', 'Números'].filter(x => by[x]); body = kinds.map(x => `${kinds.length > 1 ? `<p class="fsub">${x}</p>` : ''}<div class="fgrid">${by[x].map(v => `<label class="fsz${F.talla.has(v) ? ' on' : ''}${cnt.get(v) ? '' : ' zero'}"><input type="checkbox" data-f="talla" value="${esc(v)}" ${F.talla.has(v) ? 'checked' : ''}>${esc(v)}<em>${cnt.get(v)}</em></label>`).join('')}</div>`).join('') }
     else if (k === 'tipo') { const by = {}; vals.forEach(v => (by[famOf(v)] ??= []).push(v)); const fs = FAMT.map(f => f[0]).filter(f => by[f]); body = fs.map(f => `${fs.length > 1 ? `<p class="fsub">${f}</p>` : ''}${by[f].map(row).join('')}`).join('') }
@@ -393,9 +396,23 @@ const cldW = (v, w) => /^https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\//
 const srcSet = im => { const big = im.f && im.f !== im.t && cldW(im.f, 900); return big ? `srcset="${esc(imgUrl(im.t))} 560w, ${esc(big)} 900w" sizes="auto, (max-width:600px) 50vw, (max-width:1100px) 34vw, 25vw"` : '' };
 const imgTag = (im, alt) => im ? `<img loading="lazy" decoding="async" src="${esc(imgUrl(im.t))}" ${srcSet(im)} ${im.w ? `width="${+im.w}" height="${+im.h}"` : ''} alt="${esc(alt)}" onload="this.classList.add('in')">` : '';
 // Fotos de la tarjeta: la principal (o la de temporada) y hasta 3 más para deslizar con el dedo
+// fila rápida (Año Nuevo, Ofertas, Conjuntos): público y, en la temporada, sus colores
+function drawQrow() {
+  const q = $('#qrow'); if (!q) return; const on = st.tp || st.of || st.cj; q.hidden = !on; if (!on) { q.innerHTML = ''; return }
+  const baseOf = k => { const keep = F[k]; F[k] = new Set(); try { return (st.cj ? CJV : GV).filter(g => g.items.some(p => okP(p))) } finally { F[k] = keep } };
+  const bG = baseOf('gen'), bC = st.tp ? baseOf('color') : [], cnt = (k, v) => (k === 'gen' ? bG : bC).filter(g => g.items.some(p => valsOf[k](p).includes(v))).length;
+  const gens = [['Varón', 'Varón'], ['Mujer', 'Mujer'], ['Niño', 'Niño'], ['Niña', 'Niña']].filter(([v]) => GENS.some(g => g[0] === v)).map(([v, l]) => [v, l, cnt('gen', v)]).filter(([v, , n]) => n || F.gen.has(v));
+  const cols = st.tp ? SEASON_FAM().map(v => [v, famLabel(v), cnt('color', v)]).filter(([v, , n]) => n || F.color.has(v)) : [];
+  if (gens.length < 2 && !cols.length) { q.hidden = true; q.innerHTML = ''; return }
+  q.innerHTML = `${gens.length > 1 ? `<div class="qg" role="group" aria-label="Público">${gens.map(([v, l, n]) => `<button data-qf="gen" data-v="${esc(v)}" aria-pressed="${F.gen.has(v)}">${esc(l)} <em>${n}</em></button>`).join('')}</div>` : ''}${cols.length ? `${gens.length > 1 ? '<span class="qsep" aria-hidden="true"></span>' : ''}<div class="qg" role="group" aria-label="Colores de la temporada">${cols.map(([v, l, n]) => `<button data-qf="color" data-v="${esc(v)}" aria-pressed="${F.color.has(v)}"><span class="dot" style="background:${FAM.find(f => f[0] === v)?.[2] || '#ccc'}"></span>${esc(l)} <em>${n}</em></button>`).join('')}</div>` : ''}`;
+}
 function mainImg(g) {
   if (!(g.img || g.items.some(p => p.imgsT?.length))) return null;
-  if (F.color.size && !st.tp) { const hit = Object.entries(g.cimg || {}).find(([k]) => famC(k).some(f => F.color.has(f)) || famC(k[0].toUpperCase() + k.slice(1)).some(f => F.color.has(f))); if (hit) return hit[1] }
+  if (F.color.size) {
+    const okC = c => c && (famC(c).some(f => F.color.has(f)) || famC(c[0].toUpperCase() + c.slice(1)).some(f => F.color.has(f)));
+    if (st.tp) { for (const p of g.items) { const t = (p.imgsT || []).find(im => okC(im.c)); if (t) return t } }
+    const hit = Object.entries(g.cimg || {}).find(([k]) => okC(k)); if (hit) return hit[1];
+  }
   const t0 = g.items.find(p => p.imgsT?.length)?.imgsT[0];
   return st.tp ? (t0 || Object.entries(g.cimg).find(([k]) => /amarill|mostaza|dorado|canario/.test(k))?.[1] || g.img) : (g.img || t0);
 }
@@ -419,7 +436,9 @@ function render(keep) {
   $('#fapply').textContent = `Ver ${n} ${n === 1 ? 'modelo' : 'modelos'}`;
   const k = nF(); $('#fopen').innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M7 12h10M10 18h4"/></svg>Filtrar${k ? ` <b class="fn">${k}</b>` : ''}`;
   $('#reset').hidden = !(k || st.q);
-  $('#actv').innerHTML = GROUPS.flatMap(([g]) => [...F[g]].map(v => `<button class="achip" data-unf="${g}" data-v="${esc(v)}">${esc(g === 'gen' ? genL(v) : v)} <span aria-hidden="true">✕</span></button>`)).join('') + (k > 1 ? '<button class="clear" data-reset>Quitar todo</button>' : '');
+  drawQrow();
+  const qOn = !$('#qrow').hidden;
+  $('#actv').innerHTML = GROUPS.filter(([g]) => !(qOn && (g === 'gen' || (st.tp && g === 'color')))).flatMap(([g]) => [...F[g]].map(v => `<button class="achip" data-unf="${g}" data-v="${esc(v)}">${esc(g === 'gen' ? genL(v) : g === 'color' ? famLabel(v) : v)} <span aria-hidden="true">✕</span></button>`)).join('') + (k > 1 ? '<button class="clear" data-reset>Quitar todo</button>' : '');
   heading(n, new Set(r.map(g => g.marca)).size, (st.cj || st.q.trim()) && $('#count').textContent);
   $('#grid').innerHTML = r.length ? r.slice(0, shown).map((g, i) => card(g, i)).join('') : (V.length ? `<p class="empty">No hay modelos con esos filtros. <button class="clear" data-reset>Quitar filtros</button></p>` : `<p class="empty">Aún no hay productos.${isAdmin ? ' Usa «Administrar» para cargar tu primera hoja.' : ''}</p>`);
   $('#more').dataset.left = Math.max(0, r.length - shown);
@@ -667,7 +686,7 @@ const api = {
 };
 async function openAdmin() {
   if (!isAdmin) return;
-  ADMp ??= import('./admin.js?v=71').then(m => { m.init(api); return m }); ADM = await ADMp;
+  ADMp ??= import('./admin.js?v=72').then(m => { m.init(api); return m }); ADM = await ADMp;
   ADM.open();
 }
 
@@ -685,6 +704,7 @@ document.addEventListener('click', e => {
   else if (D.tipoGo !== undefined) { const v = D.tipoGo; $('#dlg').close(); F = newF(); st.q = ''; $('#q').value = ''; (ALL.some(p => p._cats.includes(v)) ? F.tipo : F.tag).add(v); render(); $('#modelos').scrollIntoView({ behavior: 'smooth' }) }
   else if (D.fmore) { facetOpen[D.fmore] = !facetOpen[D.fmore]; facets() }
   else if (D.unf) { F[D.unf].delete(D.v); render(true) }
+  else if (D.qf && F[D.qf]) { F[D.qf].has(D.v) ? F[D.qf].delete(D.v) : F[D.qf].add(D.v); render(true) }
   else if (D.crumb) { if (D.crumb === 'home') { F = newF(); st.q = ''; $('#q').value = ''; if (st.of || st.tp || st.cj) { st.of = false; st.tp = false; st.cj = false; regen(); return } if (st.gen) { st.gen = ''; try { localStorage.setItem('cat-gen', '') } catch (e) { } regen(); return } } else if (D.crumb === 'gen') F = newF(); else if (D.crumb === 'tipo') { F.marca.clear(); F.talla.clear(); F.color.clear(); F.tag.clear(); F.linea.clear() } render() }
   else if (D.mtipo) goShop(D.mgen, () => F.tipo.add(D.mtipo))
   else if (D.mfam) goShop(D.mgen, () => { const L = D.mgen ? P.filter(p => p._gen === D.mgen) : P; for (const p of L) if (famOf(p._cat) === D.mfam) F.tipo.add(p._cat) })

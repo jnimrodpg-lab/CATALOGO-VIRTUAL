@@ -256,6 +256,7 @@ header .wrap{display:flex;align-items:center;gap:12px;height:68px}
    <div class="dens" role="group" aria-label="Tamaño de las fotos"><button data-dens="big" title="Fotos grandes" aria-label="Fotos grandes"><svg viewBox="0 0 20 20"><rect x="3" y="3" width="14" height="14" rx="1.5"/></svg></button><button data-dens="" title="Normal" aria-label="Tamaño normal"><svg viewBox="0 0 20 20"><rect x="2.5" y="2.5" width="6.5" height="6.5" rx="1"/><rect x="11" y="2.5" width="6.5" height="6.5" rx="1"/><rect x="2.5" y="11" width="6.5" height="6.5" rx="1"/><rect x="11" y="11" width="6.5" height="6.5" rx="1"/></svg></button><button data-dens="sm" title="Compacta: ver más modelos" aria-label="Vista compacta"><svg viewBox="0 0 20 20"><rect x="2" y="2" width="4" height="4"/><rect x="8" y="2" width="4" height="4"/><rect x="14" y="2" width="4" height="4"/><rect x="2" y="8" width="4" height="4"/><rect x="8" y="8" width="4" height="4"/><rect x="14" y="8" width="4" height="4"/><rect x="2" y="14" width="4" height="4"/><rect x="8" y="14" width="4" height="4"/><rect x="14" y="14" width="4" height="4"/></svg></button></div>
    <select id="sort" aria-label="Ordenar"><option value="cat">Orden del catálogo</option><option value="name">Nombre A–Z</option><option value="price">Precio: menor a mayor</option><option value="code">Código</option></select></div>
   </div>
+  <div class="qrow" id="qrow" hidden></div>
   <div class="actv" id="actv"></div>
   <div class="grid" id="grid"><p class="empty">Cargando catálogo…</p></div><div id="more"></div>
  </div>
@@ -1006,6 +1007,14 @@ body.nocart .pdx .pbuy .pfav[aria-pressed=true]:not(.wide)::after{content:"En fa
 .card img,.pdx .main img{-webkit-touch-callout:none;-webkit-user-drag:none;user-select:none}
 .card .trk{touch-action:pan-x pan-y}
 .card .price.tpr::before,.pprice.tpr::before{content:'🔒 ';font-size:.8em}
+.qrow{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin:2px 0 14px}
+.qrow .qg{display:flex;gap:8px;flex-wrap:wrap}.qrow .qsep{width:1px;height:26px;background:var(--line);margin:0 4px}
+.qrow button{display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:#fff;font:500 14.5px Jost,sans-serif;color:var(--ink);cursor:pointer}
+.qrow button:hover{border-color:var(--ink)}
+.qrow button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.qrow button .dot{width:16px;height:16px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
+.qrow button em{font-style:normal;font-size:12px;opacity:.6}
+@media(max-width:760px){.qrow{gap:8px;margin-bottom:10px}.qrow .qsep{display:none}.qrow .qg{flex-wrap:nowrap;gap:6px;max-width:100%;overflow-x:auto;scrollbar-width:none}.qrow .qg::-webkit-scrollbar{display:none}.qrow button{min-height:36px;padding:0 11px;font-size:13.5px;gap:6px;white-space:nowrap;flex:none}.qrow button em{font-size:11px}}
 /* app instalada */
 @media(display-mode:standalone){.promo{display:none}}
 </style>
