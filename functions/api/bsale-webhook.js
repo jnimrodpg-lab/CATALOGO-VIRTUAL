@@ -24,7 +24,12 @@ export async function onRequestPost({ request, env, waitUntil }) {
 }
 
 async function process(body, env) {
-  const bs = async path => { const r = await fetch(/^https?:/.test(path) ? path : BSALE + path, { headers: { access_token: env.BSALE_TOKEN, accept: 'application/json' } }); if (!r.ok) throw new Error(`Bsale ${r.status}`); return r.json() };
+  // Solo se consulta la API de Bsale: nunca se envía el token a otra dirección que venga en el aviso
+  const bs = async path => {
+    let u; try { u = new URL(path, BSALE) } catch (e) { throw new Error('Dirección no válida') }
+    if (u.protocol !== 'https:' || !/^api\.bsale\.(io|cl|com\.pe)$/.test(u.hostname) || !/^\/v[12]\/(stocks|variants)\b/.test(u.pathname)) throw new Error('Dirección no permitida: ' + u.hostname + u.pathname);
+    const r = await fetch(u.href, { headers: { access_token: env.BSALE_TOKEN, accept: 'application/json' } }); if (!r.ok) throw new Error(`Bsale ${r.status}`); return r.json();
+  };
   const office = await officeId(env, bs);
   let path = String(body.resource || '');
   if (!path && body.resourceId) path = `/v1/stocks/${body.resourceId}.json`;

@@ -25,7 +25,7 @@ function shardOf(k) { let h = 0x811c9dc5; for (let i = 0; i < k.length; i++) { h
 
 export async function onRequest({ request, env }) {
   const url = new URL(request.url);
-  const key = url.searchParams.get('key') || '';
+  const key = request.headers.get('x-sync-key') || url.searchParams.get('key') || '';   // mejor en el encabezado x-sync-key (no queda en registros)
   let admin = false;
   if (key) { if (!env.SYNC_KEY) return json({ ok: false, error: 'Falta la variable SYNC_KEY en Cloudflare' }, 500); if (!safeEq(key, env.SYNC_KEY)) return json({ ok: false, error: 'Clave incorrecta' }, 401) }
   else { const why = await checkAdmin(request, env); if (why) return json({ ok: false, error: why }, 401); admin = true }
