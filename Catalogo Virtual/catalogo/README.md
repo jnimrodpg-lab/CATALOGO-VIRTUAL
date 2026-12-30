@@ -615,3 +615,12 @@ El stock y los precios se reconocen por el **SKU (código)** de la variante en B
 ## Sincronización: sin «Timeout» en cron-job.org (v77b)
 - cron-job.org corta la llamada a los 30 s. Cuando Bsale respondía lento, la tanda de stock o de precios (unas 40 consultas seguidas) pasaba de ese tiempo y aparecía «Cronjob failed · Timeout».
 - Ahora `/api/stock-sync` deja de pedir a Bsale a los ~18 s, guarda el avance y continúa en la siguiente visita. Además pide 4 páginas a la vez y cada consulta a Bsale tiene un límite de 9 s.
+
+## Título de la ficha con código (v78)
+- Al abrir un modelo, el título ahora es **«10024 - Tanga Soñadora»** (código y nombre juntos). Se quitó la línea pequeña «REF. 10024». Si el nombre ya empieza con el código, no se repite.
+
+## Precio del conjunto con descuento (v79)
+- Al tocar **Completa tu conjunto → Ver conjunto**, la vista del conjunto muestra **«S/ precio 1 + S/ precio 2 = S/ suma»** (la suma tachada) y al costado la etiqueta **−10%** con el **precio del conjunto**.
+- Si ya elegiste talla y color de cada prenda, se usan los precios exactos de esas tallas/colores; si no, el precio más bajo de cada una («desde»).
+- Usa los mismos precios que el resto: los de Bsale solo los ve el equipo con sesión iniciada. Es solo informativo (el pedido/carrito no aplica el descuento automáticamente).
+- El porcentaje es 10% por defecto (`publico/web` → `tienda.cjDesc` lo puede cambiar; 0 lo oculta).

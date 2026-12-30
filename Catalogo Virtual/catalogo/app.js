@@ -98,6 +98,15 @@ let PRC = null, PRC_AT = 0;
 function prOf(p, c, t) { if (!TEAM || !PRC || !p?.skus) return null; const nt = t ? String(t).toUpperCase() : ''; let m = Infinity; for (const x of skuL(p)) { if (c && !cEq(x.c, c)) continue; if (nt && x.t !== nt) continue; const v = PRC[x.k]; if (v > 0 && v < m) m = v } return isFinite(m) ? m : null }
 function prRange(p) { if (!TEAM || !PRC || !p?.skus) return null; let lo = Infinity, hi = 0; for (const x of skuL(p)) { const v = PRC[x.k]; if (v > 0) { lo = Math.min(lo, v); hi = Math.max(hi, v) } } return isFinite(lo) ? [lo, hi] : null }
 // precio a mostrar de un grupo: el de Bsale si hay sesión del equipo; si no, el de la hoja solo cuando config.js lo permite
+// conjunto: precio de cada prenda (exacto si ya eligió talla y color) + suma + suma con descuento
+const CJ_DESC = () => { const t = (WEB.tienda || {}).cjDesc, v = t == null || t === "" ? 10 : +t; return v >= 0 && v < 90 ? v : 10 };
+function cjParts(g, sel) { return g.items.map(p => { const S = sel?.[p._id] || {}, ex = S.c && S.s ? prOf(p, S.c, S.s) : null, gp = gPrice({ items: [p], price: p.price ?? p.precio }); return ex != null ? { v: ex, from: false, team: !!gp?.team } : gp }) }
+function cjPriceOk(g) { return cjParts(g).every(Boolean) }
+function cjPriceH(g, sel) {
+  const ps = cjParts(g, sel); if (!ps.every(Boolean)) return '';
+  const sum = Math.round(ps.reduce((a, x) => a + x.v, 0) * 100) / 100, d = CJ_DESC(), fin = Math.round(sum * (100 - d)) / 100, from = ps.some(x => x.from), team = ps.some(x => x.team);
+  return `<div class="pcjp${team ? ' tpr' : ''}"><p class="pcjsum">${ps.map(x => `<span>${money(x.v)}</span>`).join('<i>+</i>')}<i>=</i><b>${money(sum)}</b></p>${d ? `<p class="pcjdesc"><span class="pcjtag" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>−${d}%</span><span class="pcjfin">${from ? '<small class="pfrom">desde </small>' : ''}${money(fin)}</span></p>` : ''}<small class="pcjnote">${d ? `Precio del conjunto con ${d}% de descuento` : 'Precio del conjunto'}${from ? ' · el precio exacto depende de la talla y el color' : ''}${team ? ' · solo lo ve el equipo' : ''}</small></div>`;
+}
 function gPrice(g) { const b = g.items.map(p => prOf(p)).filter(v => v != null); if (b.length) return { v: Math.min(...b), from: g.items.length > 1 || g.items.some(p => { const r = prRange(p); return r && r[0] !== r[1] }), team: true }; if (SHOWP && isFinite(g.price)) return { v: g.price, from: g.items.length > 1, team: false }; return null }
 // suma de cantidades (equipo) para un color y/o talla; undefined = sin datos
 function qtySum(p, c, t) { if (!TEAM || !STQ || !p?.skus) return undefined; const nt = t ? String(t).toUpperCase() : ''; let n = 0, any = false; for (const x of skuL(p)) { if (c && !cEq(x.c, c)) continue; if (nt && x.t !== nt) continue; const q = STQ[x.k]; if (q !== undefined) { any = true; n += +q } } return any ? n : undefined }
@@ -535,9 +544,8 @@ function drawP0() {
  <div class="info">
   <div class="phd"><span class="pcr">${crumbs.map(esc).join('<i>•</i>')}</span>${navL.length > 1 && ni >= 0 ? `<span class="pmn"><button data-pn="-1" aria-label="Modelo anterior" ${ni > 0 ? '' : 'disabled'}>${SVG('<path d="m15 6-6 6 6 6"/>')}</button><em>${ni + 1} de ${navL.length}</em><button data-pn="1" aria-label="Modelo siguiente" ${ni < navL.length - 1 ? '' : 'disabled'}>${SVG('<path d="m9 6 6 6-6 6"/>')}</button></span>` : ''}</div>
   ${inl ? navH : ''}
-  ${ref ? `<span class="pref">Ref. ${esc(ref)}</span>` : ''}
-  <div class="ptlrow"><h2 class="ptl">${esc(g.title)}</h2>${fs ? `<div class="pbads">${badges}</div>` : ''}</div>
-  ${(() => { const gp = gPrice(g); if (!gp) return ''; const p0 = g.items[0], S0 = sel[p0._id] || {}, ex = !multi && gp.team && (S0.c || S0.s) ? prOf(p0, S0.c, S0.s) : null; return `<p class="pprice${gp.team ? ' tpr' : ''}">${ex != null ? money(ex) : (gp.from ? 'desde ' : '') + money(gp.v)}${gp.team ? `<small>Precio Bsale · solo lo ve el equipo${ex != null && (S0.c && S0.s) ? '' : ex != null ? ' · elige talla y color para el precio exacto' : ''}</small>` : ''}</p>` })()}
+  <div class="ptlrow"><h2 class="ptl">${ref && !norm(g.title).startsWith(norm(ref)) ? `<span class="pcode">${esc(ref)}</span> - ` : ''}${esc(g.title)}</h2>${fs ? `<div class="pbads">${badges}</div>` : ''}</div>
+  ${(multi || g.set) && g.items.length > 1 ? cjPriceH(g, sel) : ''}${(() => { if ((multi || g.set) && g.items.length > 1 && cjPriceOk(g)) return ''; const gp = gPrice(g); if (!gp) return ''; const p0 = g.items[0], S0 = sel[p0._id] || {}, ex = !multi && gp.team && (S0.c || S0.s) ? prOf(p0, S0.c, S0.s) : null; return `<p class="pprice${gp.team ? ' tpr' : ''}">${ex != null ? money(ex) : (gp.from ? 'desde ' : '') + money(gp.v)}${gp.team ? `<small>Precio Bsale · solo lo ve el equipo${ex != null && (S0.c && S0.s) ? '' : ex != null ? ' · elige talla y color para el precio exacto' : ''}</small>` : ''}</p>` })()}
   ${fs ? '' : `<div class="pbads">${badges}</div>`}
   ${g.items.map(p => {
     const S = sel[p._id], sz = sizes(p);
@@ -706,7 +714,7 @@ const api = {
 };
 async function openAdmin() {
   if (!isAdmin) return;
-  ADMp ??= import('./admin.js?v=77').then(m => { m.init(api); return m }); ADM = await ADMp;
+  ADMp ??= import('./admin.js?v=79').then(m => { m.init(api); return m }); ADM = await ADMp;
   ADM.open();
 }
 
