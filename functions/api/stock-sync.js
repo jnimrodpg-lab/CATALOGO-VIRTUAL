@@ -37,8 +37,10 @@ export async function onRequest({ request, env }) {
   const t0 = Date.now();
   try {
     let calls = 0; const budget = BS_BUDGET - (admin ? 3 : 0);
-    const bs = async path => { calls++; const r = await fetch(BSALE + path, { headers: { access_token: env.BSALE_TOKEN, accept: 'application/json' } }); if (r.status === 401 || r.status === 403) throw new Error('Bsale rechazó el token (revisa BSALE_TOKEN)'); if (!r.ok) throw new Error(`Bsale ${r.status} en ${path.split('?')[0]}`); return r.json() };
-    const left = () => budget - calls;
+    const bs = async path => { calls++; const r = await fetch(BSALE + path, { headers: { access_token: env.BSALE_TOKEN, accept: 'application/json' }, signal: AbortSignal.timeout(9000) }); if (r.status === 401 || r.status === 403) throw new Error('Bsale rechazó el token (revisa BSALE_TOKEN)'); if (!r.ok) throw new Error(`Bsale ${r.status} en ${path.split('?')[0]}`); return r.json() };
+    // cron-job.org corta a los 30 s: dejamos de pedir a Bsale a los ~18 s y guardamos el avance; lo demás sigue en la próxima visita
+    const DEADLINE = t0 + 18000, late = () => Date.now() > DEADLINE;
+    const left = () => late() ? 0 : budget - calls;
     const office = await officeId(env, bs);
     const [st, tope] = await Promise.all([getState(env), getTope(env)]);
     const out = { ok: true, sucursal: office.name };
@@ -91,12 +93,15 @@ export async function onRequest({ request, env }) {
     let fullDone = false, total = null, off = st.fullOff || 0;
     if (fullDue) {
       if (off === 0) st.fullTope = tope;     // una pasada completa nueva
-      while (left() > 1) {
-        const j = await bs(`/v1/stocks.json?officeid=${office.id}&limit=50&offset=${off}&expand=[variant]`);
-        total = j.count ?? total;
-        for (const it of j.items || []) { const v = it.variant || {}, ids = idsOf(v); putIds(ids, it.quantityAvailable); if (v.id && ids.length) VAR.set(v.id, ids) }
-        off += 50;
-        if (!j.items?.length || off >= (j.count ?? 0)) { fullDone = true; break }
+      while (left() > 1 && !fullDone) {
+        const n = Math.max(1, Math.min(4, left() - 1, total != null ? Math.ceil((total - off) / 50) : 1));   // la primera tanda averigua el total
+        const pages = await Promise.all(Array.from({ length: n }, (_, i) => bs(`/v1/stocks.json?officeid=${office.id}&limit=50&offset=${off + i * 50}&expand=[variant]`)));
+        for (const j of pages) {
+          total = j.count ?? total;
+          for (const it of j.items || []) { const v = it.variant || {}, ids = idsOf(v); putIds(ids, it.quantityAvailable); if (v.id && ids.length) VAR.set(v.id, ids) }
+          off += 50;
+          if (!j.items?.length || off >= (j.count ?? 0)) { fullDone = true; break }
+        }
       }
       st.fullOff = fullDone ? 0 : off; if (fullDone) st.fullAt = Date.now();
       st.fullTotal = total ?? st.fullTotal;
@@ -110,11 +115,14 @@ export async function onRequest({ request, env }) {
       try {
         if (!st.prList) st.prList = await priceListId(env, bs);
         let po = st.prOff || 0, ptot = null, pdone = false;
-        while (left() > 1) {
-          const j = await bs(`/v1/price_lists/${st.prList}/details.json?limit=50&offset=${po}&expand=[variant]`);
-          ptot = j.count ?? ptot;
-          for (const it of j.items || []) { const v = +(it.variantValueWithTaxes ?? it.variantValue); if (v > 0) for (const k of idsOf(it.variant)) prices[k] = Math.round(v * 100) / 100 }
-          po += 50; if (!j.items?.length || po >= (j.count ?? 0)) { pdone = true; break }
+        while (left() > 1 && !pdone) {
+          const n = Math.max(1, Math.min(4, left() - 1, ptot != null ? Math.ceil((ptot - po) / 50) : 1));
+          const pages = await Promise.all(Array.from({ length: n }, (_, i) => bs(`/v1/price_lists/${st.prList}/details.json?limit=50&offset=${po + i * 50}&expand=[variant]`)));
+          for (const j of pages) {
+            ptot = j.count ?? ptot;
+            for (const it of j.items || []) { const v = +(it.variantValueWithTaxes ?? it.variantValue); if (v > 0) for (const k of idsOf(it.variant)) prices[k] = Math.round(v * 100) / 100 }
+            po += 50; if (!j.items?.length || po >= (j.count ?? 0)) { pdone = true; break }
+          }
         }
         st.prOff = pdone ? 0 : po; if (pdone) st.prAt = Date.now();
         out.precios = pdone ? `terminado (${ptot ?? '?'} precios, lista ${st.prList})` : `en curso: ${po} de ${ptot ?? '?'}`;
