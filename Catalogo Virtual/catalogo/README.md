@@ -604,3 +604,14 @@ El stock y los precios se reconocen por el **SKU (código)** de la variante en B
 ## Tarjetas contenedoras (v76)
 - Cada modelo se ve dentro de una tarjeta blanca con esquinas redondeadas, borde suave y sombra ligera. La foto ocupa todo el ancho de arriba y el texto va con margen dentro de la tarjeta.
 - En celular con 3 columnas la tarjeta se compacta (puntos de color y precio más pequeños, sin la palabra «desde») para que el precio entre en una línea.
+
+## Tablets Android y celulares (v77)
+- Probado en los tamaños de pantalla de **Honor Pad X8b, Redmi Pad 2 y Lenovo Tab 12** (vertical y horizontal) y en celulares de 360 a 430 px.
+- Tablet vertical angosta (600–760 px, como la Honor/Redmi con letra grande): **3 columnas** en vez de 2.
+- Tablet en horizontal o pantalla táctil de menos de 1200 px: el panel lateral de filtros queda **oculto por defecto** (se usa el botón «Filtrar»), así entran 4–5 columnas.
+- Celulares pequeños (≤380 px): tarjetas un poco más compactas.
+- **Diagnóstico:** abre el catálogo con `?diag` al final de la dirección (ej. `…pages.dev/?diag`) y abajo a la izquierda aparece el tamaño real de pantalla de ese equipo. Sirve para ajustar un modelo específico.
+
+## Sincronización: sin «Timeout» en cron-job.org (v77b)
+- cron-job.org corta la llamada a los 30 s. Cuando Bsale respondía lento, la tanda de stock o de precios (unas 40 consultas seguidas) pasaba de ese tiempo y aparecía «Cronjob failed · Timeout».
+- Ahora `/api/stock-sync` deja de pedir a Bsale a los ~18 s, guarda el avance y continúa en la siguiente visita. Además pide 4 páginas a la vez y cada consulta a Bsale tiene un límite de 9 s.

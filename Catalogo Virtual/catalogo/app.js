@@ -706,7 +706,7 @@ const api = {
 };
 async function openAdmin() {
   if (!isAdmin) return;
-  ADMp ??= import('./admin.js?v=76').then(m => { m.init(api); return m }); ADM = await ADMp;
+  ADMp ??= import('./admin.js?v=77').then(m => { m.init(api); return m }); ADM = await ADMp;
   ADM.open();
 }
 
@@ -944,8 +944,11 @@ function zGo(d) { Z.i = (Z.i + d + Z.list.length) % Z.list.length; zShow() }
 }
 
 // --- filtros: ocultar/mostrar la barra lateral en pantallas anchas; deslizar para cerrar el panel ---
+// tablet táctil (vertical u horizontal < 1200px): filtros ocultos por defecto para dar espacio a las fotos; si el usuario eligió, se respeta
+if (/[?&]diag\b/.test(location.search)) { const d = document.createElement('div'); d.id = 'vdiag'; const up = () => { d.textContent = `Pantalla ${innerWidth}×${innerHeight} · ${devicePixelRatio}x · ${matchMedia('(pointer:coarse)').matches ? 'táctil' : 'mouse'}` }; up(); addEventListener('resize', up); d.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:9999;background:#111;color:#fff;font:600 14px/1 Jost,sans-serif;padding:10px 12px;border-radius:10px;opacity:.9;pointer-events:none'; document.body.appendChild(d) }
+const fsDef = () => { const v = LS.get('cat-fs'); return v != null ? v !== '0' : !matchMedia('(pointer:coarse) and (max-width:1199px)').matches };
 function setFs(show) { document.body.classList.toggle('nofs', !show); const b = $('#ftog'); b.setAttribute('aria-pressed', String(show)); b.querySelector('span').textContent = show ? 'Ocultar filtros' : 'Mostrar filtros'; if (show) { $('#fside').classList.remove('open'); document.body.classList.remove('noscroll') } LS.set('cat-fs', show ? '1' : '0') }
-setFs(LS.get('cat-fs') !== '0');
+setFs(fsDef());
 $('#ftog').addEventListener('click', () => setFs(document.body.classList.contains('nofs')));
 { const f = $('#fside'); let sx = 0, sy = 0; f.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY }, { passive: true });
   f.addEventListener('touchend', e => { const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy; if (f.classList.contains('open') && dx < -70 && Math.abs(dx) > Math.abs(dy) * 1.5) { f.classList.remove('open'); document.body.classList.remove('noscroll') } }, { passive: true }); }
@@ -959,10 +962,10 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-dens
 const canDock = () => matchMedia('(min-width:1024px)').matches;
 function setDock(on) {
   const c = $('#cart'); on = on && canDock(); document.body.classList.toggle('cartdock', on); $('#cdock').setAttribute('aria-pressed', String(on)); $('#cdock span').textContent = on ? 'Fijada' : 'Fijar al costado';
-  if (c.open) c.close(); if (on) { drawCart(); c.show(); document.body.classList.add('nofs'); $('#ftog').setAttribute('aria-pressed', 'false'); $('#ftog span').textContent = 'Mostrar filtros' } else setFs(LS.get('cat-fs') !== '0'); LS.set('cat-dock', on ? '1' : '0')
+  if (c.open) c.close(); if (on) { drawCart(); c.show(); document.body.classList.add('nofs'); $('#ftog').setAttribute('aria-pressed', 'false'); $('#ftog span').textContent = 'Mostrar filtros' } else setFs(fsDef()); LS.set('cat-dock', on ? '1' : '0')
 }
 $('#cdock').addEventListener('click', () => setDock(!document.body.classList.contains('cartdock')));
-$('#cart').addEventListener('close', () => { if (document.body.classList.contains('cartdock') && !$('#cart').open) { document.body.classList.remove('cartdock'); setFs(LS.get('cat-fs') !== '0'); $('#cdock').setAttribute('aria-pressed', 'false'); $('#cdock span').textContent = 'Fijar al costado'; LS.set('cat-dock', '0') } });
+$('#cart').addEventListener('close', () => { if (document.body.classList.contains('cartdock') && !$('#cart').open) { document.body.classList.remove('cartdock'); setFs(fsDef()); $('#cdock').setAttribute('aria-pressed', 'false'); $('#cdock span').textContent = 'Fijar al costado'; LS.set('cat-dock', '0') } });
 $('#openCart').addEventListener('click', e => { if (document.body.classList.contains('cartdock')) { e.stopImmediatePropagation(); $('#cart').querySelector('#items').scrollTop = 1e6 } }, true);
 matchMedia('(min-width:1024px)').addEventListener('change', m => { if (!m.matches && document.body.classList.contains('cartdock')) { $('#cart').close() } });
 if (LS.get('cat-dock') === '1' && cart.length && canDock()) setDock(true);
