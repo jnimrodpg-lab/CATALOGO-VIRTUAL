@@ -624,3 +624,12 @@ El stock y los precios se reconocen por el **SKU (código)** de la variante en B
 - Si ya elegiste talla y color de cada prenda, se usan los precios exactos de esas tallas/colores; si no, el precio más bajo de cada una («desde»).
 - Usa los mismos precios que el resto: los de Bsale solo los ve el equipo con sesión iniciada. Es solo informativo (el pedido/carrito no aplica el descuento automáticamente).
 - El porcentaje es 10% por defecto (`publico/web` → `tienda.cjDesc` lo puede cambiar; 0 lo oculta).
+
+## Descuentos (v80)
+- Nueva sección del panel **Descuentos**:
+  - **Conjuntos:** el porcentaje que se descuenta al ver un conjunto completo (0 = sin descuento). Se guarda en `publico/web` → `desc.cj`.
+  - **Modelos en oferta:** lista de todos los modelos en oferta. Para cada uno pones **un porcentaje** o **un precio final** (si pones los dos, manda el precio final). Se guarda al salir de la casilla. También puedes poner un modelo en oferta escribiendo su código y aplicar un mismo % a todas las ofertas.
+- En el catálogo, el modelo en oferta muestra el **precio rebajado**, el normal **tachado** y la etiqueta **−X%** (en la tarjeta y en la ficha). Con talla y color elegidos, el % se aplica al precio exacto; el precio final es fijo.
+- La suma del conjunto usa los precios normales (no se suman dos descuentos).
+- Los precios siguen la regla de siempre: los de Bsale solo los ve el equipo con sesión.
+- Los campos `ofPct` y `ofFin` se conservan al sincronizar con la hoja de Google.
