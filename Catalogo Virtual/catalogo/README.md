@@ -595,3 +595,12 @@ El stock y los precios se reconocen por el **SKU (código)** de la variante en B
 ## Año Nuevo: rojo estricto y colores que coinciden (v73)
 - En Año Nuevo cada color cuenta **solo si su nombre lo incluye**: Rojo = nombres con "rojo" (Rojo, Rojo Hot, Negro/Rojo…); Verde = nombres con "verde" o la abreviatura "V." (Verde Botella, V. Pino…); Amarillo = nombres con "amarillo". Coral, carmín, mostaza, esmeralda, etc. no entran si no dicen el color en el nombre. En las demás pestañas siguen los grupos generales.
 - Al filtrar por color, cada tarjeta muestra debajo de las tallas **el nombre del color que coincidió** (por ejemplo "Rojo Hot") y ese color sale primero, con un anillo. Si un modelo aparece sin tener ese color, ese texto dice qué nombre de color lo hizo coincidir, y se corrige en el panel.
+
+## Tallas rápidas y solo modelos con stock (v75)
+- En la fila rápida de Año Nuevo, Ofertas y Conjuntos hay botones **Talla: S · M · L · XL** (solo los que existen en esa pestaña). El número es cuántos modelos tienen stock en esa talla con los demás filtros. Si da 0, el botón se ve tachado y no se puede tocar.
+- **Con filtro de talla y/o color, solo quedan los modelos que aún tienen stock** en esa talla, en ese color o en la combinación (por ejemplo Rojo + M). Se usa el stock de Bsale y también lo marcado como agotado en el panel. Si un modelo no tiene datos de stock, se muestra (no se oculta por falta de datos).
+- Esto aplica en todo el catálogo, también a los filtros de talla y color del panel «Filtrar».
+
+## Tarjetas contenedoras (v76)
+- Cada modelo se ve dentro de una tarjeta blanca con esquinas redondeadas, borde suave y sombra ligera. La foto ocupa todo el ancho de arriba y el texto va con margen dentro de la tarjeta.
+- En celular con 3 columnas la tarjeta se compacta (puntos de color y precio más pequeños, sin la palabra «desde») para que el precio entre en una línea.

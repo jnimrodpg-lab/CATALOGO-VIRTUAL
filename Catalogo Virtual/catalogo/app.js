@@ -313,7 +313,17 @@ const qWords = q => qWords.k === q ? qWords.v : (qWords.k = q, qWords.v = q.spli
 function okP(p, except, q = norm(st.q.trim())) {
   if (!okBase(p, q)) return false;
   for (const [k] of GROUPS) { if (k === except || !F[k].size) continue; if (!valsOf[k](p).some(v => F[k].has(v))) return false }
-  return true;
+  return availP(p, except);
+}
+// con filtro de talla y/o color, solo quedan los modelos que aún tienen stock en esa talla / ese color (o en la combinación)
+function availP(p, ex) {
+  const fT = ex !== 'talla' && F.talla.size, fC = ex !== 'color' && F.color.size; if (!fT && !fC) return true;
+  if (p.agotado) return false;
+  const T = fT ? (p._sz || sizes(p)).filter(t => F.talla.has(t)) : [null];
+  const C = fC ? (p.colores || []).map(c => c.n).filter(n => famX(n).some(f => F.color.has(f))) : [null];
+  if (!T.length || !C.length) return true;
+  for (const c of C) { if (c && outC(p, c)) continue; for (const t of T) if (!t || !outS(p, t, c || undefined)) return true }
+  return false;
 }
 const facetOpen = {};
 function facets() {
@@ -407,9 +417,13 @@ function drawQrow() {
   const baseOf = k => { const keep = F[k]; F[k] = new Set(); try { return (st.cj ? CJV : GV).filter(g => g.items.some(p => okP(p))) } finally { F[k] = keep } };
   const bG = baseOf('gen'), bC = st.tp ? baseOf('color') : [], cnt = (k, v) => (k === 'gen' ? bG : bC).filter(g => g.items.some(p => valsOf[k](p).includes(v))).length;
   const gens = [['Varón', 'Varón'], ['Mujer', 'Mujer'], ['Niño', 'Niño'], ['Niña', 'Niña']].filter(([v]) => GENS.some(g => g[0] === v)).map(([v, l]) => [v, l, cnt('gen', v)]).filter(([v, , n]) => n || F.gen.has(v));
-  const cols = st.tp ? SEASON_FAM().map(v => [v, famLabel(v), cnt('color', v)]).filter(([v, , n]) => n || F.color.has(v)) : [];
-  if (gens.length < 2 && !cols.length) { q.hidden = true; q.innerHTML = ''; return }
-  q.innerHTML = `${gens.length > 1 ? `<div class="qg" role="group" aria-label="Público">${gens.map(([v, l, n]) => `<button data-qf="gen" data-v="${esc(v)}" aria-pressed="${F.gen.has(v)}">${esc(l)} <em>${n}</em></button>`).join('')}</div>` : ''}${cols.length ? `${gens.length > 1 ? '<span class="qsep" aria-hidden="true"></span>' : ''}<div class="qg" role="group" aria-label="Colores de la temporada">${cols.map(([v, l, n]) => `<button data-qf="color" data-v="${esc(v)}" aria-pressed="${F.color.has(v)}"><span class="dot" style="background:${FAM.find(f => f[0] === v)?.[2] || '#ccc'}"></span>${esc(l)} <em>${n}</em></button>`).join('')}</div>` : ''}`;
+  const keepC = F.color, cntC = v => { F.color = new Set([v]); try { return (st.cj ? CJV : GV).filter(g => g.items.some(p => okP(p))).length } finally { F.color = keepC } };
+  const cols = st.tp ? SEASON_FAM().map(v => [v, famLabel(v), cntC(v)]).filter(([v, , n]) => n || F.color.has(v)) : [];
+  const keepT = F.talla, cntT = v => { F.talla = new Set([v]); try { return (st.cj ? CJV : GV).filter(g => g.items.some(p => okP(p))).length } finally { F.talla = keepT } };
+  const tabSz = new Set(); for (const g of (st.cj ? CJV : GV)) for (const p of g.items) if (okBase(p, norm(st.q.trim()))) for (const t of (p._sz || sizes(p))) tabSz.add(t);
+  const tals = ['S', 'M', 'L', 'XL'].filter(v => tabSz.has(v) || F.talla.has(v)).map(v => [v, cntT(v)]);
+  if (gens.length < 2 && !cols.length && !tals.length) { q.hidden = true; q.innerHTML = ''; return }
+  q.innerHTML = `${gens.length > 1 ? `<div class="qg" role="group" aria-label="Público">${gens.map(([v, l, n]) => `<button data-qf="gen" data-v="${esc(v)}" aria-pressed="${F.gen.has(v)}">${esc(l)} <em>${n}</em></button>`).join('')}</div>` : ''}${cols.length ? `${gens.length > 1 ? '<span class="qsep" aria-hidden="true"></span>' : ''}<div class="qg" role="group" aria-label="Colores de la temporada">${cols.map(([v, l, n]) => `<button data-qf="color" data-v="${esc(v)}" aria-pressed="${F.color.has(v)}"><span class="dot" style="background:${FAM.find(f => f[0] === v)?.[2] || '#ccc'}"></span>${esc(l)} <em>${n}</em></button>`).join('')}</div>` : ''}${tals.length ? `${gens.length > 1 || cols.length ? '<span class="qsep" aria-hidden="true"></span>' : ''}<div class="qg qt" role="group" aria-label="Talla"><span class="qlb">Talla</span>${tals.map(([v, n]) => `<button data-qf="talla" data-v="${esc(v)}" aria-pressed="${F.talla.has(v)}"${!n && !F.talla.has(v) ? ' disabled title="Sin stock con los filtros elegidos"' : ''}>${esc(v)} <em>${n}</em></button>`).join('')}</div>` : ''}`;
 }
 function mainImg(g) {
   if (!(g.img || g.items.some(p => p.imgsT?.length))) return null;
@@ -431,7 +445,7 @@ function card(g, idx = 99) {
   const multi = new Set(V.map(p => p.marca)).size > 1;
   const L = cardImgs(g);
   const qT = g.items.length === 1 ? qtyTotal(g.items[0]) : undefined, qBadge = qT !== undefined && qT > 0 && qT < Math.min(TOPE, 6) ? `<span class="qbadge${qT === 1 ? ' lo' : ''}">${qT === 1 ? 'Queda 1' : 'Quedan ' + qT}</span>` : '';
-  return `<article class="card" data-g="${esc(g.id)}" tabindex="0" role="link" aria-label="${esc(g.title)}"><div class="ph" style="${safeHex(g.img?.bg) ? `background:${g.img.bg}` : ''}">${L.length ? `<div class="trk">${L.map((im, i) => i ? `<img class="${i === 1 ? 'alt' : 'x'}" decoding="async" data-src="${esc(imgUrl(im.t))}" alt="" aria-hidden="true">` : (idx < 6 ? imgTag(im, g.title).replace('loading="lazy"', 'fetchpriority="high"') : imgTag(im, g.title)).replace('<img ', '<img class="m" ')).join('')}</div>${L.length > 1 ? `<span class="pdots" aria-hidden="true">${L.map((x, i) => `<i${i ? '' : ' class="on"'}></i>`).join('')}</span>` : ''}` : '<span class="noimg">Foto pendiente</span>'}${qBadge}<span class="tag">${g.set ? 'Conjunto<span class="tb"> · ' + esc(g.marca) + '</span>' : esc(multi ? g.marca : g.cat)}</span>${g.out ? '<span class="tag out">No disponible</span>' : g.disc ? '<span class="tag out dsc">Descontinuado</span>' : ''}${g.of && !g.out ? `<span class="tag of">${esc(g.of)}</span>` : ''}</div><div class="bd"><span class="cd">${[...g.items.map(codeL).filter(Boolean), multi ? g.cat : ''].filter(Boolean).map(esc).join(' · ')}</span><h3>${g.items.map(p => esc(p.nombre)).join(' <span style="color:var(--gold)">+</span> ')}</h3>${!g.set && setsOf(g.items[0]).length ? `<span class="cjn">◇ En ${setsOf(g.items[0]).length === 1 ? '1 conjunto' : setsOf(g.items[0]).length + ' conjuntos'}</span>` : ''}${g.items.some(p => sizes(p).length) ? `<span class="sz">Tallas ${[...new Set(g.items.map(p => sizes(p).join('-')).filter(Boolean))].map(esc).join(' / ')}</span>` : ''}${(() => { if (!F.color.size) return ''; const hs = uniqC(g).filter(c => famX(c.n).some(f => F.color.has(f))).map(c => c.n); return hs.length ? `<span class="chit">${esc(hs.slice(0, 3).join(', '))}${hs.length > 3 ? ' +' + (hs.length - 3) : ''}</span>` : '' })()}<div class="sw">${(F.color.size ? (cs => [...cs.filter(c => famX(c.n).some(f => F.color.has(f))), ...cs.filter(c => !famX(c.n).some(f => F.color.has(f)))])(uniqC(g)) : st.tp ? [...uniqC(g).filter(c => isYellow(c.n)), ...uniqC(g).filter(c => !isYellow(c.n))] : uniqC(g)).map(c => { const im = g.cimg[norm(c.n)], hit = F.color.size && famX(c.n).some(f => F.color.has(f)) ? ' hit' : ''; return im ? `<span class="dot pick${hit}" role="button" tabindex="0" data-gc="${esc(imgUrl(im.t))}" title="Ver ${esc(c.n)}" aria-label="Ver color ${esc(c.n)}" style="background:${safeHex(c.h) || colHex(c.n)}"></span>` : `<span class="dot${hit}" title="${esc(c.n)}" style="background:${safeHex(c.h) || colHex(c.n)}"></span>` }).join('')}</div>${(gp => gp ? `<span class="price${gp.team ? ' tpr' : ''}">${gp.from ? 'desde ' : ''}${money(gp.v)}</span>` : '')(gPrice(g))}</div></article>`;
+  return `<article class="card" data-g="${esc(g.id)}" tabindex="0" role="link" aria-label="${esc(g.title)}"><div class="ph" style="${safeHex(g.img?.bg) ? `background:${g.img.bg}` : ''}">${L.length ? `<div class="trk">${L.map((im, i) => i ? `<img class="${i === 1 ? 'alt' : 'x'}" decoding="async" data-src="${esc(imgUrl(im.t))}" alt="" aria-hidden="true">` : (idx < 6 ? imgTag(im, g.title).replace('loading="lazy"', 'fetchpriority="high"') : imgTag(im, g.title)).replace('<img ', '<img class="m" ')).join('')}</div>${L.length > 1 ? `<span class="pdots" aria-hidden="true">${L.map((x, i) => `<i${i ? '' : ' class="on"'}></i>`).join('')}</span>` : ''}` : '<span class="noimg">Foto pendiente</span>'}${qBadge}<span class="tag">${g.set ? 'Conjunto<span class="tb"> · ' + esc(g.marca) + '</span>' : esc(multi ? g.marca : g.cat)}</span>${g.out ? '<span class="tag out">No disponible</span>' : g.disc ? '<span class="tag out dsc">Descontinuado</span>' : ''}${g.of && !g.out ? `<span class="tag of">${esc(g.of)}</span>` : ''}</div><div class="bd"><span class="cd">${[...g.items.map(codeL).filter(Boolean), multi ? g.cat : ''].filter(Boolean).map(esc).join(' · ')}</span><h3>${g.items.map(p => esc(p.nombre)).join(' <span style="color:var(--gold)">+</span> ')}</h3>${!g.set && setsOf(g.items[0]).length ? `<span class="cjn">◇ En ${setsOf(g.items[0]).length === 1 ? '1 conjunto' : setsOf(g.items[0]).length + ' conjuntos'}</span>` : ''}${g.items.some(p => sizes(p).length) ? `<span class="sz">Tallas ${[...new Set(g.items.map(p => sizes(p).join('-')).filter(Boolean))].map(esc).join(' / ')}</span>` : ''}${(() => { if (!F.color.size) return ''; const hs = uniqC(g).filter(c => famX(c.n).some(f => F.color.has(f))).map(c => c.n); return hs.length ? `<span class="chit">${esc(hs.slice(0, 3).join(', '))}${hs.length > 3 ? ' +' + (hs.length - 3) : ''}</span>` : '' })()}<div class="sw">${(F.color.size ? (cs => [...cs.filter(c => famX(c.n).some(f => F.color.has(f))), ...cs.filter(c => !famX(c.n).some(f => F.color.has(f)))])(uniqC(g)) : st.tp ? [...uniqC(g).filter(c => isYellow(c.n)), ...uniqC(g).filter(c => !isYellow(c.n))] : uniqC(g)).map(c => { const im = g.cimg[norm(c.n)], hit = F.color.size && famX(c.n).some(f => F.color.has(f)) ? ' hit' : ''; return im ? `<span class="dot pick${hit}" role="button" tabindex="0" data-gc="${esc(imgUrl(im.t))}" title="Ver ${esc(c.n)}" aria-label="Ver color ${esc(c.n)}" style="background:${safeHex(c.h) || colHex(c.n)}"></span>` : `<span class="dot${hit}" title="${esc(c.n)}" style="background:${safeHex(c.h) || colHex(c.n)}"></span>` }).join('')}</div>${(gp => gp ? `<span class="price${gp.team ? ' tpr' : ''}">${gp.from ? '<small class="pfrom">desde </small>' : ''}${money(gp.v)}</span>` : '')(gPrice(g))}</div></article>`;
 }
 function render(keep) {
   facets(); const r = list(), n = r.reduce((a, g) => a + g.items.filter(p => okP(p)).length, 0);
@@ -443,7 +457,8 @@ function render(keep) {
   $('#reset').hidden = !(k || st.q);
   drawQrow();
   const qOn = !$('#qrow').hidden;
-  $('#actv').innerHTML = GROUPS.filter(([g]) => !(qOn && (g === 'gen' || (st.tp && g === 'color')))).flatMap(([g]) => [...F[g]].map(v => `<button class="achip" data-unf="${g}" data-v="${esc(v)}">${esc(g === 'gen' ? genL(v) : g === 'color' ? famLabel(v) : v)} <span aria-hidden="true">✕</span></button>`)).join('') + (k > 1 ? '<button class="clear" data-reset>Quitar todo</button>' : '');
+  const chH = GROUPS.filter(([g]) => !(qOn && (g === 'gen' || (st.tp && g === 'color') || (g === 'talla' && [...F.talla].every(v => ['S', 'M', 'L', 'XL'].includes(v)))))).flatMap(([g]) => [...F[g]].map(v => `<button class="achip" data-unf="${g}" data-v="${esc(v)}">${esc(g === 'gen' ? genL(v) : g === 'color' ? famLabel(v) : v)} <span aria-hidden="true">✕</span></button>`)).join('');
+  $('#actv').innerHTML = chH + (chH && k > 1 ? '<button class="clear" data-reset>Quitar todo</button>' : '');
   heading(n, new Set(r.map(g => g.marca)).size, (st.cj || st.q.trim()) && $('#count').textContent);
   $('#grid').innerHTML = r.length ? r.slice(0, shown).map((g, i) => card(g, i)).join('') : (V.length ? `<p class="empty">No hay modelos con esos filtros. <button class="clear" data-reset>Quitar filtros</button></p>` : `<p class="empty">Aún no hay productos.${isAdmin ? ' Usa «Administrar» para cargar tu primera hoja.' : ''}</p>`);
   $('#more').dataset.left = Math.max(0, r.length - shown);
@@ -691,7 +706,7 @@ const api = {
 };
 async function openAdmin() {
   if (!isAdmin) return;
-  ADMp ??= import('./admin.js?v=74').then(m => { m.init(api); return m }); ADM = await ADMp;
+  ADMp ??= import('./admin.js?v=76').then(m => { m.init(api); return m }); ADM = await ADMp;
   ADM.open();
 }
 
