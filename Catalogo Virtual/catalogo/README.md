@@ -633,3 +633,9 @@ El stock y los precios se reconocen por el **SKU (código)** de la variante en B
 - La suma del conjunto usa los precios normales (no se suman dos descuentos).
 - Los precios siguen la regla de siempre: los de Bsale solo los ve el equipo con sesión.
 - Los campos `ofPct` y `ofFin` se conservan al sincronizar con la hoja de Google.
+
+## Solo modelos con stock (v81)
+- En **Inicio** del panel hay un interruptor **📦 Solo modelos con stock** (se guarda en `publico/web` → `soloStock`).
+  - **Encendido:** el catálogo muestra solo los modelos con stock. Se oculta un modelo cuando está marcado «Agotado», cuando Bsale dice 0 en todas sus variantes o cuando todos sus colores están agotados. Vuelve a aparecer solo cuando entra stock.
+  - **Apagado (por defecto):** se muestran todos los modelos, también los agotados.
+- En los dos casos nunca se muestran los modelos ocultos ni los que están fuera del catálogo. Un modelo sin datos de stock (sin SKU vinculados) se sigue mostrando.

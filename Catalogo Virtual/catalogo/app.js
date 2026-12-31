@@ -160,8 +160,10 @@ function stockOf(p, c, t) {
 const cShort = n => { const w = String(n).trim().split(/\s+/); return w.length > 1 && n.length > 10 ? [...w.slice(0, -1), w.at(-1).slice(0, 3) + '.'].join(' ') : n };
 const outC = (p, c) => p.agotado || (p.agotadoColores || []).some(x => norm(x) === norm(c)) || stockOf(p, c) === false;
 const outS = (p, s, c) => p.agotado || (p.agotadoTallas || []).some(x => String(x).toUpperCase() === String(s).toUpperCase()) || stockOf(p, c, s) === false;
-const noDisp = p => p.agotado || stockOf(p) === false;
-function applyStock() { for (const g of G) g.out = g.items.every(noDisp) }
+const noDisp = p => p.agotado || stockOf(p) === false || (p.colores?.length > 0 && p.colores.every(c => outC(p, c.n)));
+function applyStock() { for (const g of G) { for (const p of g.items) p._out = noDisp(p); g.out = g.items.every(p => p._out) } }
+// Configuración «Solo modelos con stock»: encendido = se ocultan los modelos sin stock (los que no tienen datos de stock se muestran)
+const soloStock = () => WEB.soloStock === true;
 
 let WEB = {}, WEB_ERR = '', STOCK_AT = 0, STOCK_CHK = 0;
 const NSH = 8, SHID = Array.from({ length: NSH }, (_, i) => 's' + i);
@@ -214,7 +216,7 @@ function setProducts(list) {
   // cada modelo es su propia tarjeta; los conjuntos (un código puede estar en varios) van aparte
   G = P.map(p => ({ k: p.marca + '|' + p.codigo, items: [p], marca: p.marca, cat: p.linea || '' }));
   CJ = buildSets();
-  for (const g of [...G, ...CJ]) { g.title = g.items.map(p => p.nombre).join(' + '); g.img = (g.items.find(p => p.imgs.length) || {}).imgs?.[0] || null; g.id = g.items[0]._id; g.price = Math.min(...g.items.map(p => +p.precio || Infinity)); g.out = g.items.every(noDisp); g.disc = g.items.every(p => p.descontinuado); const all = g.items.flatMap(p => p.imgs); g.img2 = all.find(i => i.t !== g.img?.t) || null; g.of = g.items.map(ofL).find(Boolean) || ''; g.cimg = {}; for (const i of all) if (i.c && !g.cimg[norm(i.c)]) g.cimg[norm(i.c)] = i }
+  for (const g of [...G, ...CJ]) { g.title = g.items.map(p => p.nombre).join(' + '); g.img = (g.items.find(p => p.imgs.length) || {}).imgs?.[0] || null; g.id = g.items[0]._id; g.price = Math.min(...g.items.map(p => +p.precio || Infinity)); for (const p of g.items) p._out = noDisp(p); g.out = g.items.every(p => p._out); g.disc = g.items.every(p => p.descontinuado); const all = g.items.flatMap(p => p.imgs); g.img2 = all.find(i => i.t !== g.img?.t) || null; g.of = g.items.map(ofL).find(Boolean) || ''; g.cimg = {}; for (const i of all) if (i.c && !g.cimg[norm(i.c)]) g.cimg[norm(i.c)] = i }
   for (const g of CJ) { g.id = 'cj-' + docId(g.marca, g.items.map(p => p.codigo).join('-')); if (g.setImgs.length) { g.img = g.setImgs[0]; g.img2 = g.setImgs[1] || g.img2 } if (g.nombre) g.title = g.nombre }
   $('#fbrands').textContent = [...new Set(P.map(p => p.marca))].join(' · ');
   $('#openBook').hidden = !(PG.length && P.some(p => p.marca === 'Jacky Form' && p.pag));
@@ -329,6 +331,7 @@ function okBase(p, q) {
 const qWords = q => qWords.k === q ? qWords.v : (qWords.k = q, qWords.v = q.split(/\s+/).filter(Boolean));
 function okP(p, except, q = norm(st.q.trim())) {
   if (!okBase(p, q)) return false;
+  if (soloStock() && (p._out ?? noDisp(p))) return false;
   for (const [k] of GROUPS) { if (k === except || !F[k].size) continue; if (!valsOf[k](p).some(v => F[k].has(v))) return false }
   return availP(p, except);
 }
@@ -722,7 +725,7 @@ const api = {
 };
 async function openAdmin() {
   if (!isAdmin) return;
-  ADMp ??= import('./admin.js?v=80').then(m => { m.init(api); return m }); ADM = await ADMp;
+  ADMp ??= import('./admin.js?v=81').then(m => { m.init(api); return m }); ADM = await ADMp;
   ADM.open();
 }
 
